@@ -21,7 +21,7 @@ const STRIP = `${ROOT} > [data-ts-slot="strip"]`
 /** A tile wrapped in its right-click menu: the menu's two boxes pass the tile's size through. */
 const MENU = ':is([data-ts-slot="tiles"], [data-ts-slot="strip"]) > [data-ts="contextMenu"]'
 
-// Grid shell and slot layout live in the `callStage` recipe override (`src/style/system.ts`).
+// Base sizing and clipping live in `hazelAppStyles.callStage` (`src/style/hazel.ts`).
 // Renderer-owned rules stay for dynamically fitted child tile sizes, `:empty` strip hiding, and
 // context-menu wrapper size passthrough.
 const css = `

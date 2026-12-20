@@ -1,9 +1,18 @@
 /**
- * Hazel application-specific themes and styles built on `@mapletechlabs/tessera/style`
- * and `@mapletechlabs/tessera/ui/hazel`.
+ * Hazel application-specific tokens, themes, layouts, and styles built on the strict,
+ * token-closed Tessera Design System API (`createDesignSystem`, `bindDesignSystem`,
+ * and `@mapletechlabs/tessera/ui/hazel`).
  */
-import { alpha, createStyles, createTheme, mix, variants } from "@mapletechlabs/tessera/style"
-import { hazelStyles, hazelThemes, hazelTokens } from "@mapletechlabs/tessera/ui/hazel"
+import { bindDesignSystem } from "@mapletechlabs/tessera"
+import { alpha, createDesignSystem, mix } from "@mapletechlabs/tessera/style"
+import {
+	createHazelTheme,
+	hazel,
+	hazelLayouts,
+	hazelStyles,
+	hazelThemes,
+	hazelTokens,
+} from "@mapletechlabs/tessera/ui/hazel"
 
 const base = hazelTokens
 
@@ -31,6 +40,10 @@ export const hazelAppTokens = base.extend((t, p) => ({
 			compact: { size: 16, lineHeight: 24, tracking: -0.176 },
 			regular: { size: 16, lineHeight: 24, tracking: -0.176 },
 		},
+		tagline: {
+			size: 18,
+			lineHeight: 28,
+		},
 		hero: {
 			compact: { size: 20, lineHeight: 28, tracking: -0.34 },
 			regular: { size: 20, lineHeight: 28, tracking: -0.34 },
@@ -50,17 +63,24 @@ export const hazelAppTokens = base.extend((t, p) => ({
 		"wash-stacked": { light: alpha(p.black, 0.0929), dark: alpha(p.white, 0.1214) },
 		"input-card": t.color.surface,
 		"bar-divider": { light: t.color.separator, dark: alpha(p.black, 0) },
+		"border-soft": alpha(t.color.border, 0.6),
+		"muted-soft": alpha(t.color.muted, 0.6),
 		"focus-ring-hover": alpha(t.color["focus-ring"], 0.8),
+		"focus-ring-soft": alpha(t.color.ring, 0.4),
 		"invalid-border-hover": alpha(t.color["danger-subtle-fg"], 0.8),
 		"dialog-ring": { light: alpha(t.color.fg, 0.08), dark: alpha(t.color.fg, 0.1) },
 		"sheet-border": { light: alpha(t.color["muted-fg"], 0.2), dark: t.color.border },
+		"brand-panel-card": alpha(p.black, 0.6),
+		"brand-panel-fg": p.white,
+		"brand-panel-ring": alpha(p.white, 0.1),
 		"lightbox-chrome-hover": alpha(p.black, 0.7),
 		"overlay-backdrop": t.color.scrim,
 		inverse: t.color.fg,
 		"inverse-fg": t.color.bg,
 		"inverse-muted": alpha(t.color.bg, 0.6),
-		"selection-bg": { light: p["brand-100"], dark: "#3e1c96" },
+		"selection-bg": { light: p["brand-100"], dark: p["brand-900"] },
 		"selection-fg": { light: p["brand-700"], dark: p["brand-200"] },
+		"primary-ring": alpha(t.color.primary, 0.15),
 		"primary-tint-hover": alpha(t.color.primary, 0.2),
 		"primary-focus": alpha(t.color.primary, 0.4),
 		"secondary-band": alpha(t.color.secondary, 0.4),
@@ -164,47 +184,122 @@ export const hazelAppTokens = base.extend((t, p) => ({
 	},
 }))
 
-const t = hazelAppTokens
+const hazelAppDesignSystem = createDesignSystem(hazelAppTokens, {
+	name: "hazel-app",
+	scales: {
+		size: {
+			hairline: 1,
+			progressTrack: 6,
+			dot: 8,
+			iconSm: 16,
+			iconMd: 20,
+			trackHeight: 22,
+			controlXs: 24,
+			controlToolbar: 28,
+			controlSm: 32,
+			controlMd: 36,
+			trackWidth: 40,
+			controlLg: 44,
+			avatarLg: 48,
+			avatarXl: 64,
+			shortcutMin: 144,
+			fieldSm: 220,
+			fieldMd: 280,
+			sidebarCompact: 220,
+			sidebar: 260,
+			dialogMin: 320,
+			callStageMin: 384,
+			gifPanelWidth: 400,
+			gifPanelHeight: 420,
+			dialogMax: 520,
+			shellMinHeight: 560,
+			contentMax: 720,
+			shellMax: 1080,
+		},
+		opacity: {
+			hidden: 0,
+			disabled: 0.5,
+			ping: 0.6,
+			muted: 0.8,
+			hover: 0.9,
+			full: 1,
+		},
+		scale: {
+			pressStrong: 0.96,
+			press: 0.98,
+			normal: 1,
+		},
+		zIndex: {
+			base: 0,
+			raised: 2,
+			sticky: 10,
+			overlay: 20,
+			modal: 30,
+			toast: 40,
+		},
+		focusRing: {
+			default: { color: hazelAppTokens.color.ring, width: 2, offset: 2 },
+			tight: { color: hazelAppTokens.color.ring, width: 2, offset: 1 },
+			inset: { color: hazelAppTokens.color.ring, width: 2, offset: -2 },
+		},
+	},
+})
+
+/**
+ * Strict Hazel application design system handle bound to `hazelAppTokens`.
+ * Guarantees 100% token-closed styling across product extensions, chat, calls, and composer surfaces.
+ */
+export const hazelApp = Object.freeze({
+	...hazelAppDesignSystem,
+	...bindDesignSystem(hazelAppDesignSystem),
+})
+
+const t = hazelApp.tokens
+const sz = hazelApp.size
+const op = hazelApp.opacity
+const sc = hazelApp.scale
+const z = hazelApp.zIndex
+const fr = hazelApp.focusRing
 
 /**
  * Dark-over-photo/video chrome (lightbox, full-bleed media overlays, brand panel).
  * Remaps foreground, muted ink, borders, and washes so any primitive inside stays crisp
  * over dark photographic or video surfaces in both light and dark modes.
  */
-export const mediaTheme = createTheme(t, {
+export const mediaTheme = hazelApp.createTheme((_tokens, p) => ({
 	name: "media",
 	colorScheme: "dark",
 	color: {
-		bg: "#000000",
-		surface: alpha("#000000", 0.5),
-		fg: "#ffffff",
-		"muted-fg": alpha("#ffffff", 0.6),
-		border: alpha("#ffffff", 0.1),
-		"border-hover": alpha("#ffffff", 0.2),
-		wash: alpha("#ffffff", 0.1),
-		"wash-strong": alpha("#ffffff", 0.16),
+		bg: p.black,
+		surface: alpha(p.black, 0.5),
+		fg: p.white,
+		"muted-fg": alpha(p.white, 0.6),
+		border: alpha(p.white, 0.1),
+		"border-hover": alpha(p.white, 0.2),
+		wash: alpha(p.white, 0.1),
+		"wash-strong": alpha(p.white, 0.16),
 	},
-})
+}))
 
 export const hazelAppThemes = {
-	dense: createTheme(t, {
+	dense: hazelApp.createTheme({
 		name: "dense",
 		space: { 1: 3, 2: 5, 3: 8, 4: 12 },
 		duration: { fast: 75, normal: 120 },
 	}),
-	dark: createTheme(t, {
+	dark: hazelApp.createTheme({
 		name: "dark",
 		colorScheme: "dark",
 	}),
-	light: createTheme(t, {
+	light: hazelApp.createTheme({
 		name: "light",
 		colorScheme: "light",
 	}),
 	media: mediaTheme,
 } as const
 
-/** Hazel product styles for extensions, chat, calls, and composer surfaces. */
-export const hazelAppStyles = createStyles({
+/** Strict, token-closed Hazel product styles for extensions, chat, calls, and composer surfaces. */
+export const hazelAppStyles = hazelApp.createStyles({
 	// BrandPanel extension (auth/onboarding aside over seasonal artwork)
 	brandPanelRoot: {
 		margin: t.space[0],
@@ -226,27 +321,26 @@ export const hazelAppStyles = createStyles({
 		objectFit: "cover",
 	},
 	brandPanelHome: {
-		zIndex: 20,
+		zIndex: z.overlay,
 		layout: "row",
 		align: "center",
 		gap: t.space[2],
 		alignSelf: "start",
 		radius: t.radius.sm,
-		focusVisible: { focusRing: { color: t.color.ring, width: 2, offset: 2 } },
+		focusVisible: { focusRing: fr.default },
 	},
 	brandPanelCard: {
 		hidden: true,
-		zIndex: 20,
+		zIndex: z.overlay,
 		radius: t.radius.xl,
-		background: alpha("#000000", 0.6),
+		background: t.color["brand-panel-card"],
 		padding: t.space[6],
-		ring: { color: alpha("#ffffff", 0.1), width: 1 },
+		ring: { color: t.color["brand-panel-ring"], width: 1 },
 	},
 	brandPanelTagline: {
 		margin: t.space[0],
-		fontSize: 18,
-		lineHeight: 28,
-		color: "#ffffff",
+		text: t.text.tagline,
+		color: t.color["brand-panel-fg"],
 	},
 
 	// CallVideo extension & CallTile / CallStage styles
@@ -266,21 +360,21 @@ export const hazelAppStyles = createStyles({
 	},
 	callTileActions: {
 		pin: { anchor: "topEnd", offsetX: t.space[2], offsetY: t.space[2] },
-		zIndex: 2,
-		opacity: 0,
+		zIndex: z.raised,
+		opacity: op.hidden,
 		transition: { property: "opacity", duration: t.duration.fast, easing: t.easing.out },
-		groupHover: { opacity: 1 },
-		groupFocusWithin: { opacity: 1 },
+		groupHover: { opacity: op.full },
+		groupFocusWithin: { opacity: op.full },
 	},
 	callStage: {
 		width: "full",
 		height: "full",
 		overflow: "clip",
-		minHeight: 384,
+		minHeight: sz.callStageMin,
 	},
 
 	// Message & Composer styles
-	message: variants({
+	message: hazelApp.variants({
 		base: {
 			layout: "column",
 			marginTop: t.space[2],
@@ -288,7 +382,7 @@ export const hazelAppStyles = createStyles({
 			cursor: "default",
 			focusVisible: {
 				background: t.color.secondary,
-				focusRing: { color: t.color.ring, width: 2, offset: -2 },
+				focusRing: fr.inset,
 			},
 		},
 		variants: {
@@ -302,7 +396,7 @@ export const hazelAppStyles = createStyles({
 					radiusTopEnd: t.radius.lg,
 					radiusBottomEnd: t.radius.lg,
 					radiusBottomStart: t.radius.none,
-					borderStart: { color: t.color.warning, width: 4 },
+					borderStart: { color: t.color.warning, width: "thick" },
 					hover: { background: t.color["warning-subtle"] },
 					focusVisible: { background: t.color["warning-subtle"] },
 				},
@@ -316,7 +410,7 @@ export const hazelAppStyles = createStyles({
 	composerSend: {
 		cursor: "pointer",
 		hover: { background: t.color["primary-hover"] },
-		press: { scale: 0.96 },
+		press: { scale: sc.pressStrong },
 	},
 	composerSuggestion: {
 		cursor: "pointer",
@@ -332,8 +426,8 @@ export const hazelAppStyles = createStyles({
 		background: t.color.overlay,
 		color: t.color["overlay-fg"],
 		shadow: t.shadow.lg,
-		font: "sans",
-		regular: { width: 400, height: 420 },
+		font: t.font.sans,
+		regular: { width: sz.gifPanelWidth, height: sz.gifPanelHeight },
 	},
 	gifHeader: {
 		shrink: 0,
@@ -390,7 +484,7 @@ export const hazelAppStyles = createStyles({
 			borderColor: t.color["chip-selected-border"],
 			color: t.color.fg,
 		},
-		focusVisible: { focusRing: { color: t.color.ring, width: 2, offset: 1 } },
+		focusVisible: { focusRing: fr.tight },
 	},
 	gifNote: {
 		layout: "row",
@@ -409,7 +503,7 @@ export const hazelAppStyles = createStyles({
 		color: t.color.fg,
 		cursor: "pointer",
 		fontWeight: t.weight.strong,
-		focusVisible: { focusRing: { color: t.color.ring, width: 2, offset: 1 } },
+		focusVisible: { focusRing: fr.tight },
 	},
 	gifResults: {
 		grow: 1,
@@ -425,9 +519,9 @@ export const hazelAppStyles = createStyles({
 		borderWidth: "none",
 		overflow: "clip",
 		radius: t.radius.md,
-		background: alpha(t.color.muted, 0.6),
+		background: t.color["muted-soft"],
 		cursor: "pointer",
-		hover: { opacity: 0.9 },
+		hover: { opacity: op.hover },
 		focusVisible: { ring: { color: t.color.ring, width: 2 } },
 	},
 	gifImg: {
@@ -484,7 +578,7 @@ export const hazelAppStyles = createStyles({
 		fontWeight: t.weight.strong,
 		shadow: t.shadow.xs,
 		hover: { background: t.color.secondary },
-		focusVisible: { focusRing: { color: t.color.ring, width: 2, offset: 1 } },
+		focusVisible: { focusRing: fr.tight },
 	},
 
 	// ShortcutRecorder extension styles
@@ -494,7 +588,7 @@ export const hazelAppStyles = createStyles({
 		justify: "end",
 		gap: t.space[1],
 		height: t.space[9],
-		minWidth: 144,
+		minWidth: sz.shortcutMin,
 		paddingX: t.space[2],
 		radius: t.radius.lg,
 		borderWidth: "hairline",
@@ -504,15 +598,15 @@ export const hazelAppStyles = createStyles({
 		transition: { property: ["colors", "shadow"], duration: t.duration.fast, easing: t.easing.out },
 		hover: {
 			borderColor: t.color.border,
-			background: alpha(t.color.secondary, 0.5),
+			background: t.color["secondary-half"],
 		},
 		selected: {
 			borderColor: t.color.primary,
-			background: alpha(t.color.primary, 0.05),
-			ring: { color: alpha(t.color.primary, 0.15), width: 4 },
+			background: t.color["primary-wash"],
+			ring: { color: t.color["primary-ring"], width: 2 },
 		},
 		focusVisible: {
-			ring: { color: alpha(t.color.ring, 0.4), width: 2 },
+			ring: { color: t.color["focus-ring-soft"], width: 2 },
 		},
 	},
 	shortcutRecorderKeys: {
@@ -536,7 +630,7 @@ export const hazelAppStyles = createStyles({
 		size: "full",
 		radius: t.radius.full,
 		background: t.color.primary,
-		opacity: 0.6,
+		opacity: op.ping,
 	},
 	shortcutRecorderDotCore: {
 		size: t.space[2],
@@ -547,7 +641,7 @@ export const hazelAppStyles = createStyles({
 		color: t.color["muted-fg"],
 		text: t.text.caption,
 	},
-	shortcutCap: variants({
+	shortcutCap: hazelApp.variants({
 		base: {
 			layout: "inline-row",
 			align: "center",
@@ -560,14 +654,14 @@ export const hazelAppStyles = createStyles({
 			borderColor: t.color.border,
 			background: t.color.secondary,
 			color: t.color.fg,
-			font: "mono",
+			font: t.font.mono,
 			text: t.text.caption,
 		},
 		variants: {
 			emphasized: {
 				true: {
-					borderColor: alpha(t.color.primary, 0.4),
-					background: alpha(t.color.primary, 0.1),
+					borderColor: t.color["primary-focus"],
+					background: t.color["primary-tint"],
 					color: t.color.primary,
 				},
 			},
@@ -583,7 +677,7 @@ export const hazelAppStyles = createStyles({
 		borderWidth: "none",
 		background: "transparent",
 	},
-	htmlRenderStatus: variants({
+	htmlRenderStatus: hazelApp.variants({
 		base: {
 			pin: { top: t.space[2], bottom: t.space[2], start: t.space[2], end: t.space[2] },
 			layout: "row",
@@ -606,7 +700,7 @@ export const hazelAppStyles = createStyles({
 				true: {
 					background: "transparent",
 					borderWidth: "hairline",
-					borderColor: alpha(t.color.border, 0.6),
+					borderColor: t.color["border-soft"],
 				},
 			},
 		},
@@ -637,4 +731,16 @@ export const hazelAppStyles = createStyles({
 	},
 })
 
-export { hazelStyles, hazelThemes, hazelTokens }
+/** Reusable, module-interned `LayoutStyle<"hazel-app">` presets safe for `hazelApp.component` `style` props. */
+export const hazelAppLayouts = Object.freeze({
+	fullWidth: hazelApp.layout({ width: "full" }),
+	grow: hazelApp.layout({ grow: 1 }),
+	growFill: hazelApp.layout({ grow: 1, width: "full", minWidth: t.space[0] }),
+	shrink0: hazelApp.layout({ shrink: 0 }),
+	minW0: hazelApp.layout({ minWidth: t.space[0] }),
+	alignStart: hazelApp.layout({ alignSelf: "start" }),
+	alignCenter: hazelApp.layout({ alignSelf: "center" }),
+	alignEnd: hazelApp.layout({ alignSelf: "end" }),
+})
+
+export { createHazelTheme, hazel, hazelLayouts, hazelStyles, hazelThemes, hazelTokens }

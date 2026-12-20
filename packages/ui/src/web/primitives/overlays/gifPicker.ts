@@ -29,7 +29,7 @@ const CHIPS = 12
 // Visual styling lives in `hazelAppStyles.gif*` (`src/style/hazel.ts`). Only the WebKit search
 // cancel pseudo-element, masonry column count, and nested spinner size stay in this renderer sheet.
 const css = `
-[data-ts-part=gifPanel] { width: min(calc(100vw - var(--ts-space-4)), calc(var(--ts-space-20) * 5)); height: min(420px, 60dvh); }
+[data-ts-part=gifPanel] { width: min(calc(100vw - var(--ts-space-4)), calc(var(--ts-space-20) * 5)); height: min(var(--ts-space-105), 60dvh); }
 [data-ts-part=gifPanel][data-open] { display: flex; flex-direction: column; }
 [data-ts-part=gifPanel]:not([data-open]) { display: none; }
 [data-ts-part=gifPanel] [data-ts-part=gifs] { columns: 2; column-gap: var(--ts-space-2); list-style: none; margin: 0; padding: 0; }

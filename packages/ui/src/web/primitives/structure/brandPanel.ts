@@ -40,7 +40,7 @@ const css = `
 ${ROOT} [data-ts-part="home"] > svg { width: var(--ts-space-8); height: var(--ts-space-8); }
 ${ROOT} [data-ts-part="home"] > strong { font-weight: var(--ts-weight-semibold); }
 @media (width >= ${CENTERED_ASIDE_FROM}) {
-	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] { padding: var(--ts-space-10); color: #fff; }
+	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] { padding: var(--ts-space-10); color: var(--ts-color-brand-panel-fg); }
 	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] > [data-ts-part="picture"] { display: block; }
 	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] > [data-ts-part="card"] { display: block; }
 }

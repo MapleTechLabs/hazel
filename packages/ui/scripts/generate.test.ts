@@ -3,7 +3,13 @@ import { compileJsonResult, generateJson, readJson } from "@mapletechlabs/tesser
 import { Effect, Result } from "effect"
 import { parseColor, toHex } from "../src/style/color.ts"
 import { createEngine, createTheme } from "../src/style/index.ts"
-import { hazelAppStyles, hazelAppThemes, hazelStyles, hazelTokens } from "../src/style/hazel.ts"
+import {
+	hazelAppStyles,
+	hazelAppThemes,
+	hazelAppTokens,
+	hazelStyles,
+	hazelTokens,
+} from "../src/style/hazel.ts"
 import { compileCssResult, generateCss } from "./css.ts"
 import { cssOptions, staleOutputs, swiftOptions } from "./generate.ts"
 import { compileSwiftResult, generateSwift } from "./swift.ts"
@@ -62,7 +68,7 @@ describe("ui:generate", () => {
 	it.effect("round-trips JSON v4 with strict schema validation", () =>
 		Effect.gen(function* () {
 			const text = yield* generateJson({
-				tokens: hazelTokens,
+				tokens: hazelAppTokens,
 				themes: [hazelAppThemes.dense, hazelAppThemes.media],
 				styles: {
 					saveBtn: hazelStyles.button({ variant: "primary", size: "small" }),

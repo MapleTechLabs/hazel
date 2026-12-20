@@ -1,15 +1,28 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
+import { screen } from "@mapletechlabs/tessera"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { ActivityChart, MeshBackground } from "../demo/extensions.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
 import { activityChartExtension } from "../demo/web-extensions.ts"
+import {
+	StyleContractError,
+	createTheme,
+	defineTokens,
+	hazel,
+	hazelAppStyles,
+	hazelLayouts,
+	hazelStyles,
+	hazelThemes,
+	style,
+} from "../style/index.ts"
 import { Tessera } from "../vocabulary/index.ts"
 import { validateWebExtensions } from "./extensions.ts"
 import * as WebHost from "./host.ts"
 import { hazelExtensionsLayer } from "./primitives.ts"
+import { applyWebStyle, applyWebTheme } from "./style.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -217,5 +230,188 @@ describe("web host", () => {
 			Effect.scoped,
 			Effect.runPromise,
 		)
+	})
+
+	it("mounts strict hazel.screen and hazel.component under WebHost.layer({ designSystem: hazel })", async () => {
+		const CounterBadge = hazel.component({
+			props: { count: Schema.Finite },
+			events: { press: Schema.Void },
+			view: (h, props, emit) =>
+				h.pressable
+					.label("Increment")
+					.style(hazelStyles.button({ variant: "primary", size: "small" }))
+					.on("press", emit.press)
+					.children(
+						h.text
+							.style(hazelStyles.text({ role: "label", tone: "onPrimary" }))
+							.children(`Count: ${props.count}`),
+					),
+		})
+		const StrictMsg = UiSchema.TaggedEnum({ Inc: {} })
+		const StrictCounter = hazel
+			.screen({
+				name: "StrictCounter",
+				props: Schema.Struct({}),
+				model: Schema.Struct({ count: Schema.Finite }),
+				message: StrictMsg,
+			})
+			.make({
+				init: () => ({ count: 0 }),
+				update: { Inc: ($) => $.evolve({ count: (n) => n + 1 }) },
+				view: (h, model) =>
+					h.box
+						.theme(hazelThemes.dense)
+						.style(hazelStyles.card)
+						.children(
+							CounterBadge(
+								{ count: model.count, style: hazelLayouts.alignStart },
+								{ press: () => StrictMsg.Inc() },
+							),
+						),
+			})
+
+		const root = container()
+		await Effect.gen(function* () {
+			const app = yield* hazel.mount(StrictCounter, {}, root)
+			yield* Effect.promise(settle)
+			const button = root.querySelector("button") as HTMLButtonElement
+			expect(button.textContent).toBe("Count: 0")
+			button.click()
+			yield* Effect.promise(settle)
+			expect(app.model()?.count).toBe(1)
+			expect(button.textContent).toBe("Count: 1")
+		}).pipe(Effect.provide(WebHost.layer({ designSystem: hazel })), Effect.scoped, Effect.runPromise)
+	})
+
+	it("rejects unbranded styles and raw numeric primitive props at runtime under strict WebHost", async () => {
+		const violations: Array<StyleContractError> = []
+		const RawStyledScreen = screen({
+			name: "RawStyledScreen",
+			props: Schema.Struct({}),
+			model: Schema.Struct({}),
+			message: UiSchema.TaggedEnum({}),
+		}).make({
+			init: () => ({}),
+			update: {},
+			view: (h) => h.box.style(style({ background: "#ff0000" })).children(h.text("bad")),
+		})
+
+		const RawPaddingScreen = screen({
+			name: "RawPaddingScreen",
+			props: Schema.Struct({}),
+			model: Schema.Struct({}),
+			message: UiSchema.TaggedEnum({}),
+		}).make({
+			init: () => ({}),
+			update: {},
+			view: (h) => h.box.padding(16).children(h.text("bad")),
+		})
+
+		const root1 = container()
+		await Effect.gen(function* () {
+			yield* Renderer.mount(RawStyledScreen, {}, root1)
+			yield* Effect.promise(settle)
+		}).pipe(
+			Effect.provide(
+				WebHost.layer({
+					designSystem: hazel,
+					onStyleViolation: (err) => {
+						violations.push(err)
+					},
+				}),
+			),
+			Effect.scoped,
+			Effect.runPromise,
+		)
+		expect(root1.textContent).toBe("")
+
+		const root2 = container()
+		await Effect.gen(function* () {
+			yield* Renderer.mount(RawPaddingScreen, {}, root2)
+			yield* Effect.promise(settle)
+		}).pipe(
+			Effect.provide(
+				WebHost.layer({
+					designSystem: hazel,
+					onStyleViolation: (err) => {
+						violations.push(err)
+					},
+				}),
+			),
+			Effect.scoped,
+			Effect.runPromise,
+		)
+		expect(root2.textContent).toBe("")
+
+		expect(violations).toHaveLength(2)
+		expect(violations[0]).toBeInstanceOf(StyleContractError)
+		expect(violations[0]?.message).toContain("hazel")
+		expect(violations[1]).toBeInstanceOf(StyleContractError)
+		expect(violations[1]?.message).toContain("raw numeric primitive prop")
+
+		// Imperative web style helpers enforce strict branded styles & themes too
+		const el = document.createElement("div")
+		expect(() => applyWebStyle(el, hazelAppStyles.gifPanel)).not.toThrow()
+		expect(() =>
+			// @ts-expect-error intentionally passing an unbranded style to verify runtime guard
+			applyWebStyle(el, style({ background: "#ff0000" })),
+		).toThrow(StyleContractError)
+		const foreignTokens = defineTokens({ color: { bg: "#000000" } })
+		expect(() =>
+			// @ts-expect-error intentionally passing a foreign theme to verify runtime guard
+			applyWebTheme(el, createTheme(foreignTokens, { name: "foreign-theme" })),
+		).toThrow(StyleContractError)
+	})
+
+	it("applies strict hazelStyles to vocabulary primitives and preserves press dispatch", async () => {
+		const clicks: Array<string> = []
+		const CardMsg = UiSchema.TaggedEnum({ Accept: {} })
+		const Card = Tessera.component({
+			name: "IncomingCard",
+			props: Schema.Struct({}),
+			model: Schema.Struct({ accepted: Schema.Boolean }),
+			message: CardMsg,
+		}).make({
+			init: () => ({ accepted: false }),
+			update: {
+				Accept: ($) => {
+					clicks.push("accepted")
+					return $.evolve({ accepted: () => true })
+				},
+			},
+			view: (h, model) =>
+				h.frame.surface("card").children(
+					h.stack
+						.axis("horizontal")
+						.align("center")
+						.density("compact")
+						.children(
+							h.avatar.name("Test caller").size("regular"),
+							h.spacer,
+							h.button
+								.label(model.accepted ? "Joined" : "Accept")
+								.variant("primary")
+								.circle(true)
+								.on("press", () => CardMsg.Accept()),
+						),
+				),
+		})
+
+		const root = container()
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Card, {}, root)
+			yield* Effect.promise(settle)
+			const avatar = root.querySelector<HTMLElement>('[data-ts="avatar"]')!
+			const stack = root.querySelector<HTMLElement>('[data-ts="stack"]')!
+			const spacer = root.querySelector<HTMLElement>('[data-ts="spacer"]')!
+			const button = root.querySelector<HTMLButtonElement>('[data-ts="button"]')!
+			expect(avatar.classList.length).toBeGreaterThan(0)
+			expect(stack.classList.length).toBeGreaterThan(0)
+			expect(spacer.classList.length).toBeGreaterThan(0)
+			expect(button.classList.length).toBeGreaterThan(0)
+			button.click()
+			yield* Effect.promise(settle)
+			expect(clicks).toEqual(["accepted"])
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	})
 })

@@ -8,6 +8,7 @@
 import { Component, Renderer, Router } from "@effect/ui"
 import { BrowserRouter } from "@effect/ui/html"
 import { AppRequest, ShowToast } from "@hazel/shared-screens/app/requests"
+import { hazel } from "@hazel/ui/style/index"
 import * as WebHost from "@hazel/ui/web/host"
 import type { SyncSourceKind } from "@hazel/domain/sync"
 import { Clock, Effect, Fiber, Layer, Queue, Stream } from "effect"
@@ -243,7 +244,7 @@ export const start = async (
 		Layer.provide(Layer.mergeAll(shellCommandsLayer, voiceLayer, callChatLayer)),
 		Layer.provide(
 			Layer.mergeAll(
-				WebHost.layer({ extensions: appWebExtensions }),
+				WebHost.layer({ extensions: appWebExtensions, designSystem: hazel }),
 				BrowserRouter.layer({ routes: AppRoutes, scroll: false, announce: false, focus: false }),
 			),
 		),

@@ -57,7 +57,7 @@ const mount = (c: FixtureCase, container: HTMLElement) =>
 			Effect.tap(() => Effect.sync(() => resolve(undefined))),
 			Effect.tapCause((cause) => Effect.sync(() => resolve(cause))),
 		)
-		Effect.runFork(Layer.launch(withWebHost(mounting)))
+		Effect.runFork(Layer.launch(withWebHost(mounting, { designSystem: undefined })))
 	})
 
 const run = async () => {

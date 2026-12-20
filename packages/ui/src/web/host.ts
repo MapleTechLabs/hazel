@@ -1,5 +1,7 @@
+/// <reference types="vite/client" />
 import { WebHost, type WebHostLayerOutput, type WebHostOptions } from "@mapletechlabs/tessera/web/host"
 import { Layer } from "effect"
+import { hazel } from "../style/hazel.ts"
 import type {
 	DuplicateWebExtensionError,
 	MissingWebExtensionsError,
@@ -13,10 +15,22 @@ export interface HazelWebHostOptions extends WebHostOptions {
 	readonly extensions?: ReadonlyArray<WebExtensionBinding> | undefined
 }
 
+const isDevOrTest = (): boolean => !import.meta.env?.PROD
+
+/**
+ * Hazel's web host layer. Defaults `designSystem` to strict `hazel` in development and test builds
+ * so unbranded styles, foreign themes, and raw numeric primitive props are caught at runtime.
+ * Pass `designSystem: undefined` explicitly to opt out (e.g. legacy conformance fixture galleries).
+ */
 export const layer = (
 	options?: HazelWebHostOptions,
-): Layer.Layer<WebHostLayerOutput, DuplicateWebExtensionError | MissingWebExtensionsError> =>
-	WebHost.layer(options).pipe(
+): Layer.Layer<WebHostLayerOutput, DuplicateWebExtensionError | MissingWebExtensionsError> => {
+	const resolvedOptions: WebHostOptions = {
+		...options,
+		designSystem:
+			options && "designSystem" in options ? options.designSystem : isDevOrTest() ? hazel : undefined,
+	}
+	return WebHost.layer(resolvedOptions).pipe(
 		Layer.provide(
 			Layer.mergeAll(
 				hazelPrimitivesLayer,
@@ -25,3 +39,4 @@ export const layer = (
 			),
 		),
 	)
+}

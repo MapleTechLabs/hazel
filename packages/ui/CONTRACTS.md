@@ -388,8 +388,8 @@ same tree outline per step.
 parts inside it; Swift `Layer.partState` and `Recipe.style(partStates:)`). Swift's `Style` carries the new fields; `Tree/Styling.swift` (S0)
 and each primitive read them. `recipeFeatures` lists what a recipe can say; `rendererFeatures` what a web renderer
 owns instead (hit areas, forced colours, foreign selectors, other breakpoints, focus rings, animations).
-Style definitions live in `@mapletechlabs/tessera/style` (`createStyles`, `variants`, `createTheme`)
-and `packages/ui/src/style/hazel.ts` (`hazelAppTokens`, `hazelAppThemes`, `hazelAppStyles`). Codegen uses
+Style definitions live in the strict, token-closed Tessera Design System (`@mapletechlabs/tessera/style` `createDesignSystem`, `@mapletechlabs/tessera/ui/hazel` `hazel`)
+and `packages/ui/src/style/hazel.ts` (`hazelApp`, `hazelAppTokens`, `hazelAppThemes`, `hazelAppStyles`, `hazelAppLayouts`). Codegen uses
 `generateCss` (`@mapletechlabs/tessera/css`), `generateSwift` (`@mapletechlabs/tessera/swift`), and
 `generateSwiftRegistry()`; `ui:check` fails when stale.
 

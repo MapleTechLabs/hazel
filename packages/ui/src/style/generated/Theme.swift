@@ -64,11 +64,11 @@ public enum TesseraTheme {
 	public struct ThemeID: Sendable, Hashable {
 		public let rawValue: String
 		public init(_ rawValue: String) { self.rawValue = rawValue }
-		public static let root = ThemeID("1dzh8i8")
-		public static let dense = ThemeID("dense-jl71vi")
-		public static let dark = ThemeID("dark-bw9w24")
-		public static let light = ThemeID("light-10gegpe")
-		public static let media = ThemeID("media-1plr82w")
+		public static let root = ThemeID("xttiwj")
+		public static let dense = ThemeID("dense-1pv23ly")
+		public static let dark = ThemeID("dark-12n6xv0")
+		public static let light = ThemeID("light-bah7zm")
+		public static let media = ThemeID("media-furq84")
 	}
 
 	public struct ThemeTable: Sendable {
@@ -86,8 +86,8 @@ public enum TesseraTheme {
 	}
 
 	public static let tables: [String: ThemeTable] = [
-		"1dzh8i8": ThemeTable(
-			id: "1dzh8i8",
+		"xttiwj": ThemeTable(
+			id: "xttiwj",
 			parentId: nil,
 			colorScheme: nil,
 			colors: [
@@ -98,6 +98,10 @@ public enum TesseraTheme {
 			"bg": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.073002, g: 0.073002, b: 0.073002, a: 1)),
 			"border": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 0.085)),
 			"border-hover": ThemedColor(light: RGBA(r: 0.831088, g: 0.831083, b: 0.848345, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 0.14)),
+			"border-soft": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 0.6), dark: RGBA(r: 1, g: 1, b: 1, a: 0.051)),
+			"brand-panel-card": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 0.6), dark: RGBA(r: 0, g: 0, b: 0, a: 0.6)),
+			"brand-panel-fg": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 1)),
+			"brand-panel-ring": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.1), dark: RGBA(r: 1, g: 1, b: 1, a: 0.1)),
 			"chart-churn": ThemedColor(light: RGBA(r: 0.85098, g: 0.176471, b: 0.12549, a: 1), dark: RGBA(r: 0.85098, g: 0.176471, b: 0.12549, a: 1)),
 			"chart-contraction": ThemedColor(light: RGBA(r: 0.788235, g: 0.521569, b: 0, a: 1), dark: RGBA(r: 0.788235, g: 0.521569, b: 0, a: 1)),
 			"chart-expansion": ThemedColor(light: RGBA(r: 0.180392, g: 0.564706, b: 0.980392, a: 1), dark: RGBA(r: 0.180392, g: 0.564706, b: 0.980392, a: 1)),
@@ -138,6 +142,7 @@ public enum TesseraTheme {
 			"focus-halo": ThemedColor(light: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.2), dark: RGBA(r: 0.607843, g: 0.541176, b: 0.984314, a: 0.2)),
 			"focus-ring": ThemedColor(light: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 1), dark: RGBA(r: 0.607843, g: 0.541176, b: 0.984314, a: 1)),
 			"focus-ring-hover": ThemedColor(light: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.8), dark: RGBA(r: 0.607843, g: 0.541176, b: 0.984314, a: 0.8)),
+			"focus-ring-soft": ThemedColor(light: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.4), dark: RGBA(r: 0.607843, g: 0.541176, b: 0.984314, a: 0.4)),
 			"highlight": ThemedColor(light: RGBA(r: 0.99573, g: 0.901205, b: 0.522189, a: 1), dark: RGBA(r: 1.000316, g: 0.727256, b: -0.229846, a: 0.2)),
 			"highlight-fg": ThemedColor(light: RGBA(r: 0.480446, g: 0.199765, b: 0.024833, a: 1), dark: RGBA(r: 0.99573, g: 0.901205, b: 0.522189, a: 1)),
 			"info-edge": ThemedColor(light: RGBA(r: -0.110695, g: 0.411635, b: 0.660296, a: 0.15), dark: RGBA(r: 0.453218, g: 0.831665, b: 1.008409, a: 0.15)),
@@ -161,6 +166,7 @@ public enum TesseraTheme {
 			"lightbox-scrim": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 0.9), dark: RGBA(r: 0, g: 0, b: 0, a: 0.9)),
 			"muted": ThemedColor(light: RGBA(r: 0.956385, g: 0.956385, b: 0.959343, a: 1), dark: RGBA(r: 0.103957, g: 0.103957, b: 0.103957, a: 1)),
 			"muted-fg": ThemedColor(light: RGBA(r: 0.321182, g: 0.32109, b: 0.362108, a: 1), dark: RGBA(r: 0.622613, g: 0.622562, b: 0.66336, a: 1)),
+			"muted-soft": ThemedColor(light: RGBA(r: 0.956385, g: 0.956385, b: 0.959343, a: 0.6), dark: RGBA(r: 0.103957, g: 0.103957, b: 0.103957, a: 0.6)),
 			"navbar": ThemedColor(light: RGBA(r: 0.984199, g: 0.984199, b: 0.984199, a: 1), dark: RGBA(r: 0.073002, g: 0.073002, b: 0.073002, a: 1)),
 			"navbar-fg": ThemedColor(light: RGBA(r: 0.035374, g: 0.035359, b: 0.044318, a: 1), dark: RGBA(r: 0.980256, g: 0.980256, b: 0.980256, a: 1)),
 			"overlay": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.117618, g: 0.117618, b: 0.117618, a: 1)),
@@ -179,6 +185,7 @@ public enum TesseraTheme {
 			"primary-hover": ThemedColor(light: RGBA(r: 0.354168, g: 0.185722, b: 0.814814, a: 1), dark: RGBA(r: 0.354168, g: 0.185722, b: 0.814814, a: 1)),
 			"primary-icon": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.7), dark: RGBA(r: 1, g: 1, b: 1, a: 0.7)),
 			"primary-icon-hover": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.9), dark: RGBA(r: 1, g: 1, b: 1, a: 0.9)),
+			"primary-ring": ThemedColor(light: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.15), dark: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.15)),
 			"primary-subtle": ThemedColor(light: RGBA(r: 0.478431, g: 0.352941, b: 0.972549, a: 0.15), dark: RGBA(r: 0.478431, g: 0.352941, b: 0.972549, a: 0.15)),
 			"primary-subtle-fg": ThemedColor(light: RGBA(r: 0.34902, g: 0.145098, b: 0.862745, a: 1), dark: RGBA(r: 0.741176, g: 0.705882, b: 0.996078, a: 1)),
 			"primary-tint": ThemedColor(light: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.1), dark: RGBA(r: 0.411765, g: 0.219608, b: 0.937255, a: 0.1)),
@@ -232,6 +239,7 @@ public enum TesseraTheme {
 			"syntax-punctuation": ThemedColor(light: RGBA(r: 0.350281, g: 0.396209, b: 0.430272, a: 1), dark: RGBA(r: 0.52025, g: 0.569046, b: 0.605419, a: 1)),
 			"syntax-string": ThemedColor(light: RGBA(r: -0.202564, g: 0.507716, b: 0.14006, a: 1), dark: RGBA(r: 0.157711, g: 0.737462, b: 0.367056, a: 1)),
 			"syntax-variable": ThemedColor(light: RGBA(r: 0.82221, g: 0.18814, b: 0.126741, a: 1), dark: RGBA(r: 1.0762, g: 0.468547, b: 0.23601, a: 1)),
+			"thumb": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 1)),
 			"thumb-edge": ThemedColor(light: RGBA(r: 0.035374, g: 0.035359, b: 0.044318, a: 0.1), dark: RGBA(r: 0.980256, g: 0.980256, b: 0.980256, a: 0.1)),
 			"tint-blue": ThemedColor(light: RGBA(r: 0.180392, g: 0.564706, b: 0.980392, a: 1), dark: RGBA(r: 0.32549, g: 0.694118, b: 0.992157, a: 1)),
 			"tint-gray": ThemedColor(light: RGBA(r: 0.442995, g: 0.442929, b: 0.483804, a: 1), dark: RGBA(r: 0.498013, g: 0.49802, b: 0.539773, a: 1)),
@@ -341,6 +349,7 @@ public enum TesseraTheme {
 			"reading": TextRole(compactSize: 16, compactLineHeight: 24, compactTracking: -0.176, regularSize: 16, regularLineHeight: 24, regularTracking: -0.176, font: nil, weight: nil, uppercase: false, numeric: false),
 			"snug": TextRole(compactSize: 14, compactLineHeight: 19.25, compactTracking: -0.084, regularSize: 14, regularLineHeight: 19.25, regularTracking: -0.084, font: nil, weight: nil, uppercase: false, numeric: false),
 			"stat": TextRole(compactSize: 20, compactLineHeight: 28, compactTracking: -0.5, regularSize: 24, regularLineHeight: 32, regularTracking: -0.6, font: nil, weight: nil, uppercase: false, numeric: true),
+			"tagline": TextRole(compactSize: 18, compactLineHeight: 28, compactTracking: nil, regularSize: 18, regularLineHeight: 28, regularTracking: nil, font: nil, weight: nil, uppercase: false, numeric: false),
 			"tiny": TextRole(compactSize: 11, compactLineHeight: 16, compactTracking: nil, regularSize: 11, regularLineHeight: 16, regularTracking: nil, font: nil, weight: nil, uppercase: false, numeric: false),
 			"title": TextRole(compactSize: 16, compactLineHeight: 24, compactTracking: -0.176, regularSize: 16, regularLineHeight: 24, regularTracking: -0.176, font: nil, weight: nil, uppercase: false, numeric: false),
 		],
@@ -349,9 +358,9 @@ public enum TesseraTheme {
 			"floating": MaterialSpec(variant: .regular, fallback: ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.117618, g: 0.117618, b: 0.117618, a: 1)), tint: nil),
 		]
 		),
-		"dense-jl71vi": ThemeTable(
-			id: "dense-jl71vi",
-			parentId: "1dzh8i8",
+		"dense-1pv23ly": ThemeTable(
+			id: "dense-1pv23ly",
+			parentId: "xttiwj",
 			colorScheme: nil,
 			colors: [:],
 			space: [
@@ -370,9 +379,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"dark-bw9w24": ThemeTable(
-			id: "dark-bw9w24",
-			parentId: "1dzh8i8",
+		"dark-12n6xv0": ThemeTable(
+			id: "dark-12n6xv0",
+			parentId: "xttiwj",
 			colorScheme: .dark,
 			colors: [:],
 			space: [:],
@@ -383,9 +392,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"light-10gegpe": ThemeTable(
-			id: "light-10gegpe",
-			parentId: "1dzh8i8",
+		"light-bah7zm": ThemeTable(
+			id: "light-bah7zm",
+			parentId: "xttiwj",
 			colorScheme: .light,
 			colors: [:],
 			space: [:],
@@ -396,14 +405,15 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"media-1plr82w": ThemeTable(
-			id: "media-1plr82w",
-			parentId: "1dzh8i8",
+		"media-furq84": ThemeTable(
+			id: "media-furq84",
+			parentId: "xttiwj",
 			colorScheme: .dark,
 			colors: [
 			"bg": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 1), dark: RGBA(r: 0, g: 0, b: 0, a: 1)),
 			"border": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.1), dark: RGBA(r: 1, g: 1, b: 1, a: 0.1)),
 			"border-hover": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.2), dark: RGBA(r: 1, g: 1, b: 1, a: 0.2)),
+			"border-soft": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.06), dark: RGBA(r: 1, g: 1, b: 1, a: 0.06)),
 			"chart-grid": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.1), dark: RGBA(r: 1, g: 1, b: 1, a: 0.1)),
 			"chart-net": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 1)),
 			"control-hover-edge": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.18), dark: RGBA(r: 1, g: 1, b: 1, a: 0.18)),
@@ -507,6 +517,10 @@ public enum TesseraTheme {
 		public static let bg = "bg"
 		public static let border = "border"
 		public static let border_hover = "border-hover"
+		public static let border_soft = "border-soft"
+		public static let brand_panel_card = "brand-panel-card"
+		public static let brand_panel_fg = "brand-panel-fg"
+		public static let brand_panel_ring = "brand-panel-ring"
 		public static let chart_churn = "chart-churn"
 		public static let chart_contraction = "chart-contraction"
 		public static let chart_expansion = "chart-expansion"
@@ -547,6 +561,7 @@ public enum TesseraTheme {
 		public static let focus_halo = "focus-halo"
 		public static let focus_ring = "focus-ring"
 		public static let focus_ring_hover = "focus-ring-hover"
+		public static let focus_ring_soft = "focus-ring-soft"
 		public static let highlight = "highlight"
 		public static let highlight_fg = "highlight-fg"
 		public static let info_edge = "info-edge"
@@ -570,6 +585,7 @@ public enum TesseraTheme {
 		public static let lightbox_scrim = "lightbox-scrim"
 		public static let muted = "muted"
 		public static let muted_fg = "muted-fg"
+		public static let muted_soft = "muted-soft"
 		public static let navbar = "navbar"
 		public static let navbar_fg = "navbar-fg"
 		public static let overlay = "overlay"
@@ -588,6 +604,7 @@ public enum TesseraTheme {
 		public static let primary_hover = "primary-hover"
 		public static let primary_icon = "primary-icon"
 		public static let primary_icon_hover = "primary-icon-hover"
+		public static let primary_ring = "primary-ring"
 		public static let primary_subtle = "primary-subtle"
 		public static let primary_subtle_fg = "primary-subtle-fg"
 		public static let primary_tint = "primary-tint"
@@ -641,6 +658,7 @@ public enum TesseraTheme {
 		public static let syntax_punctuation = "syntax-punctuation"
 		public static let syntax_string = "syntax-string"
 		public static let syntax_variable = "syntax-variable"
+		public static let thumb = "thumb"
 		public static let thumb_edge = "thumb-edge"
 		public static let tint_blue = "tint-blue"
 		public static let tint_gray = "tint-gray"
