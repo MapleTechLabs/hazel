@@ -17,7 +17,7 @@ const MARKS = `${ROOT} > [data-ts-slot="marks"]`
 const ACTIONS = `${ROOT} > [data-ts-slot="actions"]`
 
 // Base layout, 16:9 box, overlay/underlay pins, and hover/focus-within action reveals live in
-// `callTile` + `CallVideo` recipes (`src/style/system.ts`). Renderer-owned rules stay for the
+// `hazelAppStyles.callTile` / `callTileActions` / `callVideo` (`src/style/hazel.ts`). Renderer-owned rules stay for the
 // `::after` speaking ring, `:has`/`:empty` sibling adjustments, touch reveal, and container query.
 const css = `
 /* The ring is a layer of its own over the picture: an outline would be painted under a video. */

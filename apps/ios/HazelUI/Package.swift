@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "HazelUI", targets: ["HazelUI"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/MapleTechLabs/tessera.git", revision: "f6d02b2cdfb582540698f66cc93a88da8bbc6c36"),
+        .package(url: "https://github.com/MapleTechLabs/tessera.git", revision: "015be2c904eb56b344f7f501a79853a99d576541"),
     ],
     targets: [
         .target(

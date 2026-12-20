@@ -7,6 +7,7 @@ import "@hazel/ui/tokens.css"
 
 import { Renderer, Router } from "@effect/ui"
 import { BrowserRouter } from "@effect/ui/html"
+import { hazel } from "@hazel/ui/style/index"
 import * as WebHost from "@hazel/ui/web/host"
 import { Clock, Effect, Layer } from "effect"
 import { nativeNotifications } from "~/lib/native-notifications"
@@ -66,7 +67,10 @@ const start = () => {
 		Layer.provide(commandsLayer),
 		Layer.provide(
 			Layer.mergeAll(
-				WebHost.layer({ extensions: appWebExtensions }),
+				WebHost.layer({
+					extensions: appWebExtensions,
+					designSystem: import.meta.env.DEV ? hazel : undefined,
+				}),
 				// Today's navigation: no scroll restoration, announcement or focus move of the Router's own.
 				BrowserRouter.layer({ routes: AppRoutes, scroll: false, announce: false, focus: false }),
 			),
