@@ -1,7 +1,7 @@
 /**
  * Hazel application-specific tokens, themes, layouts, and styles built on the strict,
  * token-closed Tessera Design System API (`createDesignSystem`, `bindDesignSystem`,
- * and `@mapletechlabs/tessera/ui/hazel`).
+ * and Hazel's base design system in `./base.ts`).
  */
 import { bindDesignSystem } from "@mapletechlabs/tessera"
 import { alpha, createDesignSystem, mix, type ShadowLayer } from "@mapletechlabs/tessera/style"
@@ -12,7 +12,7 @@ import {
 	hazelStyles,
 	hazelThemes,
 	hazelTokens,
-} from "@mapletechlabs/tessera/ui/hazel"
+} from "./base.ts"
 
 const sh = (
 	x: number,

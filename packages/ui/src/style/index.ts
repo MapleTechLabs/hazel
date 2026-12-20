@@ -18,7 +18,7 @@ export {
 	hazelStyles,
 	hazelThemes,
 	hazelTokens,
-} from "@mapletechlabs/tessera/ui/hazel"
+} from "./base.ts"
 export {
 	hazelApp,
 	hazelAppLayouts,
