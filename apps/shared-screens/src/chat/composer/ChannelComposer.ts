@@ -213,19 +213,14 @@ export class FocusField extends Command.Service<FocusField>()("hazel/composer/Fo
 			Effect.service(Tessera.Host),
 			(host) =>
 				({ end }) =>
-					withField(host, (host, node) => {
-						const range = { start: end, end }
-						if (!host.selectChecked) return host.select(node, range)
-						return host
-							.selectChecked(node, range)
-							.pipe(
-								Effect.flatMap((result) =>
-									result.kind === "applied"
-										? Effect.void
-										: Effect.logWarning("Composer selection " + result.kind),
-								),
-							)
-					}),
+					withField(host, (host, node) =>
+						host.select(node, { start: end, end }).pipe(
+							Effect.asVoid,
+							Effect.catch((error) =>
+								Effect.logWarning(`Composer selection ${error._tag}: ${error.message}`),
+							),
+						),
+					),
 		),
 	)
 }
@@ -238,7 +233,7 @@ export class BlurField extends Command.Service<BlurField>()("hazel/composer/Blur
 	static readonly layer = this.toLayer(
 		Effect.map(
 			Effect.service(Tessera.Host),
-			(host) => () => withField(host, (host, node) => host.blur(node)),
+			(host) => () => withField(host, (host, node) => host.setFocus(node, false).pipe(Effect.ignore)),
 		),
 	)
 }

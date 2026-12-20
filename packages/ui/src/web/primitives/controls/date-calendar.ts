@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/controls/date-calendar"
+export * from "@mapletechlabs/tessera/ui/web/primitives/controls/date-calendar"

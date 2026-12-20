@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { ActivityChart, MeshBackground } from "../demo/extensions.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
-import { registerDemoWebExtensions } from "../demo/web-extensions.ts"
+import { activityChartExtension } from "../demo/web-extensions.ts"
 import { Tessera } from "../vocabulary/index.ts"
-import { missingWebExtensions } from "./extensions.ts"
+import { validateWebExtensions } from "./extensions.ts"
 import * as WebHost from "./host.ts"
+import { hazelExtensionsLayer } from "./primitives.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -91,7 +92,11 @@ describe("web host", () => {
 			;(root.querySelector("[data-ts=item] [data-ts-part=title]") as HTMLElement).click()
 			yield* Effect.promise(settle)
 			expect(app.model()?.log).toEqual(["row"])
-		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(
+			Effect.provide(WebHost.layer({ extensions: [activityChartExtension] })),
+			Effect.scoped,
+			Effect.runPromise,
+		)
 	})
 
 	it("keeps an inner control's click and a chart's own press from raising a bare press", async () => {
@@ -108,7 +113,11 @@ describe("web host", () => {
 			;(root.querySelector("[data-ts=chart] [data-ts-part=legend]") as HTMLElement).click()
 			yield* Effect.promise(settle)
 			expect(app.model()?.log).toEqual(["tile"])
-		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(
+			Effect.provide(WebHost.layer({ extensions: [activityChartExtension] })),
+			Effect.scoped,
+			Effect.runPromise,
+		)
 	})
 
 	it("builds each ts tag's structure, swaps link and button, and keeps nodes across a keyed reorder", async () => {
@@ -156,12 +165,19 @@ describe("web host", () => {
 			app.send(RowsMessage.Removed({ id: "a" }))
 			yield* Effect.promise(settle)
 			expect(titles(root)).toEqual(["C", "B"])
-		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(
+			Effect.provide(WebHost.layer({ extensions: [activityChartExtension] })),
+			Effect.scoped,
+			Effect.runPromise,
+		)
 	})
 
 	it("draws the web-only extension and the iOS-only one's fallback", async () => {
-		registerDemoWebExtensions()
-		expect(missingWebExtensions([MeshBackground, ActivityChart])).toEqual([])
+		await Effect.runPromise(
+			validateWebExtensions([MeshBackground, ActivityChart]).pipe(
+				Effect.provide(hazelExtensionsLayer([activityChartExtension])),
+			),
+		)
 		const root = container()
 		const sections = [
 			{ title: "Team", channels: [{ id: "c1", title: "general", symbol: "number", unread: 2 }] },
@@ -196,6 +212,10 @@ describe("web host", () => {
 			const action = screen.querySelector("[data-ts=section] [data-ts=action]")!
 			expect(action.tagName).toBe("BUTTON")
 			expect(action.getAttribute("aria-label")).toBe("New in Team")
-		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+		}).pipe(
+			Effect.provide(WebHost.layer({ extensions: [activityChartExtension] })),
+			Effect.scoped,
+			Effect.runPromise,
+		)
 	})
 })

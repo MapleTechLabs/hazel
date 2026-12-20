@@ -151,7 +151,7 @@ public enum TesseraTheme {
         }
         public func resolved(for surface: SurfaceID = .base) -> (light: RGBA, dark: RGBA) {
             if let name, let surfacePair = Surfaces.color(name, surface: surface) { return surfacePair }
-            guard let name, let themed = Runtime.color(name) else { return (baseLight, baseDark) }
+            guard let name, let themed = defaultPalette.colors[name] else { return (baseLight, baseDark) }
             return (themed.light, themed.dark)
         }
         public var resolved: (light: RGBA, dark: RGBA) { resolved(for: .base) }
@@ -175,6 +175,7 @@ public enum TesseraTheme {
     /// Points; `tracking` is the kern between glyphs (SwiftUI `.tracking`).
     public struct TypeMetrics: Sendable, Equatable {
         public let size: CGFloat, lineHeight: CGFloat, tracking: CGFloat
+        public let font: String?, weight: Int?, uppercase: Bool?, numeric: Bool?
     }
 
     public struct Shadow: Sendable, Equatable {
@@ -364,17 +365,17 @@ public enum TesseraTheme {
         /// `warning-tint-hover`: #ffb90026 / #ffb90026
         public static let warningTintHover = ThemedColor("warning-tint-hover", light: RGBA(1.000316, 0.727256, -0.229846, 0.15), dark: RGBA(1.000316, 0.727256, -0.229846, 0.15))
         /// `danger-tint`: #e7000b1a / #e7000b1a
-        public static let dangerTint = ThemedColor("danger-tint", light: RGBA(0.906458, -0.095944, 0.042214, 0.1), dark: RGBA(0.906458, -0.095944, 0.042214, 0.1))
+        public static let dangerTint = ThemedColor("danger-tint", light: RGBA(0.906458, -0.095944, 0.042215, 0.1), dark: RGBA(0.906458, -0.095944, 0.042215, 0.1))
         /// `primary-wash`: #6938ef0d / #6938ef0d
         public static let primaryWash = ThemedColor("primary-wash", light: RGBA(0.411765, 0.219608, 0.937255, 0.05), dark: RGBA(0.411765, 0.219608, 0.937255, 0.05))
         /// `danger-wash`: #e7000b0d / #e7000b0d
-        public static let dangerWash = ThemedColor("danger-wash", light: RGBA(0.906458, -0.095944, 0.042214, 0.05), dark: RGBA(0.906458, -0.095944, 0.042214, 0.05))
+        public static let dangerWash = ThemedColor("danger-wash", light: RGBA(0.906458, -0.095944, 0.042215, 0.05), dark: RGBA(0.906458, -0.095944, 0.042215, 0.05))
         /// `success-edge`: #00996633 / #00996633
         public static let successEdge = ThemedColor("success-edge", light: RGBA(-0.174526, 0.598939, 0.398984, 0.2), dark: RGBA(-0.174526, 0.598939, 0.398984, 0.2))
         /// `warning-edge`: #ffb90033 / #ffb90033
         public static let warningEdge = ThemedColor("warning-edge", light: RGBA(1.000316, 0.727256, -0.229846, 0.2), dark: RGBA(1.000316, 0.727256, -0.229846, 0.2))
         /// `danger-edge`: #e7000b26 / #e7000b26
-        public static let dangerEdge = ThemedColor("danger-edge", light: RGBA(0.906458, -0.095944, 0.042214, 0.15), dark: RGBA(0.906458, -0.095944, 0.042214, 0.15))
+        public static let dangerEdge = ThemedColor("danger-edge", light: RGBA(0.906458, -0.095944, 0.042215, 0.15), dark: RGBA(0.906458, -0.095944, 0.042215, 0.15))
         /// `info-edge`: #0069a826 / #74d4ff26
         public static let infoEdge = ThemedColor("info-edge", light: RGBA(-0.110695, 0.411635, 0.660296, 0.15), dark: RGBA(0.453218, 0.831665, 1.008409, 0.15))
         /// `fg-tint`: #09090b1a / #fafafa1a
@@ -598,36 +599,40 @@ public enum TesseraTheme {
         public static let weights: [String: Int] = ["regular": 400, "strong": 500, "semibold": 600, "bold": 700]
     }
 
-    public static func text(_ role: TextRole, _ sizeClass: SizeClass) -> TypeMetrics {
-        text(TextStep(rawValue: role.rawValue)!, sizeClass)
+    public static func text(_ role: TextRole, _ sizeClass: SizeClass, surface: SurfaceID = .base) -> TypeMetrics {
+        text(TextStep(rawValue: role.rawValue)!, sizeClass, surface: surface)
     }
 
-    public static func text(_ step: TextStep, _ sizeClass: SizeClass) -> TypeMetrics {
-        switch step {
-        case .body: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084)
-        case .label: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084) : TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084)
-        case .caption: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0)
-        case .title: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
-        case .display: sizeClass == .compact ? TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)
-        case .code: sizeClass == .compact ? TypeMetrics(size: 13, lineHeight: 20, tracking: 0) : TypeMetrics(size: 13, lineHeight: 20, tracking: 0)
-        case .overline: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0.6) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0.6)
-        case .kbd: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0)
-        case .tiny: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0)
-        case .micro: sizeClass == .compact ? TypeMetrics(size: 10, lineHeight: 16, tracking: 0) : TypeMetrics(size: 10, lineHeight: 16, tracking: 0)
-        case .snug: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 19.25, tracking: -0.084) : TypeMetrics(size: 14, lineHeight: 19.25, tracking: -0.084)
-        case .reading: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
-        case .stat: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.5) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.6)
-        case .hero: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.34) : TypeMetrics(size: 20, lineHeight: 28, tracking: -0.34)
-        case .headline: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252) : TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252)
-        case .modalTitle: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 24, tracking: -0.252) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
-        case .modalText: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 14, lineHeight: 24, tracking: -0.084)
+    public static func text(_ step: TextStep, _ sizeClass: SizeClass, surface: SurfaceID = .base) -> TypeMetrics {
+
+        return switch step {
+        case .body: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .label: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .caption: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .title: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .display: sizeClass == .compact ? TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .code: sizeClass == .compact ? TypeMetrics(size: 13, lineHeight: 20, tracking: 0, font: "mono", weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 13, lineHeight: 20, tracking: 0, font: "mono", weight: nil, uppercase: nil, numeric: nil)
+        case .overline: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0.6, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0.6, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .kbd: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .tiny: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .micro: sizeClass == .compact ? TypeMetrics(size: 10, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 10, lineHeight: 16, tracking: 0, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .snug: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 19.25, tracking: -0.084, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 14, lineHeight: 19.25, tracking: -0.084, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .reading: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .stat: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.5, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.6, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .hero: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.34, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 20, lineHeight: 28, tracking: -0.34, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .headline: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .modalTitle: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 24, tracking: -0.252, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil)
+        case .modalText: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176, font: nil, weight: nil, uppercase: nil, numeric: nil) : TypeMetrics(size: 14, lineHeight: 24, tracking: -0.084, font: nil, weight: nil, uppercase: nil, numeric: nil)
         }
     }
 
     public static let space: [String: CGFloat] = ["0": 0, "1": 4, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "7": 28, "8": 32, "9": 36, "10": 40, "11": 44, "12": 48, "14": 56, "16": 64, "20": 80, "24": 96, "36": 144, "64": 256, "105": 420, "px": 1, "0.5": 2, "1.5": 6, "2.5": 10, "3.5": 14, "4.5": 18, "5.5": 22]
-    /// The radii at the default preset; `radius` scales them by the theme's (`Runtime`).
+    /// Unscaled token values. Resolved styles include the palette radius scale.
     public static let baseRadius: [String: CGFloat] = ["none": 0, "xs": 2, "sm": 4, "md": 6, "lg": 8, "xl": 12, "2xl": 16, "3xl": 24, "4xl": 32, "full": 9999]
-    public static var radius: [String: CGFloat] { Runtime.radii }
+    public struct Palette: Sendable {
+        public struct Pair: Sendable { public let light: RGBA, dark: RGBA }
+        public let radiusScale: CGFloat, colors: [String: Pair]
+    }
     /// The default theme, resolved in TypeScript: the roles it changes.
     public static let defaultPalette = Palette(radiusScale: 1, colors: [:])
     /// Seconds.
@@ -651,106 +656,310 @@ public enum TesseraTheme {
     public enum Justify: Sendable { case start, center, end, between }
     public enum TextAlign: Sendable { case center, start, end }
     public enum Overflow: Sendable { case visible, clip, scrollX, scrollY, scroll }
-    public enum BorderStyle: Sendable { case solid, dashed }
+    public enum BorderStyle: Sendable { case solid, dashed, dash(CGFloat, CGFloat) }
     public enum CornerShape: Sendable { case round, continuous }
     public enum ObjectFit: Sendable { case cover, contain, fill }
     public enum ObjectPosition: Sendable { case center, top, bottom }
-    public enum Tracking: Sendable { case wider }
+    public enum Tracking: Sendable { case wider, points(CGFloat) }
 
-    /// A recipe's declarations, resolved to values; `nil` leaves the field to earlier layers.
+    public struct MaterialSpec: Sendable {
+        public enum Kind: Sendable { case glass }
+        public var kind: Kind { .glass }
+        public enum Variant: Sendable { case regular, clear }
+        public let token: String, variant: Variant, fallback: ThemedColor
+        public func useGlass(supported: Bool, reduceTransparency: Bool) -> Bool {
+            supported && !reduceTransparency
+        }
+    }
+
+    public enum Dimension: Sendable, Equatable {
+        case points(CGFloat), percent(CGFloat), full, auto, unbounded
+        public func resolve(in available: CGFloat) -> CGFloat? {
+            switch self {
+            case .points(let n): return n
+            case .percent(let n): return available * n / 100
+            case .full: return available
+            case .auto, .unbounded: return nil
+            }
+        }
+    }
+    public enum Leading: Sendable { case points(CGFloat), multiple(Double) }
+    public enum Columns: Sendable { case fixed(Int), equal, adaptive(CGFloat, fit: Bool) }
+    public enum Pin: Sendable {
+        case fill(top: CGFloat?, bottom: CGFloat?, start: CGFloat?, end: CGFloat?)
+        case anchor(String, x: CGFloat?, y: CGFloat?)
+    }
+    public struct Ring: Sendable { public let color: ThemedColor, width: CGFloat, inset: Bool }
+    public struct ShadowPair: Sendable { public let light: [Shadow], dark: [Shadow] }
+    public enum Write: Sendable {
+        case material(MaterialSpec?)
+        case layout(Layout?)
+        case columns(Columns?)
+        case wrap(Bool?)
+        case align(Align?)
+        case alignSelf(Align?)
+        case justify(Justify?)
+        case columnGap(CGFloat?)
+        case rowGap(CGFloat?)
+        case grow(Bool?)
+        case shrink(Bool?)
+        case hidden(Bool?)
+        case divideColor(ThemedColor?)
+        case divideInsetStart(CGFloat?)
+        case divideInsetEnd(CGFloat?)
+        case width(Dimension?)
+        case height(Dimension?)
+        case minWidth(Dimension?)
+        case maxWidth(Dimension?)
+        case minHeight(Dimension?)
+        case maxHeight(Dimension?)
+        case aspectRatio(CGFloat?)
+        case paddingTop(CGFloat?)
+        case paddingBottom(CGFloat?)
+        case paddingStart(CGFloat?)
+        case paddingEnd(CGFloat?)
+        case marginTop(CGFloat?)
+        case marginBottom(CGFloat?)
+        case marginStart(CGFloat?)
+        case marginEnd(CGFloat?)
+        case overflow(Overflow?)
+        case scrollPadding(CGFloat?)
+        case scrollbar(String?)
+        case pin(Pin?)
+        case zIndex(Double?)
+        case pointerEvents(String?)
+        case background(ThemedColor?)
+        case backgroundOverlay(ThemedColor?)
+        case backgroundGradient(LinearGradientSpec?)
+        case color(ThemedColor?)
+        case borderColor(ThemedColor?)
+        case borderWidth(CGFloat?)
+        case borderStyle(BorderStyle?)
+        case ruleBottom(ThemedColor?)
+        case ruleTop(ThemedColor?)
+        case ruleStart(ThemedColor?)
+        case radiusTopStart(CGFloat?)
+        case radiusTopEnd(CGFloat?)
+        case radiusBottomStart(CGFloat?)
+        case radiusBottomEnd(CGFloat?)
+        case cornerShape(CornerShape?)
+        case ring(Ring?)
+        case focusRing(FocusRingSpec?)
+        case shadow(ShadowPair?)
+        case opacity(Double?)
+        case scale(CGFloat?)
+        case rotate(Double?)
+        case translateX(Dimension?)
+        case translateY(Dimension?)
+        case text(TextStep?)
+        case font(String?)
+        case fontSize(CGFloat?)
+        case leading(Leading?)
+        case tracking(Tracking?)
+        case weight(Int?)
+        case italic(Bool?)
+        case uppercase(Bool?)
+        case textAlign(TextAlign?)
+        case textWrap(String?)
+        case whitespace(String?)
+        case overflowWrap(String?)
+        case lineClamp(Int?)
+        case numeric(Bool?)
+        case selectable(Bool?)
+        case stroke(Bool?)
+        case caretColor(ThemedColor?)
+        case placeholderColor(ThemedColor?)
+        case selectionBackground(ThemedColor?)
+        case selectionColor(ThemedColor?)
+        case objectFit(ObjectFit?)
+        case objectPosition(ObjectPosition?)
+        case cursor(String?)
+        case transition(Double?)
+        case transitionEase(String?)
+        case hostMaterial(String?)
+        case hoverEffect(String?)
+        case focusEffectDisabled(Bool?)
+    }
     public struct Style: Sendable {
-        public var layout: Layout? = nil, align: Align? = nil, justify: Justify? = nil
-        public var background: ThemedColor? = nil, color: ThemedColor? = nil, borderColor: ThemedColor? = nil
-        public var borderWidth: CGFloat? = nil, baseRadius: CGFloat? = nil
-        public var ring: ThemedColor? = nil, divider: ThemedColor? = nil, ruleTop: ThemedColor? = nil, divideColor: ThemedColor? = nil
-        public var paddingX: CGFloat? = nil, paddingY: CGFloat? = nil, paddingStart: CGFloat? = nil, paddingEnd: CGFloat? = nil
-        public var paddingTop: CGFloat? = nil, paddingBottom: CGFloat? = nil
-        public var gap: CGFloat? = nil, rowGap: CGFloat? = nil, marginBottom: CGFloat? = nil, marginTop: CGFloat? = nil
-        public var marginX: CGFloat? = nil, marginStart: CGFloat? = nil, marginEnd: CGFloat? = nil, bleedX: CGFloat? = nil
-        public var minHeight: CGFloat? = nil, maxHeight: CGFloat? = nil, size: CGFloat? = nil, height: CGFloat? = nil
-        public var text: TextStep? = nil, fontSize: CGFloat? = nil, leading: CGFloat? = nil, strong: Bool? = nil
-        public var numeric: Bool? = nil, opacity: Double? = nil, shadow: String? = nil
-        public var truncate: Bool? = nil, nowrap: Bool? = nil, wrap: Bool? = nil, fill: Bool? = nil, fillHeight: Bool? = nil
-        public var grow: Bool? = nil, shrink: Bool? = nil
-        public var transition: Double? = nil
-        public var weight: Int? = nil, uppercase: Bool? = nil, textAlign: TextAlign? = nil
-        public var lineClamp: Int? = nil, overflow: Overflow? = nil
-        public var minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, transitionEase: String? = nil
-        public var width: CGFloat? = nil, hidden: Bool? = nil
-        public var borderStyle: BorderStyle? = nil, tracking: Tracking? = nil
-        public var mono: Bool? = nil
-        public var baseRadiusTop: CGFloat? = nil, baseRadiusBottom: CGFloat? = nil
-        public var scale: CGFloat? = nil, rotate: Double? = nil
-        public var focusRing: FocusRingSpec? = nil
-        public var backgroundOverlay: ThemedColor? = nil
-        public var backgroundGradient: LinearGradientSpec? = nil
-        public var cornerShape: CornerShape? = nil
-        public var aspectRatio: CGFloat? = nil, zIndex: Double? = nil, allowsHitTesting: Bool? = nil
-        public var objectFit: ObjectFit? = nil, objectPosition: ObjectPosition? = nil
-
-        public var radius: CGFloat? {
-            get { (baseRadiusBottom ?? baseRadius).map(TesseraTheme.scaledRadius) }
-            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius); baseRadiusBottom = nil }
-        }
-        public var radiusTop: CGFloat? {
-            get {
-                // nil tells the host to draw all corners uniformly. A bottom-only layer instead
-                // keeps the inherited top radius, or square top corners on an unstyled box.
-                if let baseRadiusTop { return TesseraTheme.scaledRadius(baseRadiusTop) }
-                guard baseRadiusBottom != nil else { return nil }
-                return TesseraTheme.scaledRadius(baseRadius ?? 0)
+        public var material: MaterialSpec?
+        public var layout: Layout?
+        public var columns: Columns?
+        public var wrap: Bool?
+        public var align: Align?
+        public var alignSelf: Align?
+        public var justify: Justify?
+        public var columnGap: CGFloat?
+        public var rowGap: CGFloat?
+        public var grow: Bool?
+        public var shrink: Bool?
+        public var hidden: Bool?
+        public var divideColor: ThemedColor?
+        public var divideInsetStart: CGFloat?
+        public var divideInsetEnd: CGFloat?
+        public var width: Dimension?
+        public var height: Dimension?
+        public var minWidth: Dimension?
+        public var maxWidth: Dimension?
+        public var minHeight: Dimension?
+        public var maxHeight: Dimension?
+        public var aspectRatio: CGFloat?
+        public var paddingTop: CGFloat?
+        public var paddingBottom: CGFloat?
+        public var paddingStart: CGFloat?
+        public var paddingEnd: CGFloat?
+        public var marginTop: CGFloat?
+        public var marginBottom: CGFloat?
+        public var marginStart: CGFloat?
+        public var marginEnd: CGFloat?
+        public var overflow: Overflow?
+        public var scrollPadding: CGFloat?
+        public var scrollbar: String?
+        public var pin: Pin?
+        public var zIndex: Double?
+        public var pointerEvents: String?
+        fileprivate var solid: ThemedColor?
+        public var background: ThemedColor? { material == nil ? solid : nil }
+        public var backgroundOverlay: ThemedColor?
+        public var backgroundGradient: LinearGradientSpec?
+        public var color: ThemedColor?
+        public var borderColor: ThemedColor?
+        public var borderWidth: CGFloat?
+        public var borderStyle: BorderStyle?
+        public var ruleBottom: ThemedColor?
+        public var ruleTop: ThemedColor?
+        public var ruleStart: ThemedColor?
+        public var radiusTopStart: CGFloat?
+        public var radiusTopEnd: CGFloat?
+        public var radiusBottomStart: CGFloat?
+        public var radiusBottomEnd: CGFloat?
+        public var cornerShape: CornerShape?
+        public var ring: Ring?
+        public var focusRing: FocusRingSpec?
+        public var shadow: ShadowPair?
+        public var opacity: Double?
+        public var scale: CGFloat?
+        public var rotate: Double?
+        public var translateX: Dimension?
+        public var translateY: Dimension?
+        public var text: TextStep?
+        public var font: String?
+        public var fontSize: CGFloat?
+        public var leading: Leading?
+        public var tracking: Tracking?
+        public var weight: Int?
+        public var italic: Bool?
+        public var uppercase: Bool?
+        public var textAlign: TextAlign?
+        public var textWrap: String?
+        public var whitespace: String?
+        public var overflowWrap: String?
+        public var lineClamp: Int?
+        public var numeric: Bool?
+        public var selectable: Bool?
+        public var stroke: Bool?
+        public var caretColor: ThemedColor?
+        public var placeholderColor: ThemedColor?
+        public var selectionBackground: ThemedColor?
+        public var selectionColor: ThemedColor?
+        public var objectFit: ObjectFit?
+        public var objectPosition: ObjectPosition?
+        public var cursor: String?
+        public var transition: Double?
+        public var transitionEase: String?
+        public var hostMaterial: String?
+        public var hoverEffect: String?
+        public var focusEffectDisabled: Bool?
+        public init() {}
+        mutating func apply(_ write: Write) {
+            switch write {
+            case .material(let v): material = v
+            case .layout(let v): layout = v
+            case .columns(let v): columns = v
+            case .wrap(let v): wrap = v
+            case .align(let v): align = v
+            case .alignSelf(let v): alignSelf = v
+            case .justify(let v): justify = v
+            case .columnGap(let v): columnGap = v
+            case .rowGap(let v): rowGap = v
+            case .grow(let v): grow = v
+            case .shrink(let v): shrink = v
+            case .hidden(let v): hidden = v
+            case .divideColor(let v): divideColor = v
+            case .divideInsetStart(let v): divideInsetStart = v
+            case .divideInsetEnd(let v): divideInsetEnd = v
+            case .width(let v): width = v
+            case .height(let v): height = v
+            case .minWidth(let v): minWidth = v
+            case .maxWidth(let v): maxWidth = v
+            case .minHeight(let v): minHeight = v
+            case .maxHeight(let v): maxHeight = v
+            case .aspectRatio(let v): aspectRatio = v
+            case .paddingTop(let v): paddingTop = v
+            case .paddingBottom(let v): paddingBottom = v
+            case .paddingStart(let v): paddingStart = v
+            case .paddingEnd(let v): paddingEnd = v
+            case .marginTop(let v): marginTop = v
+            case .marginBottom(let v): marginBottom = v
+            case .marginStart(let v): marginStart = v
+            case .marginEnd(let v): marginEnd = v
+            case .overflow(let v): overflow = v
+            case .scrollPadding(let v): scrollPadding = v
+            case .scrollbar(let v): scrollbar = v
+            case .pin(let v): pin = v
+            case .zIndex(let v): zIndex = v
+            case .pointerEvents(let v): pointerEvents = v
+            case .background(let v): solid = v
+            case .backgroundOverlay(let v): backgroundOverlay = v
+            case .backgroundGradient(let v): backgroundGradient = v
+            case .color(let v): color = v
+            case .borderColor(let v): borderColor = v
+            case .borderWidth(let v): borderWidth = v
+            case .borderStyle(let v): borderStyle = v
+            case .ruleBottom(let v): ruleBottom = v
+            case .ruleTop(let v): ruleTop = v
+            case .ruleStart(let v): ruleStart = v
+            case .radiusTopStart(let v): radiusTopStart = v
+            case .radiusTopEnd(let v): radiusTopEnd = v
+            case .radiusBottomStart(let v): radiusBottomStart = v
+            case .radiusBottomEnd(let v): radiusBottomEnd = v
+            case .cornerShape(let v): cornerShape = v
+            case .ring(let v): ring = v
+            case .focusRing(let v): focusRing = v
+            case .shadow(let v): shadow = v
+            case .opacity(let v): opacity = v
+            case .scale(let v): scale = v
+            case .rotate(let v): rotate = v
+            case .translateX(let v): translateX = v
+            case .translateY(let v): translateY = v
+            case .text(let v): text = v
+            case .font(let v): font = v
+            case .fontSize(let v): fontSize = v
+            case .leading(let v): leading = v
+            case .tracking(let v): tracking = v
+            case .weight(let v): weight = v
+            case .italic(let v): italic = v
+            case .uppercase(let v): uppercase = v
+            case .textAlign(let v): textAlign = v
+            case .textWrap(let v): textWrap = v
+            case .whitespace(let v): whitespace = v
+            case .overflowWrap(let v): overflowWrap = v
+            case .lineClamp(let v): lineClamp = v
+            case .numeric(let v): numeric = v
+            case .selectable(let v): selectable = v
+            case .stroke(let v): stroke = v
+            case .caretColor(let v): caretColor = v
+            case .placeholderColor(let v): placeholderColor = v
+            case .selectionBackground(let v): selectionBackground = v
+            case .selectionColor(let v): selectionColor = v
+            case .objectFit(let v): objectFit = v
+            case .objectPosition(let v): objectPosition = v
+            case .cursor(let v): cursor = v
+            case .transition(let v): transition = v
+            case .transitionEase(let v): transitionEase = v
+            case .hostMaterial(let v): hostMaterial = v
+            case .hoverEffect(let v): hoverEffect = v
+            case .focusEffectDisabled(let v): focusEffectDisabled = v
             }
-            set { baseRadiusTop = newValue.map(TesseraTheme.unscaledRadius) }
-        }
-
-        public func merged(_ other: Style) -> Style {
-            var out = self
-            out.layout = other.layout ?? layout; out.align = other.align ?? align; out.justify = other.justify ?? justify
-            out.background = other.background ?? background; out.color = other.color ?? color
-            out.borderColor = other.borderColor ?? borderColor; out.borderWidth = other.borderWidth ?? borderWidth
-            out.baseRadius = other.baseRadius ?? baseRadius; out.paddingX = other.paddingX ?? paddingX
-            out.ring = other.ring ?? ring; out.divider = other.divider ?? divider; out.ruleTop = other.ruleTop ?? ruleTop
-            out.divideColor = other.divideColor ?? divideColor
-            // Axis shorthands write both edges. A later one replaces any earlier edge overrides.
-            if other.paddingX != nil { out.paddingStart = nil; out.paddingEnd = nil }
-            if other.paddingY != nil { out.paddingTop = nil; out.paddingBottom = nil }
-            if other.baseRadius != nil { out.baseRadiusTop = nil; out.baseRadiusBottom = nil }
-            out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
-            out.baseRadiusBottom = other.baseRadiusBottom ?? out.baseRadiusBottom
-            // A bleed is a negative horizontal margin. A zero or positive margin cancels it.
-            if other.marginX != nil || other.bleedX != nil {
-                out.marginX = other.marginX; out.bleedX = other.bleedX
-                out.marginStart = nil; out.marginEnd = nil
-            }
-            out.marginStart = other.marginStart ?? out.marginStart; out.marginEnd = other.marginEnd ?? out.marginEnd
-            out.wrap = other.wrap ?? wrap; out.fill = other.fill ?? fill; out.fillHeight = other.fillHeight ?? fillHeight
-            out.numeric = other.numeric ?? numeric
-            out.paddingY = other.paddingY ?? paddingY; out.paddingStart = other.paddingStart ?? out.paddingStart; out.paddingEnd = other.paddingEnd ?? out.paddingEnd
-            out.paddingTop = other.paddingTop ?? out.paddingTop; out.paddingBottom = other.paddingBottom ?? out.paddingBottom
-            out.gap = other.gap ?? gap; out.rowGap = other.rowGap ?? rowGap
-            out.marginBottom = other.marginBottom ?? marginBottom; out.marginTop = other.marginTop ?? marginTop
-            out.minHeight = other.minHeight ?? minHeight; out.maxHeight = other.maxHeight ?? maxHeight
-            out.size = other.size ?? size; out.height = other.height ?? height
-            out.text = other.text ?? text; out.fontSize = other.fontSize ?? fontSize; out.leading = other.leading ?? leading; out.strong = other.strong ?? strong
-            out.opacity = other.opacity ?? opacity; out.shadow = other.shadow ?? shadow
-            out.truncate = other.truncate ?? truncate; out.nowrap = other.nowrap ?? nowrap
-            out.grow = other.grow ?? grow; out.shrink = other.shrink ?? shrink; out.transition = other.transition ?? transition
-            out.weight = other.weight ?? weight; out.uppercase = other.uppercase ?? uppercase
-            out.textAlign = other.textAlign ?? textAlign; out.lineClamp = other.lineClamp ?? lineClamp
-            out.overflow = other.overflow ?? overflow
-            out.minWidth = other.minWidth ?? minWidth; out.maxWidth = other.maxWidth ?? maxWidth; out.transitionEase = other.transitionEase ?? transitionEase
-            out.width = other.width ?? width; out.hidden = other.hidden ?? hidden
-            out.borderStyle = other.borderStyle ?? borderStyle; out.tracking = other.tracking ?? tracking
-            out.mono = other.mono ?? mono
-            out.scale = other.scale ?? scale; out.rotate = other.rotate ?? rotate
-            out.focusRing = other.focusRing ?? focusRing
-            out.backgroundOverlay = other.backgroundOverlay ?? backgroundOverlay
-            out.backgroundGradient = other.backgroundGradient ?? backgroundGradient
-            out.cornerShape = other.cornerShape ?? cornerShape
-            out.aspectRatio = other.aspectRatio ?? aspectRatio; out.zIndex = other.zIndex ?? zIndex
-            out.allowsHitTesting = other.allowsHitTesting ?? allowsHitTesting
-            out.objectFit = other.objectFit ?? objectFit; out.objectPosition = other.objectPosition ?? objectPosition
-            return out
         }
     }
 
@@ -759,32 +968,33 @@ public enum TesseraTheme {
     }
 
     public struct PartState: Sendable {
-        public let part: String, state: State
+        public let part: String, all: Set<State>, none: Set<State>
     }
 
     public struct Layer: Sendable {
-        public let when: When, part: String?, style: Style
+        public let when: When, part: String?, writes: [Write]
         public var partState: PartState? = nil
         public var unless: Set<State> = []
     }
 
     public struct Recipe: Sendable {
-        public let primitive: String, target: RecipeTarget, defaults: [String: String], inert: Set<State>, layers: [Layer]
+        public let primitive: String, target: RecipeTarget, control: String?, defaults: [String: String], inert: Set<State>, layers: [Layer]
 
         public func style(
             part: String? = nil, options: [String: String] = [:], flags: Set<String> = [],
-            states: Set<State> = [], partStates: [String: Set<State>] = [:], sizeClass: SizeClass
+            states: Set<State> = [], partStates: [String: Set<State>] = [:], sizeClass: SizeClass, initial: Style = Style(), blocked: Set<State> = []
         ) -> Style {
             let chosen = defaults.merging(options) { _, new in new }
             let interactions: Set<State> = [.hover, .pressed, .focus, .focusVisible, .focusWithin, .groupHover]
-            let active = inert.isDisjoint(with: states) ? states : states.subtracting(interactions)
+            let isInert = !inert.union(blocked).isDisjoint(with: states)
+            let active = isInert ? states.subtracting(interactions) : states
             let holds = { (owner: PartState) -> Bool in
                 let own = partStates[owner.part] ?? []
-                if own.contains(.disabled) && interactions.contains(owner.state) { return false }
-                if own.contains(.selected) && (owner.state == .hover || owner.state == .pressed) { return false }
-                return own.contains(owner.state)
+                if (isInert || own.contains(.disabled)) && !owner.all.isDisjoint(with: interactions) { return false }
+                return owner.all.isSubset(of: own) && owner.none.isDisjoint(with: own)
             }
-            return layers.reduce(Style()) { style, layer in
+            var style = initial
+            for layer in layers {
                 let when = layer.when
                 guard layer.part == part,
                       layer.partState.map(holds) ?? true,
@@ -793,9 +1003,10 @@ public enum TesseraTheme {
                       when.states.isSubset(of: active),
                       layer.unless.isDisjoint(with: states),
                       when.sizeClass == nil || when.sizeClass == sizeClass
-                else { return style }
-                return style.merged(layer.style)
+                else { continue }
+                for write in layer.writes { style.apply(write) }
             }
+            return style
         }
     }
 
@@ -803,1963 +1014,2087 @@ public enum TesseraTheme {
         public static let action = Recipe(
             primitive: "action",
             target: .primitive("action"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, justify: .center, color: Colors.sidebarTitle, baseRadius: 8, size: 32, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 14)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.wash, color: Colors.fg)),
-                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.wash, color: Colors.fg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(32)), .height(.points(32)), .color(Colors.sidebarTitle), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.wash), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.wash), .color(Colors.fg)]),
             ]
         )
 
         public static let actionBar = Recipe(
             primitive: "actionBar",
             target: .primitive("actionBar"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 6, paddingY: 6, gap: 4, text: .label, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(background: Colors.primarySubtle, color: Colors.accentFg, baseRadius: 9999, paddingX: 8, paddingY: 4, text: .caption, strong: true, numeric: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, gap: 4, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dismiss", style: Style(color: Colors.mutedFg, baseRadius: 8, size: 28, shrink: false, transition: 0.15)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .columnGap(4), .paddingTop(6), .paddingBottom(6), .paddingStart(6), .paddingEnd(6), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))])), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.paddingTop(4), .paddingBottom(4), .paddingStart(8), .paddingEnd(8), .background(Colors.primarySubtle), .color(Colors.accentFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.caption), .weight(500), .whitespace("nowrap"), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.layout(.row), .wrap(true), .align(.center), .columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dismiss", writes: [.shrink(false), .width(.points(28)), .height(.points(28)), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
             ]
         )
 
         public static let attachmentGrid = Recipe(
             primitive: "attachmentGrid",
             target: .primitive("attachmentGrid"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mosaic", style: Style(gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(background: Colors.washStrong, baseRadius: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "files", style: Style(layout: .column, rowGap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "file", style: Style(layout: .row, align: .center, background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 12, paddingY: 12, gap: 12, shadow: "xs")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fileName", style: Style(color: Colors.fg, text: .label, strong: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fileSize", style: Style(color: Colors.mutedFg, text: .caption)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mosaic", writes: [.columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", writes: [.background(Colors.washStrong), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "files", writes: [.layout(.column), .rowGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "file", writes: [.layout(.row), .align(.center), .columnGap(12), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12), .background(Colors.bg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fileName", writes: [.minWidth(.points(0)), .color(Colors.fg), .text(.label), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fileSize", writes: [.color(Colors.mutedFg), .text(.caption)]),
             ]
         )
 
         public static let avatar = Recipe(
             primitive: "avatar",
             target: .primitive("avatar"),
+            control: nil,
             defaults: ["size": "regular", "presence": "none", "mark": "none", "corners": "auto", "tint": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 9999, size: 20, text: .micro, strong: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999, size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(borderColor: Colors.bg, borderWidth: 1, baseRadius: 9999, size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.bg, color: Colors.fg, baseRadius: 2, size: 10)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "presence", style: Style(size: 6)),
-                Layer(when: When(options: [:], flags: [], states: [.focusVisible], sizeClass: nil), part: nil, style: Style(ring: Colors.ring)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12, size: 40, text: .label)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 12, size: 40)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(size: 10)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(size: 14)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 40)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 40)),
-                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: .regular), part: "presence", style: Style(size: 10)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12, size: 48, text: .title)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 12, size: 48)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(size: 12)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 48)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 48)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: "presence", style: Style(size: 12)),
-                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999, size: 16, text: .micro)),
-                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999, size: 16)),
-                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 16)),
-                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999, size: 24, text: .micro)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999, size: 24)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 24)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 24)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999, size: 32, text: .caption)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999, size: 32)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 32)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 32)),
-                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12, size: 56, text: .title)),
-                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 12, size: 56)),
-                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 56)),
-                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 56)),
-                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999, size: 20, text: .micro)),
-                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999, size: 20)),
-                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 20)),
-                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 20)),
-                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999, size: 28, text: .tiny)),
-                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999, size: 28)),
-                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(size: 28)),
-                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: .regular), part: "image", style: Style(size: 28)),
-                Layer(when: When(options: ["presence": "online"], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(background: Colors.presenceOnline)),
-                Layer(when: When(options: ["presence": "away"], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(background: Colors.presenceAway)),
-                Layer(when: When(options: ["presence": "busy"], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(background: Colors.presenceBusy)),
-                Layer(when: When(options: ["presence": "offline"], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(background: Colors.bg, ring: Colors.presenceOffline)),
-                Layer(when: When(options: ["corners": "round"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
-                Layer(when: When(options: ["corners": "round"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 9999)),
-                Layer(when: When(options: ["tint": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primarySubtle, color: Colors.primarySubtleFg, weight: 600)),
-                Layer(when: When(options: ["tint": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.infoSubtle, color: Colors.infoSubtleFg, weight: 600)),
-                Layer(when: When(options: ["tint": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.successSubtle, color: Colors.successSubtleFg, weight: 600)),
-                Layer(when: When(options: ["tint": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningSubtle, color: Colors.warningSubtleFg, weight: 600)),
-                Layer(when: When(options: ["tint": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerSubtle, color: Colors.dangerSubtleFg, weight: 600)),
-                Layer(when: When(options: ["tint": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg, weight: 600)),
-                Layer(when: When(options: [:], flags: ["placeholder"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, borderColor: Colors.placeholderEdge, borderWidth: 1)),
-                Layer(when: When(options: ["corners": "square", "size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 4)),
-                Layer(when: When(options: ["corners": "square", "size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 4)),
-                Layer(when: When(options: ["corners": "square", "size": "inline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 4)),
-                Layer(when: When(options: ["corners": "square", "size": "inline"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 4)),
-                Layer(when: When(options: ["corners": "square", "size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 4)),
-                Layer(when: When(options: ["corners": "square", "size": "regular"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 4)),
-                Layer(when: When(options: ["corners": "square", "size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 6)),
-                Layer(when: When(options: ["corners": "square", "size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 6)),
-                Layer(when: When(options: ["corners": "square", "size": "row"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 6)),
-                Layer(when: When(options: ["corners": "square", "size": "row"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 6)),
-                Layer(when: When(options: ["corners": "square", "size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8)),
-                Layer(when: When(options: ["corners": "square", "size": "small"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 8)),
-                Layer(when: When(options: ["corners": "square", "size": "medium"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8)),
-                Layer(when: When(options: ["corners": "square", "size": "medium"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 8)),
-                Layer(when: When(options: ["corners": "square", "size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12)),
-                Layer(when: When(options: ["corners": "square", "size": "large"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 12)),
-                Layer(when: When(options: ["corners": "square", "size": "xlarge"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12)),
-                Layer(when: When(options: ["corners": "square", "size": "xlarge"], flags: [], states: [], sizeClass: nil), part: "image", style: Style(baseRadius: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(20)), .height(.points(20)), .background(Colors.muted), .color(Colors.mutedFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.micro), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(20)), .height(.points(20)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.width(.points(8)), .height(.points(8)), .borderColor(Colors.bg), .borderWidth(1), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.width(.points(10)), .height(.points(10)), .background(Colors.bg), .color(Colors.fg), .radiusTopStart(2), .radiusTopEnd(2), .radiusBottomStart(2), .radiusBottomEnd(2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "presence", writes: [.width(.points(6)), .height(.points(6))]),
+                Layer(when: When(options: [:], flags: [], states: [.focusVisible], sizeClass: nil), part: nil, writes: [.ring(Ring(color: Colors.ring, width: 1, inset: true))]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(40)), .height(.points(40)), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .text(.label)]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(40)), .height(.points(40)), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.width(.points(10)), .height(.points(10))]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(40)), .height(.points(40))]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(40)), .height(.points(40))]),
+                Layer(when: When(options: ["size": "medium"], flags: [], states: [], sizeClass: .regular), part: "presence", writes: [.width(.points(10)), .height(.points(10))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(48)), .height(.points(48)), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .text(.title)]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(48)), .height(.points(48)), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(48)), .height(.points(48))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(48)), .height(.points(48))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: "presence", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(16)), .height(.points(16)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.micro)]),
+                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(16)), .height(.points(16)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "xxsmall"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(24)), .height(.points(24)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.micro)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(24)), .height(.points(24)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(32)), .height(.points(32)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.caption)]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(32)), .height(.points(32)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(56)), .height(.points(56)), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .text(.title)]),
+                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(56)), .height(.points(56)), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(56)), .height(.points(56))]),
+                Layer(when: When(options: ["size": "xlarge"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(56)), .height(.points(56))]),
+                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(20)), .height(.points(20)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.micro)]),
+                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(20)), .height(.points(20)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: ["size": "inline"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(28)), .height(.points(28)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.tiny)]),
+                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.width(.points(28)), .height(.points(28)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: ["size": "row"], flags: [], states: [], sizeClass: .regular), part: "image", writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: ["presence": "online"], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.background(Colors.presenceOnline)]),
+                Layer(when: When(options: ["presence": "away"], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.background(Colors.presenceAway)]),
+                Layer(when: When(options: ["presence": "busy"], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.background(Colors.presenceBusy)]),
+                Layer(when: When(options: ["presence": "offline"], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.background(Colors.bg), .ring(Ring(color: Colors.presenceOffline, width: 1, inset: true))]),
+                Layer(when: When(options: ["corners": "round"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["corners": "round"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["tint": "accent"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primarySubtle), .color(Colors.primarySubtleFg), .weight(600)]),
+                Layer(when: When(options: ["tint": "info"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.infoSubtle), .color(Colors.infoSubtleFg), .weight(600)]),
+                Layer(when: When(options: ["tint": "success"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.successSubtle), .color(Colors.successSubtleFg), .weight(600)]),
+                Layer(when: When(options: ["tint": "warning"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.warningSubtle), .color(Colors.warningSubtleFg), .weight(600)]),
+                Layer(when: When(options: ["tint": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.dangerSubtle), .color(Colors.dangerSubtleFg), .weight(600)]),
+                Layer(when: When(options: ["tint": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.secondaryFg), .weight(600)]),
+                Layer(when: When(options: [:], flags: ["placeholder"], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.mutedFg), .borderColor(Colors.placeholderEdge), .borderWidth(1)]),
+                Layer(when: When(options: ["corners": "square", "size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["corners": "square", "size": "xxsmall"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["corners": "square", "size": "inline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["corners": "square", "size": "inline"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["corners": "square", "size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["corners": "square", "size": "regular"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["corners": "square", "size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["corners": "square", "size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["corners": "square", "size": "row"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["corners": "square", "size": "row"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["corners": "square", "size": "small"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["corners": "square", "size": "small"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["corners": "square", "size": "medium"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["corners": "square", "size": "medium"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["corners": "square", "size": "large"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["corners": "square", "size": "large"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["corners": "square", "size": "xlarge"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["corners": "square", "size": "xlarge"], flags: [], states: [], sizeClass: nil), part: "image", writes: [.radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
             ]
         )
 
         public static let avatarStack = Recipe(
             primitive: "avatarStack",
             target: .primitive("avatarStack"),
+            control: nil,
             defaults: ["layout": "row"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "children", style: Style(ring: Colors.bg, bleedX: 2)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "overflow", style: Style(color: Colors.mutedFg, paddingStart: 6, text: .tiny, numeric: true, nowrap: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "children", writes: [.marginStart(-2), .marginEnd(-2), .ring(Ring(color: Colors.bg, width: 1, inset: true))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "overflow", writes: [.paddingStart(6), .color(Colors.mutedFg), .text(.tiny), .whitespace("nowrap"), .numeric(true)]),
             ]
         )
 
         public static let badge = Recipe(
             primitive: "badge",
             target: .primitive("badge"),
+            control: nil,
             defaults: ["tone": "neutral", "style": "solid", "size": "regular", "severity": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, baseRadius: 6, strong: true, numeric: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(strong: false, opacity: 0.8)),
-                Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg)),
-                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primarySubtle, color: Colors.accentFg)),
-                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.successSubtle, color: Colors.successSubtleFg)),
-                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningSubtle, color: Colors.warningSubtleFg)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerSubtle, color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.infoSubtle, color: Colors.infoSubtleFg)),
-                Layer(when: When(options: ["style": "outline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, ring: Colors.border)),
-                Layer(when: When(options: ["style": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg)),
-                Layer(when: When(options: ["style": "quietOutline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, ring: Colors.border)),
-                Layer(when: When(options: ["style": "plain"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 6, paddingY: 2, gap: 6, text: .caption, leading: 16)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 12)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 4, paddingX: 4, paddingY: 1, gap: 4, text: .micro)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 10)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 6, paddingStart: 6, paddingEnd: 8, gap: 6, minHeight: 28, text: .caption)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(baseRadius: 4, size: 16)),
-                Layer(when: When(options: [:], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, style: Style(shrink: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: "label", style: Style(truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .inlineRow, hidden: false)),
-                Layer(when: When(options: ["size": "regular"], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 8)),
-                Layer(when: When(options: ["size": "small"], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 6)),
-                Layer(when: When(options: ["style": "plain"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 0, paddingX: 0, paddingY: 0, gap: 4, text: .label, leading: 20, strong: false)),
-                Layer(when: When(options: ["style": "plain", "tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.infoSubtleFg)),
-                Layer(when: When(options: ["style": "solid", "size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 4)),
-                Layer(when: When(options: ["style": "outline", "size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["style": "outline", "severity": "low"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["style": "outline", "severity": "medium"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["style": "outline", "severity": "high"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .weight(500), .whitespace("nowrap"), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.opacity(0.8), .weight(400)]),
+                Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.secondaryFg)]),
+                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primarySubtle), .color(Colors.accentFg)]),
+                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.successSubtle), .color(Colors.successSubtleFg)]),
+                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.warningSubtle), .color(Colors.warningSubtleFg)]),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.dangerSubtle), .color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.infoSubtle), .color(Colors.infoSubtleFg)]),
+                Layer(when: When(options: ["style": "outline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .ring(Ring(color: Colors.border, width: 1, inset: true))]),
+                Layer(when: When(options: ["style": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.mutedFg)]),
+                Layer(when: When(options: ["style": "quietOutline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.mutedFg), .ring(Ring(color: Colors.border, width: 1, inset: true))]),
+                Layer(when: When(options: ["style": "plain"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.fg)]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .paddingTop(2), .paddingBottom(2), .paddingStart(6), .paddingEnd(6), .text(.caption), .leading(.points(16))]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(4), .paddingTop(1), .paddingBottom(1), .paddingStart(4), .paddingEnd(4), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.micro)]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(10)), .height(.points(10))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .minHeight(.points(28)), .paddingStart(6), .paddingEnd(8), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.caption)]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(16)), .height(.points(16)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: [:], flags: ["pill"], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, writes: [.shrink(true), .minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, writes: [.hidden(true)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, writes: [.layout(.inlineRow), .hidden(false)]),
+                Layer(when: When(options: ["size": "regular"], flags: ["pill"], states: [], sizeClass: nil), part: nil, writes: [.paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: ["size": "small"], flags: ["pill"], states: [], sizeClass: nil), part: nil, writes: [.paddingStart(6), .paddingEnd(6)]),
+                Layer(when: When(options: ["style": "plain"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(4), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.label), .leading(.points(20)), .weight(400)]),
+                Layer(when: When(options: ["style": "plain", "tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.infoSubtleFg)]),
+                Layer(when: When(options: ["style": "solid", "size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(4)]),
+                Layer(when: When(options: ["style": "outline", "size": "large"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["style": "outline", "severity": "low"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["style": "outline", "severity": "medium"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["style": "outline", "severity": "high"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
             ]
         )
 
         public static let banner = Recipe(
             primitive: "banner",
             target: .primitive("banner"),
+            control: nil,
             defaults: ["tone": "info", "style": "callout"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, borderWidth: 1, gap: 12, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(paddingX: 2, paddingY: 2, bleedX: 2, size: 20, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, rowGap: 4, grow: true, shrink: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, paddingTop: 8, gap: 8, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dismiss", style: Style(baseRadius: 4, paddingX: 2, paddingY: 2, size: 20, opacity: 0.7, shrink: false, transition: 0.15)),
-                Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg, borderColor: Colors.border)),
-                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primarySubtle, color: Colors.accentFg, borderColor: Colors.primaryTint)),
-                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.successSubtle, color: Colors.successSubtleFg, borderColor: Colors.successEdge)),
-                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningSubtle, color: Colors.warningSubtleFg, borderColor: Colors.warningEdge)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerSubtle, color: Colors.dangerSubtleFg, borderColor: Colors.dangerEdge)),
-                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.infoSubtle, color: Colors.infoSubtleFg, borderColor: Colors.infoEdge)),
-                Layer(when: When(options: ["style": "callout"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8, paddingX: 12, paddingY: 12)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .center, borderWidth: 0, baseRadius: 8, gap: 0, marginX: 12, minHeight: 28, text: .caption, shadow: "sm", shrink: false, baseRadiusTop: 0)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 0, rowGap: 0)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(paddingX: 12, truncate: true, grow: true, minWidth: 0)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(paddingTop: 0, gap: 0, wrap: false)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "dismiss", style: Style(marginX: 4)),
-                Layer(when: When(options: ["style": "bar", "tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primary, color: Colors.primaryFg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .columnGap(12), .borderWidth(1), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .paddingTop(2), .paddingBottom(2), .paddingStart(2), .paddingEnd(2), .marginStart(-2), .marginEnd(-2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.column), .rowGap(4), .grow(true), .shrink(true), .minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.layout(.row), .wrap(true), .align(.center), .columnGap(8), .paddingTop(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dismiss", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .paddingTop(2), .paddingBottom(2), .paddingStart(2), .paddingEnd(2), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .opacity(0.7), .transition(0.15)]),
+                Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.secondaryFg), .borderColor(Colors.border)]),
+                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primarySubtle), .color(Colors.accentFg), .borderColor(Colors.primaryTint)]),
+                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.successSubtle), .color(Colors.successSubtleFg), .borderColor(Colors.successEdge)]),
+                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.warningSubtle), .color(Colors.warningSubtleFg), .borderColor(Colors.warningEdge)]),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.dangerSubtle), .color(Colors.dangerSubtleFg), .borderColor(Colors.dangerEdge)]),
+                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.infoSubtle), .color(Colors.infoSubtleFg), .borderColor(Colors.infoEdge)]),
+                Layer(when: When(options: ["style": "callout"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.center), .columnGap(0), .shrink(false), .minHeight(.points(28)), .marginStart(12), .marginEnd(12), .borderWidth(0), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))])), .text(.caption)]),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.row), .align(.center), .columnGap(0), .rowGap(0)]),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.grow(true), .minWidth(.points(0)), .paddingStart(12), .paddingEnd(12), .lineClamp(1)]),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.wrap(false), .columnGap(0), .paddingTop(0)]),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "dismiss", writes: [.marginStart(4), .marginEnd(4)]),
+                Layer(when: When(options: ["style": "bar", "tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primary), .color(Colors.primaryFg)]),
             ]
         )
 
         public static let button = Recipe(
             primitive: "button",
             target: .primitive("button"),
+            control: nil,
             defaults: ["variant": "primary", "size": "regular"],
             inert: [.disabled, .loading],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, justify: .center, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, strong: true, nowrap: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(bleedX: 2, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailingIcon", style: Style(color: Colors.mutedFg, bleedX: 1, size: 12, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", style: Style(layout: .inlineRow, align: .center, justify: .center, background: Colors.bg, color: Colors.fg3, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 4, minHeight: 16, text: .micro, strong: true, shadow: "xs", nowrap: true, shrink: false, minWidth: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "remove", style: Style(color: Colors.mutedFg, baseRadius: 4, bleedX: 2, size: 16, shrink: false, transition: 0.15)),
-                Layer(when: When(options: ["variant": "primary"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primary, color: Colors.primaryFg, shadow: "control")),
-                Layer(when: When(options: ["variant": "primary"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.primaryIcon)),
-                Layer(when: When(options: ["variant": "primary"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.primaryHover)),
-                Layer(when: When(options: ["variant": "primary"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.primaryIconHover)),
-                Layer(when: When(options: ["variant": "primary"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.primaryHover)),
-                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg)),
-                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHover)),
-                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.secondaryIconHover)),
-                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHover)),
-                Layer(when: When(options: ["variant": "outline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg, borderColor: Colors.border, shadow: "xs")),
-                Layer(when: When(options: ["variant": "outline"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "outline"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, borderColor: Colors.borderHover)),
-                Layer(when: When(options: ["variant": "outline"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "outline"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, borderColor: Colors.border, baseRadius: 9999)),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.chipSelected, color: Colors.fg, borderColor: Colors.chipSelectedBorder)),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg), unless: [.selected]),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg), unless: [.selected]),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHalf, color: Colors.fg, borderColor: Colors.border, baseRadius: 8, paddingY: 0, text: .label, strong: false)),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "label", style: Style(strong: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "remove", style: Style(baseRadius: 0, marginX: 0)),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, baseRadius: 2, weight: 600)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg, baseRadius: 4, strong: false)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: "remove", style: Style(color: Colors.mutedFg, marginX: 0, size: 10)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [.hover], sizeClass: nil), part: "remove", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHover)),
-                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg3, borderColor: Colors.border, borderStyle: .dashed)),
-                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg)),
-                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: ["variant": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warning, color: Colors.warningFg, shadow: "control")),
-                Layer(when: When(options: ["variant": "warning"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.warningIcon)),
-                Layer(when: When(options: ["variant": "warning"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.warningHover)),
-                Layer(when: When(options: ["variant": "warning"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.warningIconHover)),
-                Layer(when: When(options: ["variant": "warning"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.warningHover)),
-                Layer(when: When(options: ["variant": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.danger, color: Colors.dangerFg, shadow: "control")),
-                Layer(when: When(options: ["variant": "danger"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerIcon)),
-                Layer(when: When(options: ["variant": "danger"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.dangerHover)),
-                Layer(when: When(options: ["variant": "danger"], flags: [], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerIconHover)),
-                Layer(when: When(options: ["variant": "danger"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.dangerHover)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 13, paddingY: 11, gap: 8, minHeight: 40, text: .body)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 20)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 12, paddingY: 5, minHeight: 36, leading: 28)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 18)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 13, paddingY: 9, gap: 8, minHeight: 40, text: .body)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 20)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 12, paddingY: 5, minHeight: 36, leading: 24)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 12, paddingY: 7, gap: 6, minHeight: 36, text: .body)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 18)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 11, paddingY: 5, minHeight: 32)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 11, paddingY: 5, gap: 6, minHeight: 32, text: .label)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(bleedX: 1, size: 14)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 8, paddingY: 5, minHeight: 28, text: .caption)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 12)),
-                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 11, paddingY: 5, gap: 6, minHeight: 40, text: .label)),
-                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(bleedX: 1, size: 14)),
-                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: nil), part: "trailingIcon", style: Style(size: 14)),
-                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 8, paddingY: 5, minHeight: 32, text: .caption)),
-                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 12)),
-                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "trailingIcon", style: Style(size: 12)),
-                Layer(when: When(options: [:], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingY: 0, shrink: false)),
-                Layer(when: When(options: [:], flags: ["circle"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .inlineRow, hidden: false)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: "icon", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.dangerTint)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.selected], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.dangerTint), unless: [.selected]),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerSubtleFg), unless: [.selected]),
-                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.dangerTint), unless: [.selected]),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 14, paddingY: 0, gap: 6, minHeight: 32, text: .label)),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 14, paddingY: 0, minHeight: 28, text: .label)),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingStart: 10, paddingEnd: 0, gap: 4, text: .label)),
-                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingStart: 10, paddingEnd: 0, gap: 4, text: .label)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingY: 2, paddingStart: 6, paddingEnd: 4, gap: 4, minHeight: 20, text: .caption, leading: 16)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingY: 2, paddingStart: 6, paddingEnd: 4, gap: 4, minHeight: 20, text: .caption, leading: 16)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingY: 0, gap: 6, minHeight: 0, text: .caption)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 0, paddingY: 0, gap: 6, minHeight: 0, text: .caption)),
-                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "toolbar", "variant": "ghost"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 4)),
-                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(size: 48)),
-                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", style: Style(size: 24)),
-                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, style: Style(size: 40)),
-                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", style: Style(size: 20)),
-                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(size: 44)),
-                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", style: Style(size: 20)),
-                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, style: Style(size: 36)),
-                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", style: Style(size: 18)),
-                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(size: 40)),
-                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", style: Style(size: 18)),
-                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, style: Style(size: 32)),
-                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(size: 32)),
-                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", style: Style(bleedX: 2, size: 14)),
-                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, style: Style(size: 28)),
-                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", style: Style(size: 12)),
-                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, style: Style()),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, style: Style(opacity: 0.7)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .justify(.center), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .weight(500), .whitespace("nowrap"), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .marginStart(-2), .marginEnd(-2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.shrink(false), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailingIcon", writes: [.shrink(false), .width(.points(12)), .height(.points(12)), .marginStart(-1), .marginEnd(-1), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .shrink(false), .minWidth(.points(16)), .minHeight(.points(16)), .paddingStart(4), .paddingEnd(4), .background(Colors.bg), .color(Colors.fg3), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .text(.micro), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "remove", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .marginStart(-2), .marginEnd(-2), .color(Colors.mutedFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .transition(0.15)]),
+                Layer(when: When(options: ["variant": "primary"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primary), .color(Colors.primaryFg), .shadow(ShadowPair(light: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.16)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.12)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.08))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.14)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.2)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["variant": "primary"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.primaryIcon)]),
+                Layer(when: When(options: ["variant": "primary"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.primaryHover)]),
+                Layer(when: When(options: ["variant": "primary"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.primaryIconHover)]),
+                Layer(when: When(options: ["variant": "primary"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.primaryHover)]),
+                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.secondaryFg)]),
+                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondaryHover)]),
+                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.secondaryIconHover)]),
+                Layer(when: When(options: ["variant": "secondary"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondaryHover)]),
+                Layer(when: When(options: ["variant": "outline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.fg), .borderColor(Colors.border), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["variant": "outline"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "outline"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .borderColor(Colors.borderHover)]),
+                Layer(when: When(options: ["variant": "outline"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "outline"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.mutedFg), .borderColor(Colors.border), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.selected], sizeClass: nil), part: nil, writes: [.background(Colors.chipSelected), .color(Colors.fg), .borderColor(Colors.chipSelectedBorder)]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.fg)], unless: [.selected]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.fg)], unless: [.selected]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(0), .paddingBottom(0), .background(Colors.secondaryHalf), .color(Colors.fg), .borderColor(Colors.border), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label), .weight(400)]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0)), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "remove", writes: [.marginStart(0), .marginEnd(0), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0)]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.mutedFg), .radiusTopStart(2), .radiusTopEnd(2), .radiusBottomStart(2), .radiusBottomEnd(2), .weight(600)]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.secondaryFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .weight(400)]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: "remove", writes: [.width(.points(10)), .height(.points(10)), .marginStart(0), .marginEnd(0), .color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [.hover], sizeClass: nil), part: "remove", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondaryHover)]),
+                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear), .color(Colors.fg3), .borderColor(Colors.border), .borderStyle(.dashed)]),
+                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: ["variant": "warning"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.warning), .color(Colors.warningFg), .shadow(ShadowPair(light: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.16)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.12)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.08))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.14)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.2)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["variant": "warning"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.warningIcon)]),
+                Layer(when: When(options: ["variant": "warning"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.warningHover)]),
+                Layer(when: When(options: ["variant": "warning"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.warningIconHover)]),
+                Layer(when: When(options: ["variant": "warning"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.warningHover)]),
+                Layer(when: When(options: ["variant": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.danger), .color(Colors.dangerFg), .shadow(ShadowPair(light: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.16)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.12)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.08))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.14)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.2)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["variant": "danger"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.dangerIcon)]),
+                Layer(when: When(options: ["variant": "danger"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.dangerHover)]),
+                Layer(when: When(options: ["variant": "danger"], flags: [], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.dangerIconHover)]),
+                Layer(when: When(options: ["variant": "danger"], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.dangerHover)]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8), .minHeight(.points(40)), .paddingTop(11), .paddingBottom(11), .paddingStart(13), .paddingEnd(13), .text(.body)]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.minHeight(.points(36)), .paddingTop(5), .paddingBottom(5), .paddingStart(12), .paddingEnd(12), .leading(.points(28))]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8), .minHeight(.points(40)), .paddingTop(9), .paddingBottom(9), .paddingStart(13), .paddingEnd(13), .text(.body)]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.minHeight(.points(36)), .paddingTop(5), .paddingBottom(5), .paddingStart(12), .paddingEnd(12), .leading(.points(24))]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .minHeight(.points(36)), .paddingTop(7), .paddingBottom(7), .paddingStart(12), .paddingEnd(12), .text(.body)]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.minHeight(.points(32)), .paddingTop(5), .paddingBottom(5), .paddingStart(11), .paddingEnd(11)]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .minHeight(.points(32)), .paddingTop(5), .paddingBottom(5), .paddingStart(11), .paddingEnd(11), .text(.label)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(14)), .height(.points(14)), .marginStart(-1), .marginEnd(-1)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.minHeight(.points(28)), .paddingTop(5), .paddingBottom(5), .paddingStart(8), .paddingEnd(8), .text(.caption)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .minHeight(.points(40)), .paddingTop(5), .paddingBottom(5), .paddingStart(11), .paddingEnd(11), .text(.label)]),
+                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(14)), .height(.points(14)), .marginStart(-1), .marginEnd(-1)]),
+                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: nil), part: "trailingIcon", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.minHeight(.points(32)), .paddingTop(5), .paddingBottom(5), .paddingStart(8), .paddingEnd(8), .text(.caption)]),
+                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "trailingIcon", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: [:], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, writes: [.shrink(false), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0)]),
+                Layer(when: When(options: [:], flags: ["circle"], states: [], sizeClass: nil), part: nil, writes: [.radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, writes: [.hidden(true)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, writes: [.layout(.inlineRow), .hidden(false)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: "icon", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: "icon", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.selected], sizeClass: nil), part: nil, writes: [.background(Colors.dangerTint)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.selected], sizeClass: nil), part: "icon", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.dangerTint)], unless: [.selected]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "icon", writes: [.color(Colors.dangerSubtleFg)], unless: [.selected]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.dangerTint)], unless: [.selected]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .minHeight(.points(32)), .paddingTop(0), .paddingBottom(0), .paddingStart(14), .paddingEnd(14), .text(.label)]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.minHeight(.points(28)), .paddingTop(0), .paddingBottom(0), .paddingStart(14), .paddingEnd(14), .text(.label)]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(4), .paddingStart(10), .paddingEnd(0), .text(.label)]),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.columnGap(4), .paddingStart(10), .paddingEnd(0), .text(.label)]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(4), .minHeight(.points(20)), .paddingTop(2), .paddingBottom(2), .paddingStart(6), .paddingEnd(4), .text(.caption), .leading(.points(16))]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.columnGap(4), .minHeight(.points(20)), .paddingTop(2), .paddingBottom(2), .paddingStart(6), .paddingEnd(4), .text(.caption), .leading(.points(16))]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .minHeight(.points(0)), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .text(.caption)]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.columnGap(6), .minHeight(.points(0)), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .text(.caption)]),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "toolbar", "variant": "ghost"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(4)]),
+                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, writes: [.width(.points(48)), .height(.points(48))]),
+                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(40)), .height(.points(40))]),
+                Layer(when: When(options: ["size": "large"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, writes: [.width(.points(44)), .height(.points(44))]),
+                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(36)), .height(.points(36))]),
+                Layer(when: When(options: ["size": "regular"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, writes: [.width(.points(40)), .height(.points(40))]),
+                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["size": "small"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(14)), .height(.points(14)), .marginStart(-2), .marginEnd(-2)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.tracking(nil)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, writes: [.opacity(0.7)]),
             ]
         )
 
         public static let callStage = Recipe(
             primitive: "callStage",
             target: .primitive("callStage"),
+            control: nil,
             defaults: ["layout": "gallery"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, color: Colors.fg, fill: true, fillHeight: true, overflow: .clip)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .column, paddingX: 12, paddingY: 8, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tiles", style: Style(layout: .row, justify: .center, paddingX: 12, paddingY: 4, gap: 8, rowGap: 8, minHeight: 0, wrap: true, overflow: .clip, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strip", style: Style(layout: .row, paddingX: 12, paddingTop: 4, gap: 8, overflow: .scrollX, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", style: Style(layout: .column, paddingX: 12, paddingY: 12, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", style: Style(justify: .center, divider: Colors.border, paddingX: 16, paddingY: 6, minHeight: 56)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tiles", style: Style(paddingX: 16, paddingTop: 12, gap: 12, rowGap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "strip", style: Style(paddingX: 16, paddingTop: 8, gap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "controls", style: Style(paddingX: 16, paddingY: 16)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.bg), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.column), .paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tiles", writes: [.columnGap(8), .rowGap(8), .paddingTop(4), .paddingBottom(4), .paddingStart(12), .paddingEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strip", writes: [.layout(.row), .columnGap(8), .paddingTop(4), .paddingStart(12), .paddingEnd(12), .overflow(.scrollX)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", writes: [.layout(.column), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full), .height(.full), .overflow(.clip)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tiles", writes: [.layout(.row), .wrap(true), .justify(.center), .minWidth(.points(0)), .minHeight(.points(0)), .overflow(.clip)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strip", writes: [.minWidth(.points(0)), .scrollbar("hidden")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", writes: [.minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", writes: [.justify(.center), .minHeight(.points(56)), .paddingTop(6), .paddingBottom(6), .paddingStart(16), .paddingEnd(16), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tiles", writes: [.columnGap(12), .rowGap(12), .paddingTop(12), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "strip", writes: [.columnGap(12), .paddingTop(8), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "controls", writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["layout": "spotlight"], flags: [], states: [], sizeClass: nil), part: "tiles", writes: [.wrap(false), .align(.stretch)]),
             ]
         )
 
         public static let callTile = Recipe(
             primitive: "callTile",
             target: .primitive("callTile"),
+            control: nil,
             defaults: ["kind": "person"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg, baseRadius: 12, minHeight: 0, fill: true, overflow: .clip, minWidth: 0, aspectRatio: 1.777778)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.overlayFg, baseRadius: 6, paddingX: 8, paddingY: 4, gap: 6, text: .caption, shadow: "xs", minWidth: 0, zIndex: 1)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "name", style: Style(strong: true, truncate: true, shrink: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marks", style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.mutedFg, baseRadius: 6, paddingX: 6, paddingY: 4, gap: 4, shadow: "xs", zIndex: 1)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, background: Colors.overlay, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2, opacity: 0, shadow: "xs", transition: 0.15, transitionEase: "out", zIndex: 2)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(hidden: true, zIndex: 0)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "actions", style: Style(opacity: 1)),
-                Layer(when: When(options: [:], flags: [], states: [.focusWithin], sizeClass: nil), part: "actions", style: Style(opacity: 1)),
-                Layer(when: When(options: [:], flags: ["video"], states: [], sizeClass: nil), part: "media", style: Style()),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.fg), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.layout(.row), .align(.center), .columnGap(6), .paddingTop(4), .paddingBottom(4), .paddingStart(8), .paddingEnd(8), .background(Colors.overlay), .color(Colors.overlayFg), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "name", writes: [.minWidth(.points(0)), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marks", writes: [.layout(.row), .align(.center), .columnGap(4), .paddingTop(4), .paddingBottom(4), .paddingStart(6), .paddingEnd(6), .background(Colors.overlay), .color(Colors.mutedFg), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.layout(.row), .align(.center), .columnGap(2), .paddingTop(2), .paddingBottom(2), .paddingStart(2), .paddingEnd(2), .background(Colors.overlay), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full), .minWidth(.points(0)), .minHeight(.points(0)), .aspectRatio(1.777778), .overflow(.clip)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", writes: [.hidden(true), .pin(.fill(top: nil, bottom: nil, start: nil, end: nil)), .zIndex(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0)), .pin(.anchor("bottomStart", x: 8, y: 8)), .zIndex(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "name", writes: [.shrink(true), .minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marks", writes: [.pin(.anchor("bottomEnd", x: 8, y: 8)), .zIndex(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.pin(.anchor("topEnd", x: 8, y: 8)), .zIndex(2), .opacity(0), .transition(0.15), .transitionEase("out")]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "actions", writes: [.opacity(1)]),
+                Layer(when: When(options: [:], flags: [], states: [.focusWithin], sizeClass: nil), part: "actions", writes: [.opacity(1)]),
+                Layer(when: When(options: [:], flags: ["video"], states: [], sizeClass: nil), part: "media", writes: []),
             ]
         )
 
         public static let channelIcon = Recipe(
             primitive: "channelIcon",
             target: .primitive("channelIcon"),
+            control: nil,
             defaults: ["sync": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, justify: .center, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "glyph", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(layout: .inlineRow, align: .center, justify: .center, size: 20, text: .body, leading: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "logo", style: Style(layout: .inlineRow, align: .center, justify: .center, baseRadius: 4, size: 20, text: .micro, shrink: false, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lock", style: Style(layout: .row, align: .center, justify: .center, background: Colors.bg, baseRadius: 9999, size: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lockIcon", style: Style(size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "partners", style: Style(layout: .row, align: .end)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "partner", style: Style(layout: .inlineRow, align: .center, justify: .center, baseRadius: 4, size: 12, text: .micro, leading: 12, shrink: false, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sync", style: Style(layout: .row, align: .center, justify: .center, background: Colors.bg, baseRadius: 9999, size: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "syncLogo", style: Style(size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "glyph", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emoji", style: Style(size: 16, leading: 14)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "logo", style: Style(size: 16)),
-                Layer(when: When(options: ["sync": "discord"], flags: [], states: [], sizeClass: nil), part: "syncLogo", style: Style(color: Colors.discord)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, baseRadius: 8, size: 40)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: "glyph", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: "emoji", style: Style(size: 20, text: .title, leading: 18)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: "logo", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: .regular), part: "glyph", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: .regular), part: "emoji", style: Style(size: 20, leading: 18)),
-                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: .regular), part: "logo", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: ["tileBorder"], states: [], sizeClass: nil), part: nil, style: Style(borderColor: Colors.border, borderWidth: 1)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .justify(.center), .shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "glyph", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .width(.points(20)), .height(.points(20)), .text(.body), .leading(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "logo", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .shrink(false), .width(.points(20)), .height(.points(20)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.micro), .weight(600)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lock", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(12)), .height(.points(12)), .background(Colors.bg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lockIcon", writes: [.width(.points(8)), .height(.points(8))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "partners", writes: [.layout(.row), .align(.end)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "partner", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .shrink(false), .width(.points(12)), .height(.points(12)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.micro), .leading(.points(12)), .weight(600)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sync", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(12)), .height(.points(12)), .background(Colors.bg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "syncLogo", writes: [.width(.points(8)), .height(.points(8))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "glyph", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emoji", writes: [.width(.points(16)), .height(.points(16)), .leading(.points(14))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "logo", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["sync": "discord"], flags: [], states: [], sizeClass: nil), part: "syncLogo", writes: [.color(Colors.discord)]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: nil, writes: [.width(.points(40)), .height(.points(40)), .background(Colors.secondary), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: "glyph", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: "emoji", writes: [.width(.points(20)), .height(.points(20)), .text(.title), .leading(.points(18))]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: nil), part: "logo", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: .regular), part: "glyph", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: .regular), part: "emoji", writes: [.width(.points(20)), .height(.points(20)), .leading(.points(18))]),
+                Layer(when: When(options: [:], flags: ["tile"], states: [], sizeClass: .regular), part: "logo", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: ["tileBorder"], states: [], sizeClass: nil), part: nil, writes: [.borderColor(Colors.border), .borderWidth(1)]),
             ]
         )
 
         public static let chart = Recipe(
             primitive: "chart",
             target: .primitive("chart"),
+            control: nil,
             defaults: ["kind": "line", "size": "regular"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "axis", style: Style(color: Colors.mutedFg, text: .caption, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legend", style: Style(layout: .row, align: .center, color: Colors.mutedFg, gap: 16, rowGap: 4, marginBottom: 16, text: .label, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legendItem", style: Style(layout: .inlineRow, align: .center, gap: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltip", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 8, paddingX: 12, paddingY: 10, text: .label, shadow: "md")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipHeading", style: Style(color: Colors.fg, marginBottom: 8, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipLabel", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipValue", style: Style(color: Colors.fg, strong: true, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeleton", style: Style(background: Colors.muted, baseRadius: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "axis", writes: [.color(Colors.mutedFg), .text(.caption), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legend", writes: [.layout(.row), .wrap(true), .align(.center), .columnGap(16), .rowGap(4), .marginBottom(16), .color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legendItem", writes: [.layout(.inlineRow), .align(.center), .columnGap(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltip", writes: [.paddingTop(10), .paddingBottom(10), .paddingStart(12), .paddingEnd(12), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.05)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.1))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.04)), Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.45))])), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipHeading", writes: [.marginBottom(8), .color(Colors.fg), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipLabel", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipValue", writes: [.color(Colors.fg), .weight(500), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeleton", writes: [.background(Colors.muted), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
             ]
         )
 
         public static let choiceGroup = Recipe(
             primitive: "choiceGroup",
             target: .primitive("choiceGroup"),
+            control: nil,
             defaults: ["style": "list", "columns": "1"],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", style: Style(color: Colors.dangerSubtleFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .column, rowGap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .row, align: .start, color: Colors.fg, gap: 12, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "indicator", style: Style(layout: .row, align: .center, minHeight: 24, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "box", style: Style(layout: .row, align: .center, justify: .center, color: Colors.primaryFg, baseRadius: 9999, ring: Colors.input, size: 18, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(baseRadius: 9999, size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(color: Colors.mutedFg, size: 24, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionText", style: Style(layout: .column, rowGap: 4, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionImage", style: Style(baseRadius: 6, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionDescription", style: Style(color: Colors.mutedFg, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionBadge", style: Style(color: Colors.mutedFg, text: .caption, numeric: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "indicator", style: Style(minHeight: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "box", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "optionIcon", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.bg), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.controlHoverFill), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(baseRadius: 8, ring: Colors.border, paddingX: 12, paddingY: 12, gap: 12)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(strong: true)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.primarySubtle, color: Colors.primarySubtleFg, ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionDescription", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(ring: Colors.controlHoverEdge), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .inlineRow, align: .center, background: Colors.secondaryTrack, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .inlineRow, align: .center, color: Colors.mutedFg, baseRadius: 6, paddingX: 10, gap: 6, minHeight: 36, text: .label, strong: true, numeric: true, nowrap: true, transition: 0.15)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionText", style: Style(layout: .row, rowGap: 0)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.mutedFg, text: .label)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(size: 16)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(minHeight: 28, text: .caption)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "optionLabel", style: Style(text: .caption)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.segmentSelected), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .row, gap: 8, rowGap: 8, wrap: true)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .inlineRow, align: .center, justify: .center, color: Colors.mutedFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 6, paddingX: 10, gap: 6, minHeight: 32, text: .label, strong: true, nowrap: true, transition: 0.15)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionText", style: Style(layout: .row, rowGap: 0)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.mutedFg, text: .label, truncate: true, minWidth: 0)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(size: 16)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(minHeight: 28)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.chipSelected, borderColor: Colors.chipSelectedBorder), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.secondary), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
-                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .row, gap: 8, rowGap: 8, wrap: true)),
-                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(baseRadius: 9999)),
-                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "indicator", style: Style(minHeight: 0)),
-                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "box", style: Style(ring: Colors.swatchEdge, size: 32)),
-                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: .regular), part: "box", style: Style(size: 28)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(baseRadius: 4)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", style: Style(baseRadius: 0, size: 16)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: .regular), part: "mark", style: Style(size: 14)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.clear), partState: PartState(part: "option", state: .selected)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(ring: Colors.controlHoverEdge), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.clear), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "cards", "columns": "1"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(rowGap: 0)),
-                Layer(when: When(options: ["style": "cards", "columns": "2"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(gap: 16, rowGap: 16)),
-                Layer(when: When(options: ["style": "cards", "columns": "3"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(gap: 16, rowGap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", writes: [.color(Colors.dangerSubtleFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "options", writes: [.layout(.column), .rowGap(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", writes: [.layout(.row), .align(.start), .columnGap(12), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "indicator", writes: [.layout(.row), .align(.center), .shrink(false), .minHeight(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "box", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(18)), .height(.points(18)), .color(Colors.primaryFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .ring(Ring(color: Colors.input, width: 1, inset: true)), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.width(.points(8)), .height(.points(8)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionIcon", writes: [.shrink(false), .width(.points(24)), .height(.points(24)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionText", writes: [.layout(.column), .rowGap(4), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionImage", writes: [.width(.full), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionDescription", writes: [.color(Colors.mutedFg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionBadge", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "indicator", writes: [.minHeight(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "box", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "optionIcon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "box", writes: [.background(Colors.primary), .ring(Ring(color: Colors.primary, width: 1, inset: true))], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.background(Colors.bg)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.background(Colors.controlHoverFill)], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.columnGap(12), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .ring(Ring(color: Colors.border, width: 1, inset: true))]),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.weight(500)]),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: .regular), part: "option", writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.background(Colors.primarySubtle), .color(Colors.primarySubtleFg), .ring(Ring(color: Colors.primary, width: 1, inset: true))], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.primarySubtleFg)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionDescription", writes: [.color(Colors.primarySubtleFg)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionIcon", writes: [.color(Colors.primarySubtleFg)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.ring(Ring(color: Colors.controlHoverEdge, width: 1, inset: true))], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.start)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "options", writes: [.layout(.inlineRow), .align(.center), .columnGap(2), .paddingTop(2), .paddingBottom(2), .paddingStart(2), .paddingEnd(2), .background(Colors.secondaryTrack), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.layout(.inlineRow), .align(.center), .columnGap(6), .minHeight(.points(36)), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.label), .weight(500), .whitespace("nowrap"), .numeric(true), .transition(0.15)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionText", writes: [.layout(.row), .rowGap(0)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionIcon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "option", writes: [.minHeight(.points(28)), .text(.caption)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "optionLabel", writes: [.text(.caption)]),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.background(Colors.segmentSelected)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.fg)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.fg)], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.start)]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "options", writes: [.layout(.row), .wrap(true), .columnGap(8), .rowGap(8)]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .columnGap(6), .minHeight(.points(32)), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.label), .weight(500), .whitespace("nowrap"), .transition(0.15)]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionText", writes: [.layout(.row), .rowGap(0)]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .text(.label), .lineClamp(1)]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionIcon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: .regular), part: "option", writes: [.minHeight(.points(28))]),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.background(Colors.chipSelected), .borderColor(Colors.chipSelectedBorder)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.fg)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.background(Colors.secondary)], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.color(Colors.fg)], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.start)]),
+                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "options", writes: [.layout(.row), .wrap(true), .columnGap(8), .rowGap(8)]),
+                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "option", writes: [.radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "indicator", writes: [.minHeight(.points(0))]),
+                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "box", writes: [.width(.points(32)), .height(.points(32)), .ring(Ring(color: Colors.swatchEdge, width: 1, inset: true))]),
+                Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: .regular), part: "box", writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", writes: [.radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", writes: [.width(.points(16)), .height(.points(16)), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0)]),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: .regular), part: "mark", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", writes: [.ring(Ring(color: Colors.primary, width: 1, inset: true))], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", writes: [.background(Colors.clear)], partState: PartState(part: "option", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", writes: [.ring(Ring(color: Colors.controlHoverEdge, width: 1, inset: true))], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", writes: [.background(Colors.clear)], partState: PartState(part: "option", all: [.hover], none: [.selected])),
+                Layer(when: When(options: ["style": "cards", "columns": "1"], flags: [], states: [], sizeClass: nil), part: "options", writes: [.rowGap(0)]),
+                Layer(when: When(options: ["style": "cards", "columns": "2"], flags: [], states: [], sizeClass: nil), part: "options", writes: [.columnGap(16), .rowGap(16)]),
+                Layer(when: When(options: ["style": "cards", "columns": "3"], flags: [], states: [], sizeClass: nil), part: "options", writes: [.columnGap(16), .rowGap(16)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
             ]
         )
 
         public static let codeBlock = Recipe(
             primitive: "codeBlock",
             target: .primitive("codeBlock"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, background: Colors.muted, color: Colors.fg, baseRadius: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, divider: Colors.border, paddingX: 12, paddingY: 6, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.mutedFg, text: .caption, truncate: true, grow: true, shrink: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "copy", style: Style(layout: .row, align: .center, background: Colors.fgTint, color: Colors.fg, baseRadius: 6, paddingX: 8, gap: 4, minHeight: 24, text: .caption, strong: true, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "copyIcon", style: Style(size: 14, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "code", style: Style(paddingX: 16, paddingY: 12, text: .code, overflow: .scrollX)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .background(Colors.muted), .color(Colors.fg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(8), .paddingTop(6), .paddingBottom(6), .paddingStart(12), .paddingEnd(12), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.grow(true), .shrink(true), .minWidth(.points(0)), .color(Colors.mutedFg), .text(.caption), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "copy", writes: [.layout(.row), .align(.center), .columnGap(4), .shrink(false), .minHeight(.points(24)), .paddingStart(8), .paddingEnd(8), .background(Colors.fgTint), .color(Colors.fg), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.caption), .weight(500), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "copyIcon", writes: [.shrink(false), .width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "code", writes: [.paddingTop(12), .paddingBottom(12), .paddingStart(16), .paddingEnd(16), .overflow(.scrollX), .text(.code)]),
             ]
         )
 
         public static let commandPalette = Recipe(
             primitive: "commandPalette",
             target: .primitive("commandPalette"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, baseRadius: 16, shadow: "palette")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "field", style: Style(layout: .row, align: .center, divider: Colors.border, paddingX: 10, paddingY: 4, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fieldIcon", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(color: Colors.fg, paddingX: 10, paddingY: 8, text: .body, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "escape", style: Style(layout: .inlineRow, align: .center, justify: .center, background: Colors.bg, color: Colors.fg3, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 6, minHeight: 22, text: .kbd, strong: true, shadow: "xs", nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "results", style: Style(layout: .column, paddingX: 8, paddingY: 8, rowGap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column, rowGap: 1)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, marginBottom: 4, text: .caption, strong: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, color: Colors.fg, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 10, text: .body, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.fg2, size: 24, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemFace", style: Style(baseRadius: 9999, size: 24, text: .micro, strong: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemDescription", style: Style(color: Colors.mutedFg, text: .label, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .tiny, leading: 24, nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "empty", style: Style(color: Colors.mutedFg, paddingX: 16, paddingY: 16, text: .label, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, divider: Colors.border, paddingX: 10, paddingY: 8, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "back", style: Style(layout: .row, align: .center, justify: .center, color: Colors.mutedFg, baseRadius: 4, size: 24, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .label, truncate: true, grow: true, weight: 600, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, paddingX: 12, paddingY: 12, rowGap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(baseRadius: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingX: 8, paddingY: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", style: Style(paddingX: 10)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(paddingX: 10, paddingY: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemIcon", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemFace", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "content", style: Style(paddingX: 10, paddingY: 10)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .background(Colors.overlay), .color(Colors.overlayFg), .radiusTopStart(16), .radiusTopEnd(16), .radiusBottomStart(16), .radiusBottomEnd(16), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 0, blur: 0, spread: 1, color: RGBA(0.321182, 0.32109, 0.362108, 0.15)), Shadow(inset: false, x: 0, y: 8, blur: 16, spread: -8, color: RGBA(0, 0, 0, 0.08)), Shadow(inset: false, x: 0, y: 28, blur: 64, spread: -12, color: RGBA(0, 0, 0, 0.22))], dark: [Shadow(inset: false, x: 0, y: 0, blur: 0, spread: 1, color: RGBA(1, 1, 1, 0.085)), Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.06)), Shadow(inset: false, x: 0, y: 8, blur: 16, spread: -8, color: RGBA(0, 0, 0, 0.45)), Shadow(inset: false, x: 0, y: 28, blur: 64, spread: -12, color: RGBA(0, 0, 0, 0.7))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "field", writes: [.layout(.row), .align(.center), .width(.full), .paddingTop(4), .paddingBottom(4), .paddingStart(10), .paddingEnd(10), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fieldIcon", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.grow(true), .paddingTop(8), .paddingBottom(8), .paddingStart(10), .paddingEnd(10), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "escape", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .shrink(false), .minHeight(.points(22)), .paddingStart(6), .paddingEnd(6), .background(Colors.bg), .color(Colors.fg3), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .text(.kbd), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "results", writes: [.layout(.column), .rowGap(12), .paddingTop(8), .paddingBottom(8), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", writes: [.layout(.column), .rowGap(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", writes: [.minWidth(.points(0)), .paddingStart(12), .paddingEnd(12), .marginBottom(4), .color(Colors.mutedFg), .text(.caption), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", writes: [.layout(.row), .align(.center), .columnGap(10), .paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12), .color(Colors.fg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", writes: [.shrink(false), .width(.points(24)), .height(.points(24)), .color(Colors.fg2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemFace", writes: [.shrink(false), .width(.points(24)), .height(.points(24)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.micro), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", writes: [.grow(true), .minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemDescription", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .text(.label), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", writes: [.shrink(false), .color(Colors.mutedFg), .text(.tiny), .leading(.points(24)), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "empty", writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .color(Colors.mutedFg), .text(.label), .textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(8), .paddingTop(8), .paddingBottom(8), .paddingStart(10), .paddingEnd(10), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "back", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(24)), .height(.points(24)), .color(Colors.mutedFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.grow(true), .minWidth(.points(0)), .color(Colors.fg), .text(.label), .weight(600), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.column), .rowGap(12), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", writes: [.radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", writes: [.paddingStart(10), .paddingEnd(10)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemIcon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemFace", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "content", writes: [.paddingTop(10), .paddingBottom(10), .paddingStart(10), .paddingEnd(10)]),
             ]
         )
 
         public static let composer = Recipe(
             primitive: "composer",
             target: .primitive("composer"),
+            control: nil,
             defaults: [:],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.inputCard, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 12, paddingY: 8, gap: 0, shadow: "xs", fill: true, transition: 0.15, transitionEase: "out")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, minHeight: 40, text: .body, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "send", style: Style(layout: .row, align: .center, justify: .center, background: Colors.clear, color: Colors.mutedFg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 9999, size: 32, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sendIcon", style: Style(color: Colors.mutedFg, size: 14)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "above", style: Style(layout: .row, gap: 4, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, gap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "quote", style: Style(paddingStart: 16, marginBottom: 4, marginTop: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeBlock", style: Style(background: Colors.muted, baseRadius: 8, paddingX: 16, paddingY: 16, marginBottom: 8, marginTop: 8, text: .code, overflow: .scrollX)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtext", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "context", style: Style(layout: .row, align: .center, background: Colors.secondary, divider: Colors.border, paddingX: 12, paddingY: 8, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextLabel", style: Style(layout: .row, align: .center, gap: 8, text: .label, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextPrefix", style: Style(color: Colors.mutedFg, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextAuthor", style: Style(color: Colors.fg, truncate: true, weight: 600, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextText", style: Style(color: Colors.mutedFg, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextIcon", style: Style(layout: .row, color: Colors.accentFg, size: 14, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextTitle", style: Style(color: Colors.accentFg, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestions", style: Style(background: Colors.overlay, color: Colors.fg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 8, paddingY: 8, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionGroup", style: Style(color: Colors.mutedFg, paddingX: 12, paddingTop: 8, paddingBottom: 4, text: .caption, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionEmpty", style: Style(color: Colors.mutedFg, paddingX: 8, paddingY: 8, text: .label, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 8, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionFace", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 12, size: 24, text: .micro, strong: true, shrink: false, cornerShape: .continuous)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionIcon", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 6, size: 24, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionEmoji", style: Style(shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionText", style: Style(layout: .column, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionLine", style: Style(layout: .row, align: .center, gap: 6, rowGap: 4, wrap: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionLabel", style: Style(strong: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionChip", style: Style(background: Colors.muted, color: Colors.mutedFg, baseRadius: 4, paddingX: 6, paddingY: 2, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionDescription", style: Style(color: Colors.mutedFg, text: .caption, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "send", style: Style(size: 28)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "sendIcon", style: Style(size: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(background: Colors.primaryTint, color: Colors.accentFg), partState: PartState(part: "suggestion", state: .selected)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(background: Colors.washStrong), partState: PartState(part: "suggestion", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionChip", style: Style(background: Colors.warningChip, color: Colors.warningSubtleFg), partState: PartState(part: "suggestionChip", state: .emphasized)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(borderColor: Colors.borderHover)),
-                Layer(when: When(options: [:], flags: [], states: [.focusWithin], sizeClass: nil), part: nil, style: Style(borderColor: Colors.borderHover)),
-                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", style: Style(background: Colors.primary, color: Colors.primaryFg, shadow: "control")),
-                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "sendIcon", style: Style(color: Colors.primaryIcon)),
-                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", style: Style(background: Colors.primaryHover), partState: PartState(part: "send", state: .hover)),
-                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "sendIcon", style: Style(color: Colors.primaryIconHover), partState: PartState(part: "send", state: .hover)),
-                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", style: Style(scale: 0.96), partState: PartState(part: "send", state: .pressed)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(0), .width(.full), .paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12), .background(Colors.inputCard), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.width(.full), .minHeight(.points(40)), .background(Colors.clear), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "send", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(32)), .height(.points(32)), .background(Colors.clear), .color(Colors.mutedFg), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sendIcon", writes: [.width(.points(14)), .height(.points(14)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "above", writes: [.layout(.row), .wrap(true), .columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.layout(.row), .align(.center), .columnGap(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "quote", writes: [.paddingStart(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeBlock", writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.muted), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.code)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtext", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "context", writes: [.layout(.row), .align(.center), .columnGap(8), .paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12), .background(Colors.secondary), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextLabel", writes: [.layout(.row), .align(.center), .columnGap(8), .grow(true), .minWidth(.points(0)), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextPrefix", writes: [.shrink(false), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextAuthor", writes: [.minWidth(.points(0)), .color(Colors.fg), .weight(600), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextText", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextIcon", writes: [.layout(.row), .shrink(false), .width(.points(14)), .height(.points(14)), .color(Colors.accentFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextTitle", writes: [.color(Colors.accentFg), .weight(600)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestions", writes: [.paddingTop(8), .paddingBottom(8), .paddingStart(8), .paddingEnd(8), .background(Colors.overlay), .color(Colors.fg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionGroup", writes: [.paddingTop(8), .paddingBottom(4), .paddingStart(12), .paddingEnd(12), .color(Colors.mutedFg), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionEmpty", writes: [.paddingTop(8), .paddingBottom(8), .paddingStart(8), .paddingEnd(8), .color(Colors.mutedFg), .text(.label), .textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", writes: [.layout(.row), .align(.center), .columnGap(8), .paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionFace", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(24)), .height(.points(24)), .background(Colors.muted), .color(Colors.mutedFg), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .text(.micro), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionIcon", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(24)), .height(.points(24)), .background(Colors.primary), .color(Colors.primaryFg), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionEmoji", writes: [.shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionText", writes: [.layout(.column), .grow(true), .minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionLine", writes: [.layout(.row), .wrap(true), .align(.center), .columnGap(6), .rowGap(4), .minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionLabel", writes: [.minWidth(.points(0)), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionChip", writes: [.paddingTop(2), .paddingBottom(2), .paddingStart(6), .paddingEnd(6), .background(Colors.muted), .color(Colors.mutedFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionDescription", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .text(.caption), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.transition(0.15), .transitionEase("out")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.whitespace("pre-wrap"), .overflowWrap("anywhere"), .caretColor(Colors.primary), .cursor("text")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "quote", writes: [.marginTop(4), .marginBottom(4), .italic(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeBlock", writes: [.marginTop(8), .marginBottom(8), .overflow(.scrollX), .whitespace("pre-wrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", writes: [.cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionFace", writes: [.cornerShape(.continuous)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "send", writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "sendIcon", writes: [.width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", writes: [.background(Colors.primaryTint), .color(Colors.accentFg)], partState: PartState(part: "suggestion", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", writes: [.background(Colors.washStrong)], partState: PartState(part: "suggestion", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionChip", writes: [.background(Colors.warningChip), .color(Colors.warningSubtleFg)], partState: PartState(part: "suggestionChip", all: [.emphasized], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.borderColor(Colors.borderHover)]),
+                Layer(when: When(options: [:], flags: [], states: [.focusWithin], sizeClass: nil), part: nil, writes: [.borderColor(Colors.borderHover)]),
+                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", writes: [.background(Colors.primary), .color(Colors.primaryFg), .shadow(ShadowPair(light: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.16)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.12)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.08))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.14)), Shadow(inset: true, x: 0, y: -1, blur: 0, spread: 0, color: RGBA(0, 0, 0, 0.2)), Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "sendIcon", writes: [.color(Colors.primaryIcon)]),
+                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", writes: [.cursor("pointer")]),
+                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", writes: [.background(Colors.primaryHover)], partState: PartState(part: "send", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "sendIcon", writes: [.color(Colors.primaryIconHover)], partState: PartState(part: "send", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", writes: [.scale(0.96)], partState: PartState(part: "send", all: [.pressed], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
             ]
         )
 
         public static let contextMenu = Recipe(
             primitive: "contextMenu",
             target: .primitive("contextMenu"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, paddingY: 6, text: .caption, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", style: Style(color: Colors.mutedFg, paddingX: 10, text: .body, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", style: Style(divider: Colors.separator, paddingY: 2, marginBottom: 4, marginX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRange", style: Style(layout: .row, align: .center, gap: 8, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeValue", style: Style(color: Colors.mutedFg, text: .caption, numeric: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeTrack", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 6, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeFill", style: Style(background: Colors.primary, baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeThumb", style: Style(background: Colors.toggleThumb, borderColor: Colors.thumbEdge, borderWidth: 1, baseRadius: 9999, size: 16, shadow: "sm")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(minHeight: 32, text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .paddingTop(4), .paddingBottom(4), .paddingStart(4), .paddingEnd(4), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", writes: [.minWidth(.points(0)), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.body), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", writes: [.paddingTop(2), .paddingBottom(2), .marginBottom(4), .marginStart(4), .marginEnd(4), .ruleBottom(Colors.separator)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(36)), .paddingStart(10), .paddingEnd(10), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", writes: [.grow(true), .minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRange", writes: [.layout(.row), .align(.center), .columnGap(8), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeValue", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeTrack", writes: [.width(.full), .minHeight(.points(6)), .background(Colors.secondary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeFill", writes: [.background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeThumb", writes: [.width(.points(16)), .height(.points(16)), .background(Colors.toggleThumb), .borderColor(Colors.thumbEdge), .borderWidth(1), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", writes: [.minHeight(.points(32)), .text(.label)]),
             ]
         )
 
         public static let datePicker = Recipe(
             primitive: "datePicker",
             target: .primitive("datePicker"),
+            control: nil,
             defaults: ["granularity": "date"],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "field", style: Style(layout: .row, align: .center, background: Colors.field, color: Colors.fg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, text: .body, fill: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "segments", style: Style(paddingX: 13, paddingY: 9, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "segment", style: Style(baseRadius: 4, paddingX: 2, paddingY: 2, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "clear", style: Style(layout: .row, align: .center, justify: .center, color: Colors.mutedFg, paddingX: 4, paddingY: 9, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "clearIcon", style: Style(size: 14)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trigger", style: Style(layout: .row, align: .center, justify: .center, color: Colors.mutedFg, paddingX: 13, paddingY: 9, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "triggerIcon", style: Style(size: 18)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", style: Style(color: Colors.dangerSubtleFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 16, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "calendar", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, paddingStart: 6, paddingEnd: 4, paddingTop: 4, paddingBottom: 20, gap: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "pickers", style: Style(layout: .row, align: .center, gap: 6, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "month", style: Style(background: Colors.field, color: Colors.fg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, paddingY: 9, text: .label, minWidth: 80)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "year", style: Style(background: Colors.field, color: Colors.fg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, paddingY: 9, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "pages", style: Style(layout: .row, align: .center, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "previous", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg, baseRadius: 9999, size: 32, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "previousIcon", style: Style(size: 18)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "next", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg, baseRadius: 9999, size: 32, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "nextIcon", style: Style(size: 18)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "grid", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekdays", style: Style(layout: .row)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekday", style: Style(color: Colors.mutedFg, paddingBottom: 8, text: .label, leading: 24, weight: 600, textAlign: .center, minWidth: 44)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "week", style: Style(layout: .row)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "day", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 8, size: 44, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "label", style: Style(leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "field", style: Style(leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "segments", style: Style(paddingX: 11, paddingY: 5)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "clear", style: Style(paddingY: 5)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "trigger", style: Style(paddingX: 11, paddingY: 5)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "triggerIcon", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "description", style: Style(leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "error", style: Style(leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 8, paddingTop: 12, paddingBottom: 8, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", style: Style(paddingBottom: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "month", style: Style(paddingX: 10, paddingY: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "year", style: Style(paddingX: 10, paddingY: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "previous", style: Style(size: 28)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "previousIcon", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "next", style: Style(size: 28)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "nextIcon", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "weekday", style: Style(paddingY: 2, minWidth: 36)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "day", style: Style(size: 36, text: .label, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "field", style: Style(background: Colors.fieldHover)),
-                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "field", style: Style(borderColor: Colors.invalidBorder)),
-                Layer(when: When(options: [:], flags: ["open"], states: [], sizeClass: nil), part: "field", style: Style(borderColor: Colors.focusRing)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "label", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "field", style: Style(background: Colors.muted, color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "error", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "field", writes: [.layout(.row), .align(.center), .width(.full), .background(Colors.field), .color(Colors.fg), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "segments", writes: [.grow(true), .paddingTop(9), .paddingBottom(9), .paddingStart(13), .paddingEnd(13)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "segment", writes: [.paddingTop(2), .paddingBottom(2), .paddingStart(2), .paddingEnd(2), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "clear", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .paddingTop(9), .paddingBottom(9), .paddingStart(4), .paddingEnd(4), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "clearIcon", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trigger", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .paddingTop(9), .paddingBottom(9), .paddingStart(13), .paddingEnd(13), .color(Colors.mutedFg), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "triggerIcon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", writes: [.color(Colors.dangerSubtleFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "calendar", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(6), .paddingTop(4), .paddingBottom(20), .paddingStart(6), .paddingEnd(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "pickers", writes: [.layout(.row), .align(.center), .columnGap(6), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "month", writes: [.minWidth(.points(80)), .paddingTop(9), .paddingBottom(9), .paddingStart(13), .paddingEnd(13), .background(Colors.field), .color(Colors.fg), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "year", writes: [.paddingTop(9), .paddingBottom(9), .paddingStart(13), .paddingEnd(13), .background(Colors.field), .color(Colors.fg), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "pages", writes: [.layout(.row), .align(.center), .columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "previous", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(32)), .height(.points(32)), .color(Colors.fg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "previousIcon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "next", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(32)), .height(.points(32)), .color(Colors.fg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "nextIcon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "grid", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekdays", writes: [.layout(.row)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekday", writes: [.minWidth(.points(44)), .paddingBottom(8), .color(Colors.mutedFg), .text(.label), .leading(.points(24)), .weight(600), .textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "week", writes: [.layout(.row)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "day", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(44)), .height(.points(44)), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "label", writes: [.leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "field", writes: [.leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "segments", writes: [.paddingTop(5), .paddingBottom(5), .paddingStart(11), .paddingEnd(11)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "clear", writes: [.paddingTop(5), .paddingBottom(5)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "trigger", writes: [.paddingTop(5), .paddingBottom(5), .paddingStart(11), .paddingEnd(11)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "triggerIcon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "description", writes: [.leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "error", writes: [.leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", writes: [.paddingTop(12), .paddingBottom(8), .paddingStart(8), .paddingEnd(8), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", writes: [.paddingBottom(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "month", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "year", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "previous", writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "previousIcon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "next", writes: [.width(.points(28)), .height(.points(28))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "nextIcon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "weekday", writes: [.minWidth(.points(36)), .paddingTop(2), .paddingBottom(2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "day", writes: [.width(.points(36)), .height(.points(36)), .text(.label), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "field", writes: [.background(Colors.fieldHover)]),
+                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "field", writes: [.borderColor(Colors.invalidBorder)]),
+                Layer(when: When(options: [:], flags: ["open"], states: [], sizeClass: nil), part: "field", writes: [.borderColor(Colors.focusRing)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "label", writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "field", writes: [.background(Colors.muted), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "error", writes: [.opacity(0.5)]),
             ]
         )
 
         public static let dialog = Recipe(
             primitive: "dialog",
             target: .primitive("dialog"),
+            control: nil,
             defaults: ["size": "regular", "iconTone": "accent"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, baseRadius: 16, paddingX: 24, paddingY: 24, rowGap: 16, shadow: "dialog")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .column, rowGap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 8, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "heading", style: Style(layout: .column, rowGap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .modalTitle, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .modalText)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, size: 32, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(rowGap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(paddingTop: 4, gap: 12, rowGap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "secondaryActions", style: Style(paddingTop: 4, gap: 12, rowGap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(baseRadius: 12, paddingX: 32, paddingY: 32, rowGap: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", style: Style(baseRadius: 6, size: 28)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "actions", style: Style(paddingTop: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "secondaryActions", style: Style(paddingTop: 12)),
-                Layer(when: When(options: ["size": "fullscreen"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(baseRadius: 6)),
-                Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, gap: 12)),
-                Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(background: Colors.primarySubtle, color: Colors.accentFg, size: 40)),
-                Layer(when: When(options: ["iconTone": "danger"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(background: Colors.dangerWash, color: Colors.dangerSubtleFg, borderColor: Colors.dangerTint, borderWidth: 1, size: 48)),
-                Layer(when: When(options: [:], flags: [], states: [.destructive], sizeClass: nil), part: "title", style: Style(color: Colors.dangerSubtleFg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .rowGap(16), .paddingTop(24), .paddingBottom(24), .paddingStart(24), .paddingEnd(24), .background(Colors.overlay), .color(Colors.overlayFg), .radiusTopStart(16), .radiusTopEnd(16), .radiusBottomStart(16), .radiusBottomEnd(16), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 0, blur: 0, spread: 1, color: RGBA(0.035374, 0.035359, 0.044318, 0.08)), Shadow(inset: false, x: 0, y: 8, blur: 16, spread: -8, color: RGBA(0, 0, 0, 0.08)), Shadow(inset: false, x: 0, y: 28, blur: 64, spread: -12, color: RGBA(0, 0, 0, 0.22))], dark: [Shadow(inset: false, x: 0, y: 0, blur: 0, spread: 1, color: RGBA(0.980256, 0.980256, 0.980256, 0.1)), Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.06)), Shadow(inset: false, x: 0, y: 8, blur: 16, spread: -8, color: RGBA(0, 0, 0, 0.45)), Shadow(inset: false, x: 0, y: 28, blur: 64, spread: -12, color: RGBA(0, 0, 0, 0.7))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.column), .rowGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "heading", writes: [.layout(.column), .rowGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.fg), .text(.modalTitle), .weight(600)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.modalText)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(32)), .height(.points(32)), .color(Colors.fg2), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.rowGap(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.columnGap(12), .rowGap(12), .paddingTop(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "secondaryActions", writes: [.columnGap(12), .rowGap(12), .paddingTop(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", writes: [.rowGap(24), .paddingTop(32), .paddingBottom(32), .paddingStart(32), .paddingEnd(32), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", writes: [.width(.points(28)), .height(.points(28)), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "actions", writes: [.paddingTop(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "secondaryActions", writes: [.paddingTop(12)]),
+                Layer(when: When(options: ["size": "fullscreen"], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(12)]),
+                Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(40)), .height(.points(40)), .background(Colors.primarySubtle), .color(Colors.accentFg)]),
+                Layer(when: When(options: ["iconTone": "danger"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(48)), .height(.points(48)), .background(Colors.dangerWash), .color(Colors.dangerSubtleFg), .borderColor(Colors.dangerTint), .borderWidth(1)]),
+                Layer(when: When(options: [:], flags: [], states: [.destructive], sizeClass: nil), part: "title", writes: [.color(Colors.dangerSubtleFg)]),
             ]
         )
 
         public static let disclosure = Recipe(
             primitive: "disclosure",
             target: .primitive("disclosure"),
+            control: nil,
             defaults: ["tone": "default"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, gap: 8, rowGap: 8, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, color: Colors.mutedFg, baseRadius: 4, gap: 6, text: .caption, strong: true, shrink: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 14, opacity: 0.55, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "chevron", style: Style(size: 12, opacity: 0.55, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(opacity: 0.85, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailing", style: Style(layout: .row, align: .center, gap: 4)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: [:], flags: ["open"], states: [], sizeClass: nil), part: "chevron", style: Style(opacity: 1)),
-                Layer(when: When(options: [:], flags: ["running"], states: [], sizeClass: nil), part: "icon", style: Style(opacity: 1)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .wrap(true), .align(.center), .columnGap(8), .rowGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(6), .shrink(true), .color(Colors.mutedFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.caption), .weight(500), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .width(.points(14)), .height(.points(14)), .opacity(0.55), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "chevron", writes: [.shrink(false), .width(.points(12)), .height(.points(12)), .opacity(0.55), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.minWidth(.points(0)), .opacity(0.85), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailing", writes: [.layout(.row), .align(.center), .columnGap(4)]),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: "header", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["open"], states: [], sizeClass: nil), part: "chevron", writes: [.opacity(1)]),
+                Layer(when: When(options: [:], flags: ["running"], states: [], sizeClass: nil), part: "icon", writes: [.opacity(1)]),
             ]
         )
 
         public static let divider = Recipe(
             primitive: "divider",
             target: .primitive("divider"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.border, minHeight: 1, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineStart", style: Style(divider: Colors.border, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineEnd", style: Style(divider: Colors.border, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, text: .caption, nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: ["labelled"], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.clear, gap: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full), .minHeight(.points(1)), .background(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineStart", writes: [.grow(true), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineEnd", writes: [.grow(true), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: ["labelled"], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .columnGap(12), .background(Colors.clear)]),
             ]
         )
 
         public static let dropZone = Recipe(
             primitive: "dropZone",
             target: .primitive("dropZone"),
+            control: nil,
             defaults: [:],
             inert: [.disabled, .loading],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, align: .center, background: Colors.secondaryFaint, color: Colors.fg, borderColor: Colors.border, borderWidth: 2, baseRadius: 8, paddingX: 16, paddingY: 32, rowGap: 8, fill: true, transition: 0.15, textAlign: .center, borderStyle: .dashed)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 32, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style(layout: .column, align: .center, rowGap: 2)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryBand, borderColor: Colors.borderHover)),
-                Layer(when: When(options: [:], flags: ["over"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primaryTint, borderColor: Colors.primary)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, style: Style(opacity: 0.7)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .align(.center), .rowGap(8), .width(.full), .paddingTop(32), .paddingBottom(32), .paddingStart(16), .paddingEnd(16), .background(Colors.secondaryFaint), .color(Colors.fg), .borderColor(Colors.border), .borderWidth(2), .borderStyle(.dashed), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .textAlign(.center), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .width(.points(32)), .height(.points(32)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", writes: [.layout(.column), .align(.center), .rowGap(2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondaryBand), .borderColor(Colors.borderHover)]),
+                Layer(when: When(options: [:], flags: ["over"], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primaryTint), .borderColor(Colors.primary)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, writes: [.opacity(0.7)]),
             ]
         )
 
         public static let embed = Recipe(
             primitive: "embed",
             target: .primitive("embed"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "card", style: Style(background: Colors.wash, color: Colors.fg, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "cardText", style: Style(layout: .column, paddingX: 12, paddingY: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .label, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.fg3, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "site", style: Style(color: Colors.accentFg, text: .micro)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "card", style: Style(background: Colors.washStrong)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "card", writes: [.background(Colors.wash), .color(Colors.fg), .borderColor(Colors.separator), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "cardText", writes: [.layout(.column), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.minWidth(.points(0)), .text(.label), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.fg3), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "site", writes: [.color(Colors.accentFg), .text(.micro)]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "card", writes: [.background(Colors.washStrong)]),
             ]
         )
 
         public static let emojiPicker = Recipe(
             primitive: "emojiPicker",
             target: .primitive("emojiPicker"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(paddingX: 8, paddingTop: 8, paddingBottom: 4, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "searchBox", style: Style(layout: .row, align: .center, background: Colors.field, color: Colors.mutedFg, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "searchIcon", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", style: Style(background: Colors.clear, color: Colors.fg, text: .body, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "grid", style: Style(layout: .column, paddingBottom: 6, grow: true, overflow: .scrollY)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "category", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "categoryTitle", style: Style(background: Colors.overlay, color: Colors.mutedFg, paddingX: 12, paddingTop: 12, paddingBottom: 6, text: .caption, leading: 12, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emojis", style: Style(paddingX: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 8, size: 36, text: .display, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emojiImage", style: Style(size: 22)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", style: Style(layout: .column, align: .center, justify: .center, color: Colors.mutedFg, paddingX: 24, rowGap: 12, text: .label, grow: true, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "statusTitle", style: Style(color: Colors.fg, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", style: Style(layout: .row, align: .center, paddingX: 12, gap: 10, minHeight: 48, text: .label, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerEmoji", style: Style(layout: .row, align: .center, justify: .center, size: 32, text: .display, leading: 24, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerImage", style: Style(size: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerLabel", style: Style(color: Colors.fg, strong: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerHint", style: Style(color: Colors.mutedFg, paddingX: 2, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "search", style: Style(text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emoji", style: Style(size: 40)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emojiImage", style: Style(size: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(background: Colors.washStrong), partState: PartState(part: "emoji", state: .selected)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(background: Colors.washStrong), partState: PartState(part: "emoji", state: .hover)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.shrink(false), .paddingTop(8), .paddingBottom(4), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "searchBox", writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(36)), .paddingStart(10), .paddingEnd(10), .background(Colors.field), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "searchIcon", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", writes: [.grow(true), .minWidth(.points(0)), .background(Colors.clear), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "grid", writes: [.layout(.column), .grow(true), .paddingBottom(6), .overflow(.scrollY)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "category", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "categoryTitle", writes: [.paddingTop(12), .paddingBottom(6), .paddingStart(12), .paddingEnd(12), .background(Colors.overlay), .color(Colors.mutedFg), .text(.caption), .leading(.points(12)), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emojis", writes: [.paddingStart(6), .paddingEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(36)), .height(.points(36)), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.display), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emojiImage", writes: [.width(.points(22)), .height(.points(22))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.layout(.column), .align(.center), .justify(.center), .rowGap(12), .grow(true), .paddingStart(24), .paddingEnd(24), .color(Colors.mutedFg), .text(.label), .textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "statusTitle", writes: [.color(Colors.fg), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", writes: [.layout(.row), .align(.center), .columnGap(10), .shrink(false), .minHeight(.points(48)), .paddingStart(12), .paddingEnd(12), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerEmoji", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(32)), .height(.points(32)), .text(.display), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerImage", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerLabel", writes: [.minWidth(.points(0)), .color(Colors.fg), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerHint", writes: [.minWidth(.points(0)), .paddingStart(2), .paddingEnd(2), .color(Colors.mutedFg), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "search", writes: [.text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emoji", writes: [.width(.points(40)), .height(.points(40))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emojiImage", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", writes: [.background(Colors.washStrong)], partState: PartState(part: "emoji", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", writes: [.background(Colors.washStrong)], partState: PartState(part: "emoji", all: [.hover], none: [.selected])),
             ]
         )
 
         public static let emptyState = Recipe(
             primitive: "emptyState",
             target: .primitive("emptyState"),
+            control: nil,
             defaults: ["illustration": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, align: .center, justify: .center, paddingY: 56, rowGap: 4, fill: true, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "illustration", style: Style(baseRadius: 6, marginBottom: 12, opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tile", style: Style(layout: .row, align: .center, justify: .center, background: Colors.secondary, color: Colors.mutedFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, marginBottom: 16, size: 48, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .body, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, marginBottom: 16, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 16, rowGap: 12)),
-                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: "illustration", style: Style(marginBottom: 0, size: 144)),
-                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .hero, weight: 700, textAlign: .center, mono: true)),
-                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 32, paddingY: 32, rowGap: 0)),
-                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: .regular), part: "illustration", style: Style(size: 420)),
-                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: .regular), part: "title", style: Style(textAlign: .start)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .align(.center), .justify(.center), .rowGap(4), .width(.full), .paddingTop(56), .paddingBottom(56), .textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "illustration", writes: [.marginBottom(12), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tile", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(48)), .height(.points(48)), .marginBottom(16), .background(Colors.secondary), .color(Colors.mutedFg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.fg), .text(.body), .weight(600)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.marginBottom(16), .color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(12), .paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: "illustration", writes: [.width(.points(144)), .height(.points(144)), .marginBottom(0)]),
+                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.text(.hero), .font("mono"), .weight(700), .textAlign(.center)]),
+                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.rowGap(0), .paddingTop(32), .paddingBottom(32), .paddingStart(32), .paddingEnd(32)]),
+                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: .regular), part: "illustration", writes: [.width(.points(420)), .height(.points(420))]),
+                Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: .regular), part: "title", writes: [.textAlign(.start)]),
             ]
         )
 
         public static let ext = Recipe(
             primitive: "ext",
             target: .primitive("ext"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(marginBottom: 12, marginX: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(baseRadius: 8, ring: Colors.border, paddingX: 12, paddingY: 10)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.marginBottom(12), .marginStart(16), .marginEnd(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.paddingTop(10), .paddingBottom(10), .paddingStart(12), .paddingEnd(12), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .ring(Ring(color: Colors.border, width: 1, inset: true))]),
             ]
         )
 
         public static let frame = Recipe(
             primitive: "frame",
             target: .primitive("frame"),
+            control: nil,
             defaults: ["surface": "card"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", style: Style(layout: .row, align: .center, paddingTop: 16, gap: 16)),
-                Layer(when: When(options: ["surface": "card"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 16, shadow: "xs")),
-                Layer(when: When(options: ["surface": "card"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 24, paddingY: 24)),
-                Layer(when: When(options: ["surface": "tile"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 16, shadow: "xs")),
-                Layer(when: When(options: ["surface": "tile"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 20, paddingY: 20)),
-                Layer(when: When(options: ["surface": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(borderColor: Colors.dangerSubtle, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["surface": "danger"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 24, paddingY: 24)),
-                Layer(when: When(options: ["surface": "muted"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.muted, baseRadius: 8, paddingX: 12, paddingY: 6, rowGap: 8)),
-                Layer(when: When(options: ["surface": "inset"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8, ring: Colors.border, paddingX: 12, paddingY: 10, rowGap: 12)),
-                Layer(when: When(options: ["surface": "row"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(justify: .center, baseRadius: 8, ring: Colors.border, paddingX: 12, paddingY: 4, rowGap: 4, minHeight: 32)),
-                Layer(when: When(options: ["surface": "flush"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, rowGap: 0, shadow: "xs")),
-                Layer(when: When(options: ["surface": "hint"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHalf, baseRadius: 6, paddingX: 10, paddingY: 6, rowGap: 8, marginBottom: 4, marginX: 8)),
-                Layer(when: When(options: ["surface": "overlay"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(rowGap: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", writes: [.layout(.row), .align(.center), .columnGap(16), .paddingTop(16)]),
+                Layer(when: When(options: ["surface": "card"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.bg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["surface": "card"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.paddingTop(24), .paddingBottom(24), .paddingStart(24), .paddingEnd(24)]),
+                Layer(when: When(options: ["surface": "tile"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.bg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["surface": "tile"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.paddingTop(20), .paddingBottom(20), .paddingStart(20), .paddingEnd(20)]),
+                Layer(when: When(options: ["surface": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .borderColor(Colors.dangerSubtle), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["surface": "danger"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.paddingTop(24), .paddingBottom(24), .paddingStart(24), .paddingEnd(24)]),
+                Layer(when: When(options: ["surface": "muted"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(8), .paddingTop(6), .paddingBottom(6), .paddingStart(12), .paddingEnd(12), .background(Colors.muted), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: ["surface": "inset"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(12), .paddingTop(10), .paddingBottom(10), .paddingStart(12), .paddingEnd(12), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .ring(Ring(color: Colors.border, width: 1, inset: true))]),
+                Layer(when: When(options: ["surface": "row"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.justify(.center), .rowGap(4), .minHeight(.points(32)), .paddingTop(4), .paddingBottom(4), .paddingStart(12), .paddingEnd(12), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .ring(Ring(color: Colors.border, width: 1, inset: true))]),
+                Layer(when: When(options: ["surface": "flush"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(0), .background(Colors.bg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: ["surface": "hint"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(8), .paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10), .marginBottom(4), .marginStart(8), .marginEnd(8), .background(Colors.secondaryHalf), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["surface": "overlay"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(8)]),
             ]
         )
 
         public static let grid = Recipe(
             primitive: "grid",
             target: .primitive("grid"),
+            control: nil,
             defaults: ["columns": "auto", "compact": "1", "density": "regular"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),
-                Layer(when: When(options: ["density": "tight"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 2, rowGap: 2)),
-                Layer(when: When(options: ["density": "snug"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 6, rowGap: 6)),
-                Layer(when: When(options: ["density": "compact"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 8, rowGap: 8)),
-                Layer(when: When(options: ["density": "cozy"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 12, rowGap: 12)),
-                Layer(when: When(options: ["density": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 16, rowGap: 16)),
-                Layer(when: When(options: ["density": "relaxed"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 24, rowGap: 24)),
-                Layer(when: When(options: ["density": "none"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 0, rowGap: 0)),
-                Layer(when: When(options: ["density": "loose"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 20, rowGap: 20)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full)]),
+                Layer(when: When(options: ["density": "tight"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(2), .rowGap(2)]),
+                Layer(when: When(options: ["density": "snug"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .rowGap(6)]),
+                Layer(when: When(options: ["density": "compact"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8), .rowGap(8)]),
+                Layer(when: When(options: ["density": "cozy"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(12), .rowGap(12)]),
+                Layer(when: When(options: ["density": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(16), .rowGap(16)]),
+                Layer(when: When(options: ["density": "relaxed"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(24), .rowGap(24)]),
+                Layer(when: When(options: ["density": "none"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(0), .rowGap(0)]),
+                Layer(when: When(options: ["density": "loose"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(20), .rowGap(20)]),
             ]
         )
 
         public static let heading = Recipe(
             primitive: "heading",
             target: .primitive("heading"),
+            control: nil,
             defaults: ["level": "2", "size": "auto"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg, weight: 600)),
-                Layer(when: When(options: ["level": "1"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .display)),
-                Layer(when: When(options: ["level": "2"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .title)),
-                Layer(when: When(options: ["level": "3"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .label)),
-                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .headline)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg), .weight(600)]),
+                Layer(when: When(options: ["level": "1"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.display)]),
+                Layer(when: When(options: ["level": "2"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.title)]),
+                Layer(when: When(options: ["level": "3"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.label)]),
+                Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.headline)]),
             ]
         )
 
         public static let heatmap = Recipe(
             primitive: "heatmap",
             target: .primitive("heatmap"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "months", style: Style(color: Colors.mutedFg, text: .caption, leading: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekdays", style: Style(color: Colors.mutedFg, text: .caption, leading: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltip", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 8, paddingX: 10, paddingY: 6, text: .caption, shadow: "md")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipValue", style: Style(color: Colors.fg, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipDate", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legend", style: Style(layout: .row, align: .center, color: Colors.mutedFg, gap: 4, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "swatch", style: Style(baseRadius: 2, size: 10)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "months", writes: [.color(Colors.mutedFg), .text(.caption), .leading(.points(12))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekdays", writes: [.color(Colors.mutedFg), .text(.caption), .leading(.points(12))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltip", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.05)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.1))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.04)), Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.45))])), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipValue", writes: [.color(Colors.fg), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltipDate", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legend", writes: [.layout(.row), .align(.center), .columnGap(4), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "swatch", writes: [.width(.points(10)), .height(.points(10)), .radiusTopStart(2), .radiusTopEnd(2), .radiusBottomStart(2), .radiusBottomEnd(2)]),
             ]
         )
 
         public static let iconTile = Recipe(
             primitive: "iconTile",
             target: .primitive("iconTile"),
+            control: nil,
             defaults: ["tone": "neutral", "size": "regular"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, justify: .center, borderWidth: 1, baseRadius: 8, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(baseRadius: 4, size: 20)),
-                Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, borderColor: Colors.border)),
-                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primaryWash, color: Colors.accentFg, borderColor: Colors.primaryTint)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerWash, color: Colors.dangerSubtleFg, borderColor: Colors.dangerTint)),
-                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningSubtle, color: Colors.warningSubtleFg, borderColor: Colors.warningEdge)),
-                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.successSubtle, color: Colors.successSubtleFg, borderColor: Colors.successEdge)),
-                Layer(when: When(options: ["tone": "mark"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, borderWidth: 0)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(size: 40)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(size: 32)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 6, size: 24)),
-                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: ["size": "fill"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12, fill: true)),
-                Layer(when: When(options: ["size": "fill"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 40)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(20)), .height(.points(20)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.mutedFg), .borderColor(Colors.border)]),
+                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primaryWash), .color(Colors.accentFg), .borderColor(Colors.primaryTint)]),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.dangerWash), .color(Colors.dangerSubtleFg), .borderColor(Colors.dangerTint)]),
+                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.warningSubtle), .color(Colors.warningSubtleFg), .borderColor(Colors.warningEdge)]),
+                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.successSubtle), .color(Colors.successSubtleFg), .borderColor(Colors.successEdge)]),
+                Layer(when: When(options: ["tone": "mark"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .color(Colors.mutedFg), .borderWidth(0)]),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(40)), .height(.points(40))]),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.points(24)), .height(.points(24)), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["size": "fill"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: ["size": "fill"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.width(.points(40)), .height(.points(40))]),
             ]
         )
 
         public static let image = Recipe(
             primitive: "image",
             target: .primitive("image"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.muted, baseRadius: 8, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.shrink(false), .background(Colors.muted), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
             ]
         )
 
         public static let item = Recipe(
             primitive: "item",
             target: .primitive("item"),
+            control: nil,
             defaults: ["nested": "none", "titleLines": "1", "subtitleLines": "1", "leadingSize": "regular", "style": "row"],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, align: .center, color: Colors.fg3, baseRadius: 8, paddingX: 8, paddingY: 8, gap: 8, text: .body, strong: false, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.fg2, size: 20, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(truncate: true, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailing", style: Style(layout: .row, align: .center, gap: 4, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.fg2, text: .caption, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "badge", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 9999, paddingX: 6, minHeight: 20, text: .tiny, strong: true, numeric: true, shrink: false, minWidth: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "leading", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.wash, color: Colors.fg)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "leading", style: Style(color: Colors.fg3)),
-                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: "control", style: Style(background: Colors.wash, color: Colors.fg)),
-                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: "leading", style: Style(color: Colors.fg3)),
-                Layer(when: When(options: ["nested": "middle"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(paddingY: 6, text: .label)),
-                Layer(when: When(options: ["nested": "last"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(paddingY: 6, text: .label)),
-                Layer(when: When(options: ["titleLines": "2"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(lineClamp: 2)),
-                Layer(when: When(options: ["subtitleLines": "2"], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(lineClamp: 2)),
-                Layer(when: When(options: ["leadingSize": "regular"], flags: [], states: [.linked], sizeClass: nil), part: "control", style: Style(strong: true)),
-                Layer(when: When(options: ["leadingSize": "large"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.fg, baseRadius: 0, paddingX: 16, paddingY: 12, text: .label)),
-                Layer(when: When(options: ["leadingSize": "large"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["leadingSize": "large"], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.fg, baseRadius: 0, paddingX: 16, paddingY: 10, text: .label)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, strong: true)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.mutedFg, text: .snug)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [.emphasized], sizeClass: nil), part: "title", style: Style(weight: 600)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [.emphasized], sizeClass: nil), part: "subtitle", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["style": "nav"], flags: [], states: [.selected], sizeClass: nil), part: "control", style: Style(background: Colors.sidebarAccent, color: Colors.sidebarAccentFg, strong: true)),
-                Layer(when: When(options: ["style": "nav"], flags: [], states: [.selected], sizeClass: nil), part: "leading", style: Style(color: Colors.sidebarAccentFg)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.switcherFg, baseRadius: 0, paddingX: 0, paddingY: 0, text: .label, leading: 24, strong: true)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.fg, size: 32)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: nil), part: "trailing", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: .regular), part: "leading", style: Style(size: 32)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.clear, color: Colors.fg)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.hover], sizeClass: nil), part: "leading", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.hover], sizeClass: nil), part: "trailing", style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.pressed], sizeClass: nil), part: "control", style: Style(background: Colors.clear, color: Colors.fg)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.accountCard, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 8, paddingY: 4, text: .label)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.fg, size: 32)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.mutedFg, text: .label)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "trailing", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: .regular), part: "leading", style: Style(size: 32)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.accountCardHover, color: Colors.fg)),
-                Layer(when: When(options: ["style": "account"], flags: [], states: [.pressed], sizeClass: nil), part: "control", style: Style(background: Colors.accountCardHover, color: Colors.fg)),
-                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.wash, color: Colors.fg)),
-                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.fg3)),
-                Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "title", style: Style(opacity: 0.75)),
-                Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "leading", style: Style(opacity: 0.6)),
-                Layer(when: When(options: [:], flags: ["destructive"], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: [:], flags: ["destructive"], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: [:], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "control", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: [:], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "leading", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: [:], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: "control", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: [:], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: "leading", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: ["muted"], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.mutedFg, opacity: 1)),
-                Layer(when: When(options: ["leadingSize": "conversation"], flags: ["muted"], states: [], sizeClass: nil), part: "leading", style: Style(opacity: 1)),
-                Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: "control", style: Style(background: Colors.washStrong, color: Colors.fg, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: "leading", style: Style(color: Colors.fg3)),
-                Layer(when: When(options: [:], flags: [], states: [.selected, .hover], sizeClass: nil), part: "control", style: Style(background: Colors.washStacked)),
-                Layer(when: When(options: [:], flags: [], states: [.selected, .pressed], sizeClass: nil), part: "control", style: Style(background: Colors.washStacked)),
-                Layer(when: When(options: [:], flags: [], states: [.emphasized], sizeClass: nil), part: "title", style: Style(color: Colors.fg, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.row), .align(.center), .columnGap(8), .width(.full), .paddingTop(8), .paddingBottom(8), .paddingStart(8), .paddingEnd(8), .color(Colors.fg3), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body), .weight(400)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "leading", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .color(Colors.fg2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.grow(true), .minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailing", writes: [.layout(.row), .align(.center), .columnGap(4), .shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.minWidth(.points(0)), .color(Colors.fg2), .text(.caption), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "badge", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .minWidth(.points(20)), .minHeight(.points(20)), .paddingStart(6), .paddingEnd(6), .background(Colors.primary), .color(Colors.primaryFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.tiny), .weight(500), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "leading", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", writes: [.background(Colors.wash), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "leading", writes: [.color(Colors.fg3)]),
+                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: "control", writes: [.background(Colors.wash), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: "leading", writes: [.color(Colors.fg3)]),
+                Layer(when: When(options: ["nested": "middle"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(6), .paddingBottom(6), .text(.label)]),
+                Layer(when: When(options: ["nested": "last"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(6), .paddingBottom(6), .text(.label)]),
+                Layer(when: When(options: ["titleLines": "2"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.lineClamp(2)]),
+                Layer(when: When(options: ["subtitleLines": "2"], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.lineClamp(2)]),
+                Layer(when: When(options: ["leadingSize": "regular"], flags: [], states: [.linked], sizeClass: nil), part: "control", writes: [.weight(500)]),
+                Layer(when: When(options: ["leadingSize": "large"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(12), .paddingBottom(12), .paddingStart(16), .paddingEnd(16), .color(Colors.fg), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.label)]),
+                Layer(when: When(options: ["leadingSize": "large"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["leadingSize": "large"], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(10), .paddingBottom(10), .paddingStart(16), .paddingEnd(16), .color(Colors.fg), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.label)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.fg), .weight(500)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.color(Colors.mutedFg), .text(.snug)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [.emphasized], sizeClass: nil), part: "title", writes: [.weight(600)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: [], states: [.emphasized], sizeClass: nil), part: "subtitle", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["style": "nav"], flags: [], states: [.selected], sizeClass: nil), part: "control", writes: [.background(Colors.sidebarAccent), .color(Colors.sidebarAccentFg), .weight(500), .stroke(false)]),
+                Layer(when: When(options: ["style": "nav"], flags: [], states: [.selected], sizeClass: nil), part: "leading", writes: [.color(Colors.sidebarAccentFg)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .color(Colors.switcherFg), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.label), .leading(.points(24)), .weight(500)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: nil), part: "leading", writes: [.width(.points(32)), .height(.points(32)), .color(Colors.fg)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: nil), part: "trailing", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [], sizeClass: .regular), part: "leading", writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.hover], sizeClass: nil), part: "control", writes: [.background(Colors.clear), .color(Colors.fg)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.hover], sizeClass: nil), part: "leading", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.hover], sizeClass: nil), part: "trailing", writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["style": "switcher"], flags: [], states: [.pressed], sizeClass: nil), part: "control", writes: [.background(Colors.clear), .color(Colors.fg)]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(4), .paddingBottom(4), .paddingStart(8), .paddingEnd(8), .background(Colors.accountCard), .color(Colors.fg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label)]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "leading", writes: [.width(.points(32)), .height(.points(32)), .color(Colors.fg)]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: nil), part: "trailing", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: .regular), part: "leading", writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [.hover], sizeClass: nil), part: "control", writes: [.background(Colors.accountCardHover), .color(Colors.fg)]),
+                Layer(when: When(options: ["style": "account"], flags: [], states: [.pressed], sizeClass: nil), part: "control", writes: [.background(Colors.accountCardHover), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: "control", writes: [.background(Colors.wash), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: "leading", writes: [.color(Colors.fg3)]),
+                Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "title", writes: [.opacity(0.75)]),
+                Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "leading", writes: [.opacity(0.6)]),
+                Layer(when: When(options: [:], flags: ["destructive"], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["destructive"], states: [], sizeClass: nil), part: "leading", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "control", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "leading", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: "control", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: "leading", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: ["muted"], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.mutedFg), .opacity(1)]),
+                Layer(when: When(options: ["leadingSize": "conversation"], flags: ["muted"], states: [], sizeClass: nil), part: "leading", writes: [.opacity(1)]),
+                Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: "control", writes: [.background(Colors.washStrong), .color(Colors.fg), .weight(500), .stroke(true)]),
+                Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: "leading", writes: [.color(Colors.fg3)]),
+                Layer(when: When(options: [:], flags: [], states: [.selected, .hover], sizeClass: nil), part: "control", writes: [.background(Colors.washStacked)]),
+                Layer(when: When(options: [:], flags: [], states: [.selected, .pressed], sizeClass: nil), part: "control", writes: [.background(Colors.washStacked)]),
+                Layer(when: When(options: [:], flags: [], states: [.emphasized], sizeClass: nil), part: "title", writes: [.color(Colors.fg), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", writes: [.opacity(0.5)]),
             ]
         )
 
         public static let lightbox = Recipe(
             primitive: "lightbox",
             target: .primitive("lightbox"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, paddingY: 6, text: .caption, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", style: Style(color: Colors.mutedFg, paddingX: 10, text: .body, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", style: Style(divider: Colors.separator, paddingY: 2, marginBottom: 4, marginX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRange", style: Style(layout: .row, align: .center, gap: 8, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeValue", style: Style(color: Colors.mutedFg, text: .caption, numeric: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeTrack", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 6, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeFill", style: Style(background: Colors.primary, baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeThumb", style: Style(background: Colors.toggleThumb, borderColor: Colors.thumbEdge, borderWidth: 1, baseRadius: 9999, size: 16, shadow: "sm")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "stage", style: Style(color: Colors.lightboxFg)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "backdrop", style: Style(background: Colors.lightboxScrim)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(baseRadius: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "file", style: Style(text: .body, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "counter", style: Style(background: Colors.lightboxChrome, baseRadius: 6, paddingX: 12, paddingY: 10, text: .label, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "step", style: Style(layout: .row, align: .center, justify: .center, background: Colors.lightboxChrome, baseRadius: 9999, size: 44)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "stepIcon", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(layout: .row, background: Colors.lightboxChrome, borderColor: Colors.lightboxEdge, borderWidth: 1, baseRadius: 6, paddingX: 4, paddingY: 4, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tool", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 4, size: 40)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolIcon", style: Style(size: 18, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumbs", style: Style(layout: .row, baseRadius: 6, gap: 8, overflow: .scrollX)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(baseRadius: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumbIcon", style: Style(size: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorAvatar", style: Style(background: Colors.muted, baseRadius: 12, size: 40, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorLines", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorName", style: Style(color: Colors.lightboxFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorMeta", style: Style(color: Colors.lightboxMuted, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "captionTitle", style: Style(color: Colors.lightboxFg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "captionDescription", style: Style(color: Colors.lightboxMuted, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(minHeight: 32, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "step", style: Style(size: 36)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "stepIcon", style: Style(size: 18)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tool", style: Style(size: 32)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "toolIcon", style: Style(size: 16)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .paddingTop(4), .paddingBottom(4), .paddingStart(4), .paddingEnd(4), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", writes: [.minWidth(.points(0)), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.body), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", writes: [.paddingTop(2), .paddingBottom(2), .marginBottom(4), .marginStart(4), .marginEnd(4), .ruleBottom(Colors.separator)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(36)), .paddingStart(10), .paddingEnd(10), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", writes: [.grow(true), .minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRange", writes: [.layout(.row), .align(.center), .columnGap(8), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeValue", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeTrack", writes: [.width(.full), .minHeight(.points(6)), .background(Colors.secondary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeFill", writes: [.background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeThumb", writes: [.width(.points(16)), .height(.points(16)), .background(Colors.toggleThumb), .borderColor(Colors.thumbEdge), .borderWidth(1), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "stage", writes: [.color(Colors.lightboxFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "backdrop", writes: [.background(Colors.lightboxScrim)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "file", writes: [.text(.body), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "counter", writes: [.paddingTop(10), .paddingBottom(10), .paddingStart(12), .paddingEnd(12), .background(Colors.lightboxChrome), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.label), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "step", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(44)), .height(.points(44)), .background(Colors.lightboxChrome), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "stepIcon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", writes: [.layout(.row), .columnGap(4), .paddingTop(4), .paddingBottom(4), .paddingStart(4), .paddingEnd(4), .background(Colors.lightboxChrome), .borderColor(Colors.lightboxEdge), .borderWidth(1), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tool", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(40)), .height(.points(40)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolIcon", writes: [.shrink(false), .width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumbs", writes: [.layout(.row), .columnGap(8), .overflow(.scrollX), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumb", writes: [.radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumbIcon", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorAvatar", writes: [.shrink(false), .width(.points(40)), .height(.points(40)), .background(Colors.muted), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorLines", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorName", writes: [.color(Colors.lightboxFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorMeta", writes: [.color(Colors.lightboxMuted), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", writes: [.textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "captionTitle", writes: [.color(Colors.lightboxFg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "captionDescription", writes: [.color(Colors.lightboxMuted), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", writes: [.minHeight(.points(32)), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "step", writes: [.width(.points(36)), .height(.points(36))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "stepIcon", writes: [.width(.points(18)), .height(.points(18))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tool", writes: [.width(.points(32)), .height(.points(32))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "toolIcon", writes: [.width(.points(16)), .height(.points(16))]),
             ]
         )
 
         public static let link = Recipe(
             primitive: "link",
             target: .primitive("link"),
+            control: nil,
             defaults: ["tone": "accent"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.accentFg, strong: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: ["tone": "inline"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.fg, strong: false)),
-                Layer(when: When(options: ["tone": "muted"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .inlineRow, align: .center, color: Colors.mutedFg, gap: 8, text: .label, strong: false)),
-                Layer(when: When(options: ["tone": "muted"], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(color: Colors.fg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.accentFg), .weight(500), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["tone": "inline"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.fg), .weight(400)]),
+                Layer(when: When(options: ["tone": "muted"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.inlineRow), .align(.center), .columnGap(8), .color(Colors.mutedFg), .text(.label), .weight(400)]),
+                Layer(when: When(options: ["tone": "muted"], flags: [], states: [.hover], sizeClass: nil), part: "control", writes: [.color(Colors.fg)]),
             ]
         )
 
         public static let list = Recipe(
             primitive: "list",
             target: .primitive("list"),
+            control: nil,
             defaults: ["anchor": "start"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", style: Style(fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(paddingY: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "loadingStart", style: Style(layout: .row, justify: .center, paddingY: 12, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "loadingEnd", style: Style(layout: .row, justify: .center, paddingY: 12, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "overlay", style: Style(gap: 8)),
-                Layer(when: When(options: ["anchor": "end"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(paddingX: 16)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", writes: [.width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.paddingTop(8), .paddingBottom(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "loadingStart", writes: [.layout(.row), .justify(.center), .columnGap(4), .paddingTop(12), .paddingBottom(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "loadingEnd", writes: [.layout(.row), .justify(.center), .columnGap(4), .paddingTop(12), .paddingBottom(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "overlay", writes: [.columnGap(8)]),
+                Layer(when: When(options: ["anchor": "end"], flags: [], states: [], sizeClass: nil), part: "content", writes: [.paddingStart(16), .paddingEnd(16)]),
             ]
         )
 
         public static let listDivider = Recipe(
             primitive: "listDivider",
             target: .primitive("listDivider"),
+            control: nil,
             defaults: ["kind": "date"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, paddingX: 16, paddingY: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineStart", style: Style(divider: Colors.border, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineEnd", style: Style(divider: Colors.border, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(text: .caption, nowrap: true, shrink: false)),
-                Layer(when: When(options: ["kind": "date"], flags: [], states: [], sizeClass: nil), part: "label", style: Style(background: Colors.secondary, color: Colors.mutedFg, baseRadius: 8, paddingX: 12, paddingY: 4, shadow: "sm", mono: true)),
-                Layer(when: When(options: ["kind": "unread"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 8)),
-                Layer(when: When(options: ["kind": "unread"], flags: [], states: [], sizeClass: nil), part: "lineStart", style: Style(divider: Colors.danger)),
-                Layer(when: When(options: ["kind": "unread"], flags: [], states: [], sizeClass: nil), part: "label", style: Style(background: Colors.dangerSubtle, color: Colors.dangerSubtleFg, baseRadius: 9999, ring: Colors.dangerSubtle, paddingX: 8, paddingY: 2, strong: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .width(.full), .paddingTop(8), .paddingBottom(8), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineStart", writes: [.grow(true), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineEnd", writes: [.grow(true), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.shrink(false), .text(.caption), .whitespace("nowrap")]),
+                Layer(when: When(options: ["kind": "date"], flags: [], states: [], sizeClass: nil), part: "label", writes: [.paddingTop(4), .paddingBottom(4), .paddingStart(12), .paddingEnd(12), .background(Colors.secondary), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))])), .font("mono")]),
+                Layer(when: When(options: ["kind": "unread"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8)]),
+                Layer(when: When(options: ["kind": "unread"], flags: [], states: [], sizeClass: nil), part: "lineStart", writes: [.ruleBottom(Colors.danger)]),
+                Layer(when: When(options: ["kind": "unread"], flags: [], states: [], sizeClass: nil), part: "label", writes: [.paddingTop(2), .paddingBottom(2), .paddingStart(8), .paddingEnd(8), .background(Colors.dangerSubtle), .color(Colors.dangerSubtleFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .ring(Ring(color: Colors.dangerSubtle, width: 1, inset: true)), .weight(500)]),
             ]
         )
 
         public static let menu = Recipe(
             primitive: "menu",
             target: .primitive("menu"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, paddingY: 6, text: .caption, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", style: Style(color: Colors.mutedFg, paddingX: 10, text: .body, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", style: Style(divider: Colors.separator, paddingY: 2, marginBottom: 4, marginX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRange", style: Style(layout: .row, align: .center, gap: 8, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeValue", style: Style(color: Colors.mutedFg, text: .caption, numeric: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeTrack", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 6, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeFill", style: Style(background: Colors.primary, baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeThumb", style: Style(background: Colors.toggleThumb, borderColor: Colors.thumbEdge, borderWidth: 1, baseRadius: 9999, size: 16, shadow: "sm")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(layout: .inlineRow, align: .center, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 12, gap: 6, minHeight: 36, text: .label, strong: true, shadow: "xs", transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "buttonIcon", style: Style(color: Colors.mutedFg, size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(minHeight: 32, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "button", style: Style(minHeight: 32)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(background: Colors.secondary, borderColor: Colors.borderHover), partState: PartState(part: "button", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(background: Colors.secondary), partState: PartState(part: "button", state: .pressed)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .paddingTop(4), .paddingBottom(4), .paddingStart(4), .paddingEnd(4), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", writes: [.minWidth(.points(0)), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.body), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", writes: [.paddingTop(2), .paddingBottom(2), .marginBottom(4), .marginStart(4), .marginEnd(4), .ruleBottom(Colors.separator)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(36)), .paddingStart(10), .paddingEnd(10), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", writes: [.grow(true), .minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRange", writes: [.layout(.row), .align(.center), .columnGap(8), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeValue", writes: [.shrink(false), .color(Colors.mutedFg), .text(.caption), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeTrack", writes: [.width(.full), .minHeight(.points(6)), .background(Colors.secondary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeFill", writes: [.background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemRangeThumb", writes: [.width(.points(16)), .height(.points(16)), .background(Colors.toggleThumb), .borderColor(Colors.thumbEdge), .borderWidth(1), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.layout(.inlineRow), .align(.center), .columnGap(6), .minHeight(.points(36)), .paddingStart(12), .paddingEnd(12), .background(Colors.bg), .color(Colors.fg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .text(.label), .weight(500), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "buttonIcon", writes: [.width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", writes: [.minHeight(.points(32)), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "button", writes: [.minHeight(.points(32))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.background(Colors.secondary), .borderColor(Colors.borderHover)], partState: PartState(part: "button", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.background(Colors.secondary)], partState: PartState(part: "button", all: [.pressed], none: [.selected])),
             ]
         )
 
         public static let message = Recipe(
             primitive: "message",
             target: .primitive("message"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, color: Colors.fg, baseRadius: 8, paddingX: 2, paddingY: 4, marginTop: 8, text: .reading, textAlign: .start)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "main", style: Style(layout: .row, gap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatarImage", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 12, size: 40, text: .caption, strong: true, shrink: false, overflow: .clip, cornerShape: .continuous)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", style: Style(layout: .row, align: .center, justify: .end, color: Colors.mutedFg, paddingEnd: 4, text: .micro, numeric: true, opacity: 0, shrink: false, width: 40)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .baseline, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", style: Style(color: Colors.fg, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "time", style: Style(color: Colors.mutedFg, text: .caption, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "count", style: Style(numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reactions", style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thread", style: Style(background: Colors.wash, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8, paddingX: 12, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "call", style: Style(background: Colors.wash, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8, paddingX: 12, paddingY: 10, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "failure", style: Style(color: Colors.dangerSubtleFg, gap: 6, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(layout: .row, align: .center, background: Colors.overlay, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2, shadow: "sm")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatar", style: Style(baseRadius: 12, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style()),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: [:], flags: [], states: [.focusVisible], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, focusRing: FocusRingSpec(color: Colors.ring, width: 2, offset: -2))),
-                Layer(when: When(options: [:], flags: ["grouped"], states: [], sizeClass: nil), part: nil, style: Style(marginTop: 0)),
-                Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningTint, baseRadius: 0, paddingStart: 8, shadow: "xs")),
-                Layer(when: When(options: [:], flags: ["pinned"], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.warningTintHover)),
-                Layer(when: When(options: [:], flags: ["pinned"], states: [.focusVisible], sizeClass: nil), part: nil, style: Style(background: Colors.warningTintHover)),
-                Layer(when: When(options: [:], flags: ["highlighted"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primarySubtle)),
-                Layer(when: When(options: [:], flags: ["pending"], states: [], sizeClass: nil), part: "main", style: Style(opacity: 0.6)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(4), .paddingBottom(4), .paddingStart(2), .paddingEnd(2), .color(Colors.fg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.reading)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "main", writes: [.layout(.row), .columnGap(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatarImage", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(40)), .height(.points(40)), .background(Colors.muted), .color(Colors.mutedFg), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", writes: [.shrink(false), .color(Colors.mutedFg), .text(.micro), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", writes: [.grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.columnGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", writes: [.color(Colors.fg), .weight(600)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "time", writes: [.color(Colors.mutedFg), .text(.caption), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "count", writes: [.numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reactions", writes: [.layout(.row), .wrap(true), .columnGap(4), .rowGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thread", writes: [.paddingStart(12), .paddingEnd(12), .background(Colors.wash), .borderColor(Colors.separator), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "call", writes: [.paddingTop(10), .paddingBottom(10), .paddingStart(12), .paddingEnd(12), .background(Colors.wash), .borderColor(Colors.separator), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "failure", writes: [.columnGap(6), .color(Colors.dangerSubtleFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", writes: [.layout(.row), .align(.center), .columnGap(2), .paddingTop(2), .paddingBottom(2), .paddingStart(2), .paddingEnd(2), .background(Colors.overlay), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .marginTop(8), .textAlign(.start), .cursor("default")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "main", writes: []),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatar", writes: [.alignSelf(.start), .shrink(false), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatarImage", writes: [.overflow(.clip), .cornerShape(.continuous)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", writes: [.layout(.row), .align(.center), .alignSelf(.start), .justify(.end), .width(.points(40)), .paddingEnd(4), .opacity(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", writes: [.minWidth(.points(0))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.baseline)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", writes: [.overflowWrap("anywhere"), .cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", writes: [.whitespace("pre-wrap")]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: [:], flags: [], states: [.focusVisible], sizeClass: nil), part: nil, writes: [.background(Colors.secondary), .focusRing(FocusRingSpec(color: Colors.ring, width: 2, offset: -2))]),
+                Layer(when: When(options: [:], flags: ["grouped"], states: [], sizeClass: nil), part: nil, writes: [.marginTop(0)]),
+                Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.warningTint), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, writes: [.paddingStart(8), .radiusTopStart(0), .radiusTopEnd(8), .radiusBottomStart(0), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: ["pinned"], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.warningTintHover)]),
+                Layer(when: When(options: [:], flags: ["pinned"], states: [.focusVisible], sizeClass: nil), part: nil, writes: [.background(Colors.warningTintHover)]),
+                Layer(when: When(options: [:], flags: ["highlighted"], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.primarySubtle)]),
+                Layer(when: When(options: [:], flags: ["pending"], states: [], sizeClass: nil), part: "main", writes: [.opacity(0.6)]),
             ]
         )
 
         public static let navigation = Recipe(
             primitive: "navigation",
             target: .primitive("navigation"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full)]),
             ]
         )
 
         public static let peopleStrip = Recipe(
             primitive: "peopleStrip",
             target: .primitive("peopleStrip"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, paddingX: 16, gap: 12, overflow: .scrollX)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tile", style: Style(layout: .column, align: .center, rowGap: 6, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatar", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, baseRadius: 12, size: 56, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "presence", style: Style(baseRadius: 9999, size: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, text: .caption, truncate: true, fill: true, textAlign: .center, minWidth: 0)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .columnGap(12), .paddingStart(16), .paddingEnd(16), .overflow(.scrollX)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tile", writes: [.layout(.column), .align(.center), .rowGap(6), .shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatar", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(56)), .height(.points(56)), .background(Colors.muted), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "presence", writes: [.width(.points(12)), .height(.points(12)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.width(.full), .minWidth(.points(0)), .color(Colors.mutedFg), .text(.caption), .textAlign(.center), .lineClamp(1)]),
             ]
         )
 
         public static let popover = Recipe(
             primitive: "popover",
             target: .primitive("popover"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 12, paddingY: 12, rowGap: 8, shadow: "lg")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .rowGap(8), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
             ]
         )
 
         public static let progress = Recipe(
             primitive: "progress",
             target: .primitive("progress"),
+            control: nil,
             defaults: ["style": "bar"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .label, strong: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 6, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fill", style: Style(background: Colors.primary, baseRadius: 9999, minHeight: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "spinner", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true, grow: true, shrink: true)),
-                Layer(when: When(options: ["style": "spinner"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, align: .center, justify: .center, color: Colors.mutedFg, paddingY: 40, rowGap: 12, fill: true, shrink: false)),
-                Layer(when: When(options: ["style": "spinner"], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, text: .caption, strong: false, textAlign: .center)),
-                Layer(when: When(options: ["style": "spinner"], flags: [], states: [], sizeClass: nil), part: "spinner", style: Style(size: 24)),
-                Layer(when: When(options: ["style": "meter"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(rowGap: 0, minWidth: 80)),
-                Layer(when: When(options: ["style": "meter"], flags: [], states: [], sizeClass: nil), part: "track", style: Style(minHeight: 4)),
-                Layer(when: When(options: ["style": "meter"], flags: [], states: [], sizeClass: nil), part: "fill", style: Style(background: Colors.chartExpansion, minHeight: 4)),
-                Layer(when: When(options: ["style": "inline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, color: Colors.accentFg, shrink: false)),
-                Layer(when: When(options: ["style": "inline"], flags: [], states: [], sizeClass: nil), part: "spinner", style: Style(size: 14)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0)), .color(Colors.fg), .text(.label), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", writes: [.width(.full), .minHeight(.points(6)), .background(Colors.secondary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fill", writes: [.minHeight(.points(6)), .background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "spinner", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.grow(true), .shrink(true), .width(.full)]),
+                Layer(when: When(options: ["style": "spinner"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .align(.center), .justify(.center), .rowGap(12), .shrink(false), .width(.full), .paddingTop(40), .paddingBottom(40), .color(Colors.mutedFg)]),
+                Layer(when: When(options: ["style": "spinner"], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.mutedFg), .text(.caption), .weight(400), .textAlign(.center)]),
+                Layer(when: When(options: ["style": "spinner"], flags: [], states: [], sizeClass: nil), part: "spinner", writes: [.width(.points(24)), .height(.points(24))]),
+                Layer(when: When(options: ["style": "meter"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(0), .minWidth(.points(80))]),
+                Layer(when: When(options: ["style": "meter"], flags: [], states: [], sizeClass: nil), part: "track", writes: [.minHeight(.points(4))]),
+                Layer(when: When(options: ["style": "meter"], flags: [], states: [], sizeClass: nil), part: "fill", writes: [.minHeight(.points(4)), .background(Colors.chartExpansion)]),
+                Layer(when: When(options: ["style": "inline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .shrink(false), .color(Colors.accentFg)]),
+                Layer(when: When(options: ["style": "inline"], flags: [], states: [], sizeClass: nil), part: "spinner", writes: [.width(.points(14)), .height(.points(14))]),
             ]
         )
 
         public static let property = Recipe(
             primitive: "property",
             target: .primitive("property"),
+            control: nil,
             defaults: ["style": "column"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg, gap: 8, minHeight: 32, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption, opacity: 0.8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", style: Style(layout: .row, align: .center, color: Colors.fg, gap: 8)),
-                Layer(when: When(options: ["style": "justified"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 16, minHeight: 0)),
-                Layer(when: When(options: ["style": "justified"], flags: [], states: [], sizeClass: nil), part: "label", style: Style()),
-                Layer(when: When(options: ["style": "justified"], flags: [], states: [], sizeClass: nil), part: "value", style: Style(numeric: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8), .minHeight(.points(32)), .color(Colors.fg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .opacity(0.8), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", writes: [.layout(.row), .align(.center), .columnGap(8), .color(Colors.fg)]),
+                Layer(when: When(options: ["style": "justified"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(16), .minHeight(.points(0))]),
+                Layer(when: When(options: ["style": "justified"], flags: [], states: [], sizeClass: nil), part: "label", writes: [.lineClamp(nil)]),
+                Layer(when: When(options: ["style": "justified"], flags: [], states: [], sizeClass: nil), part: "value", writes: [.numeric(true)]),
             ]
         )
 
         public static let reactionBar = Recipe(
             primitive: "reactionBar",
             target: .primitive("reactionBar"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reaction", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.fg, baseRadius: 9999, ring: Colors.separator, paddingX: 10, paddingY: 2, gap: 4, text: .label, strong: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "count", style: Style(numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "addReaction", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.mutedFg, baseRadius: 9999, ring: Colors.separator, paddingX: 8, paddingY: 2, text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .wrap(true), .columnGap(4), .rowGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reaction", writes: [.layout(.inlineRow), .align(.center), .columnGap(4), .paddingTop(2), .paddingBottom(2), .paddingStart(10), .paddingEnd(10), .background(Colors.washStrong), .color(Colors.fg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .ring(Ring(color: Colors.separator, width: 1, inset: true)), .text(.label), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "count", writes: [.numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "addReaction", writes: [.layout(.inlineRow), .align(.center), .paddingTop(2), .paddingBottom(2), .paddingStart(8), .paddingEnd(8), .background(Colors.washStrong), .color(Colors.mutedFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .ring(Ring(color: Colors.separator, width: 1, inset: true)), .text(.label)]),
             ]
         )
 
         public static let richText = Recipe(
             primitive: "richText",
             target: .primitive("richText"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, color: Colors.fg, rowGap: 4, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marker", style: Style(color: Colors.mutedFg, paddingX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", style: Style(background: Colors.primarySubtle, color: Colors.accentFg, baseRadius: 4, paddingX: 4, strong: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "link", style: Style(color: Colors.accentFg, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "code", style: Style(background: Colors.muted, baseRadius: 4, paddingX: 4, paddingY: 2, text: .code)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strong", style: Style(weight: 700)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeFrame", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeTools", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeLanguage", style: Style(layout: .inlineRow, align: .center, background: Colors.infoSubtle, color: Colors.infoSubtleFg, baseRadius: 8, paddingX: 8, paddingY: 2, text: .caption, leading: 20, strong: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopy", style: Style(layout: .row, align: .center, justify: .center, background: Colors.fgTint, baseRadius: 4, paddingX: 6, paddingY: 6, opacity: 0, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopyIcon", style: Style(size: 14)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeBlock", style: Style(background: Colors.muted, baseRadius: 8, paddingX: 16, paddingY: 16, text: .code)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "quote", style: Style(color: Colors.fg2, paddingStart: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", style: Style(background: Colors.primaryTintHover), partState: PartState(part: "mention", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", style: Style(background: Colors.primaryTintHover), partState: PartState(part: "mention", state: .pressed)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(4), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marker", writes: [.paddingStart(4), .paddingEnd(4), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", writes: [.paddingStart(4), .paddingEnd(4), .background(Colors.primarySubtle), .color(Colors.accentFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .weight(500), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "link", writes: [.color(Colors.accentFg), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "code", writes: [.paddingTop(2), .paddingBottom(2), .paddingStart(4), .paddingEnd(4), .background(Colors.muted), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.code)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strong", writes: [.weight(700)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeFrame", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeTools", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeLanguage", writes: [.layout(.inlineRow), .align(.center), .paddingTop(2), .paddingBottom(2), .paddingStart(8), .paddingEnd(8), .background(Colors.infoSubtle), .color(Colors.infoSubtleFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.caption), .leading(.points(20)), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopy", writes: [.layout(.row), .align(.center), .justify(.center), .paddingTop(6), .paddingBottom(6), .paddingStart(6), .paddingEnd(6), .background(Colors.fgTint), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .opacity(0), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopyIcon", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeBlock", writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.muted), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.code)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "quote", writes: [.paddingStart(16), .color(Colors.fg2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", writes: [.background(Colors.primaryTintHover)], partState: PartState(part: "mention", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", writes: [.background(Colors.primaryTintHover)], partState: PartState(part: "mention", all: [.pressed], none: [.selected])),
             ]
         )
 
         public static let screen = Recipe(
             primitive: "screen",
             target: .primitive("screen"),
+            control: nil,
             defaults: ["surface": "sidebar"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, background: Colors.sidebar)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, divider: Colors.barDivider, paddingX: 24, paddingY: 8, gap: 8, minHeight: 56)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "back", style: Style(color: Colors.fg3, baseRadius: 8, paddingX: 8, bleedX: 8, size: 32, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "crumbs", style: Style(layout: .row, align: .center, color: Colors.mutedFg, gap: 6, text: .label, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "crumb", style: Style(baseRadius: 4, truncate: true, transition: 0.15, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "crumbSeparator", style: Style(size: 12, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .label, strong: true, opacity: 0.8, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "metaRoom", style: Style(shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.mutedFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "largeTitle", style: Style(color: Colors.fg, paddingX: 16, paddingTop: 8, paddingBottom: 4, text: .display, weight: 700, hidden: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, paddingY: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "meta", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg)),
-                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(divider: Colors.border, paddingX: 16, gap: 4)),
-                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .title, opacity: 1, weight: 600)),
-                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(paddingY: 0, grow: true)),
-                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg)),
-                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(divider: Colors.border, paddingX: 16, paddingY: 12, gap: 12, rowGap: 0, minHeight: 0)),
-                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "back", style: Style(color: Colors.mutedFg, paddingX: 10, marginX: 0, size: 40)),
-                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .headline, opacity: 1, weight: 600)),
-                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(paddingY: 0, grow: true)),
-                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: .regular), part: "back", style: Style(paddingX: 8, size: 32)),
-                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear)),
-                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(divider: Colors.border, paddingX: 16, gap: 4)),
-                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .label, opacity: 1, weight: 600)),
-                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(paddingY: 0, grow: true)),
-                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, paddingX: 24, paddingY: 24)),
-                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(borderWidth: 0, paddingX: 0, paddingY: 0, marginBottom: 32, minHeight: 0)),
-                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .display, opacity: 1, weight: 600)),
-                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents, paddingY: 0)),
-                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "leading", style: Style(marginBottom: 24)),
-                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 48, paddingY: 48)),
-                Layer(when: When(options: [:], flags: ["largeTitle"], states: [], sizeClass: nil), part: "largeTitle", style: Style(layout: .column, hidden: false)),
-                Layer(when: When(options: [:], flags: ["largeTitle"], states: [], sizeClass: .regular), part: "largeTitle", style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .background(Colors.sidebar)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(56)), .paddingTop(8), .paddingBottom(8), .paddingStart(24), .paddingEnd(24), .ruleBottom(Colors.barDivider)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "back", writes: [.shrink(false), .width(.points(32)), .height(.points(32)), .paddingStart(8), .paddingEnd(8), .marginStart(-8), .marginEnd(-8), .color(Colors.fg3), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "crumbs", writes: [.layout(.row), .align(.center), .columnGap(6), .minWidth(.points(0)), .color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "crumb", writes: [.minWidth(.points(0)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .lineClamp(1), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "crumbSeparator", writes: [.shrink(false), .width(.points(12)), .height(.points(12))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.minWidth(.points(0)), .color(Colors.fg), .opacity(0.8), .text(.label), .weight(500), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "metaRoom", writes: [.shrink(false)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", writes: [.color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "largeTitle", writes: [.hidden(true), .paddingTop(8), .paddingBottom(4), .paddingStart(16), .paddingEnd(16), .color(Colors.fg), .text(.display), .weight(700)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.column), .paddingTop(12), .paddingBottom(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", writes: [.columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "meta", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.bg)]),
+                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: "header", writes: [.columnGap(4), .paddingStart(16), .paddingEnd(16), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.opacity(1), .text(.title), .weight(600)]),
+                Layer(when: When(options: ["surface": "page"], flags: [], states: [], sizeClass: nil), part: "content", writes: [.grow(true), .paddingTop(0), .paddingBottom(0)]),
+                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.bg)]),
+                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "header", writes: [.columnGap(12), .rowGap(0), .minHeight(.points(0)), .paddingTop(12), .paddingBottom(12), .paddingStart(16), .paddingEnd(16), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "back", writes: [.width(.points(40)), .height(.points(40)), .paddingStart(10), .paddingEnd(10), .marginStart(0), .marginEnd(0), .color(Colors.mutedFg)]),
+                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.opacity(1), .text(.headline), .weight(600)]),
+                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: nil), part: "content", writes: [.grow(true), .paddingTop(0), .paddingBottom(0)]),
+                Layer(when: When(options: ["surface": "detail"], flags: [], states: [], sizeClass: .regular), part: "back", writes: [.width(.points(32)), .height(.points(32)), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.clear)]),
+                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: "header", writes: [.columnGap(4), .paddingStart(16), .paddingEnd(16), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.opacity(1), .text(.label), .weight(600)]),
+                Layer(when: When(options: ["surface": "panel"], flags: [], states: [], sizeClass: nil), part: "content", writes: [.grow(true), .paddingTop(0), .paddingBottom(0)]),
+                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(24), .paddingBottom(24), .paddingStart(24), .paddingEnd(24), .background(Colors.bg)]),
+                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "header", writes: [.minHeight(.points(0)), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .marginBottom(32), .borderWidth(0)]),
+                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.opacity(1), .text(.display), .weight(600)]),
+                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.contents), .paddingTop(0), .paddingBottom(0)]),
+                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "leading", writes: [.marginBottom(24)]),
+                Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.paddingTop(48), .paddingBottom(48), .paddingStart(48), .paddingEnd(48)]),
+                Layer(when: When(options: [:], flags: ["largeTitle"], states: [], sizeClass: nil), part: "largeTitle", writes: [.layout(.column), .hidden(false)]),
+                Layer(when: When(options: [:], flags: ["largeTitle"], states: [], sizeClass: .regular), part: "largeTitle", writes: [.hidden(true)]),
             ]
         )
 
         public static let scroll = Recipe(
             primitive: "scroll",
             target: .primitive("scroll"),
+            control: nil,
             defaults: ["axis": "vertical", "inset": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(minHeight: 0, grow: true, shrink: true)),
-                Layer(when: When(options: ["axis": "vertical"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, overflow: .scrollY)),
-                Layer(when: When(options: ["axis": "horizontal"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, overflow: .scrollX)),
-                Layer(when: When(options: ["inset": "page"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.grow(true), .shrink(true), .minHeight(.points(0))]),
+                Layer(when: When(options: ["axis": "vertical"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .overflow(.scrollY)]),
+                Layer(when: When(options: ["axis": "horizontal"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .overflow(.scrollX)]),
+                Layer(when: When(options: ["inset": "page"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(12), .paddingBottom(12), .paddingStart(16), .paddingEnd(16)]),
             ]
         )
 
         public static let searchField = Recipe(
             primitive: "searchField",
             target: .primitive("searchField"),
+            control: nil,
             defaults: ["style": "field", "width": "auto"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 11, gap: 8, fill: true, transition: 0.15, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, paddingY: 9, paddingStart: 1, text: .body, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "token", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.fg2, baseRadius: 6, paddingX: 6, paddingY: 2, text: .caption, strong: true, nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "completion", style: Style(color: Colors.mutedFg, text: .body, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", style: Style(align: .center, justify: .center, background: Colors.bg, color: Colors.fg3, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 4, minHeight: 18, text: .micro, strong: true, shadow: "xs", nowrap: true, minWidth: 18, hidden: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 9, gap: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 5, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "shortcut", style: Style(layout: .inlineRow)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.fieldHover)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, baseRadius: 0, paddingX: 0, gap: 8)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(hidden: true)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "input", style: Style(paddingY: 0, text: .title)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "completion", style: Style(text: .title)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 0, gap: 8)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 0, leading: 28)),
-                Layer(when: When(options: ["style": "bare"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.clear)),
-                Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(shrink: false, width: 144)),
-                Layer(when: When(options: ["width": "regular"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(shrink: false, width: 256)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .columnGap(8), .width(.full), .minWidth(.points(0)), .paddingStart(11), .paddingEnd(11), .background(Colors.field), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.grow(true), .minWidth(.points(0)), .paddingTop(9), .paddingBottom(9), .paddingStart(1), .background(Colors.clear), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "token", writes: [.layout(.inlineRow), .align(.center), .shrink(false), .paddingTop(2), .paddingBottom(2), .paddingStart(6), .paddingEnd(6), .background(Colors.washStrong), .color(Colors.fg2), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.caption), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "completion", writes: [.color(Colors.mutedFg), .text(.body), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", writes: [.align(.center), .justify(.center), .hidden(true), .minWidth(.points(18)), .minHeight(.points(18)), .paddingStart(4), .paddingEnd(4), .background(Colors.bg), .color(Colors.fg3), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .text(.micro), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.columnGap(6), .paddingStart(9), .paddingEnd(9)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "icon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", writes: [.paddingTop(5), .paddingBottom(5), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "shortcut", writes: [.layout(.inlineRow)]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.fieldHover)]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8), .paddingStart(0), .paddingEnd(0), .background(Colors.clear), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0)]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.hidden(true)]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "input", writes: [.paddingTop(0), .paddingBottom(0), .text(.title)]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "completion", writes: [.text(.title)]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.columnGap(8), .paddingStart(0), .paddingEnd(0)]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: .regular), part: "input", writes: [.paddingTop(0), .paddingBottom(0), .leading(.points(28))]),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.clear)]),
+                Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.shrink(false), .width(.points(144))]),
+                Layer(when: When(options: ["width": "regular"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.shrink(false), .width(.points(256))]),
             ]
         )
 
         public static let section = Recipe(
             primitive: "section",
             target: .primitive("section"),
+            control: nil,
             defaults: ["style": "sidebar"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, paddingX: 16, paddingY: 16, rowGap: 2, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(layout: .row, align: .center, color: Colors.sidebarTitle, baseRadius: 6, paddingX: 8, marginBottom: 4, text: .caption, leading: 24, strong: true, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "disclosure", style: Style(layout: .inlineRow, align: .center, color: Colors.sidebarTitle, gap: 4, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "chevron", style: Style(color: Colors.fg2, size: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: ["style": "tree"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingY: 8)),
-                Layer(when: When(options: ["style": "tree"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.mutedFg, paddingStart: 10, paddingEnd: 0, marginBottom: 0, leading: 20)),
-                Layer(when: When(options: ["style": "tree"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingY: 16)),
-                Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingTop: 12, paddingBottom: 4, rowGap: 0)),
-                Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg2, paddingX: 0, marginBottom: 4, text: .overline, leading: 16, uppercase: true)),
-                Layer(when: When(options: ["style": "eyebrow"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingTop: 12)),
-                Layer(when: When(options: ["style": "eyebrow"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg2, baseRadius: 0, paddingX: 0, marginBottom: 20, bleedX: 4, text: .overline, leading: 16, uppercase: true)),
-                Layer(when: When(options: ["style": "sticky"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingY: 0, rowGap: 0)),
-                Layer(when: When(options: ["style": "sticky"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg2, baseRadius: 0, paddingX: 16, paddingY: 8, marginBottom: 0, text: .overline, leading: 16, uppercase: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .wrap(true), .align(.center), .rowGap(2), .paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.layout(.row), .align(.center), .grow(true), .paddingStart(8), .paddingEnd(8), .marginBottom(4), .color(Colors.sidebarTitle), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.caption), .leading(.points(24)), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "disclosure", writes: [.layout(.inlineRow), .align(.center), .columnGap(4), .color(Colors.sidebarTitle), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "chevron", writes: [.width(.points(12)), .height(.points(12)), .color(Colors.fg2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.contents)]),
+                Layer(when: When(options: ["style": "tree"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(8), .paddingBottom(8)]),
+                Layer(when: When(options: ["style": "tree"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.paddingStart(10), .paddingEnd(0), .marginBottom(0), .color(Colors.mutedFg), .leading(.points(20))]),
+                Layer(when: When(options: ["style": "tree"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.paddingTop(16), .paddingBottom(16)]),
+                Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(0), .paddingTop(12), .paddingBottom(4)]),
+                Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.paddingStart(0), .paddingEnd(0), .marginBottom(4), .color(Colors.fg2), .text(.overline), .leading(.points(16)), .uppercase(true)]),
+                Layer(when: When(options: ["style": "eyebrow"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(12)]),
+                Layer(when: When(options: ["style": "eyebrow"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.paddingStart(0), .paddingEnd(0), .marginBottom(20), .marginStart(-4), .marginEnd(-4), .color(Colors.fg2), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.overline), .leading(.points(16)), .uppercase(true)]),
+                Layer(when: When(options: ["style": "sticky"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(0), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0)]),
+                Layer(when: When(options: ["style": "sticky"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.paddingTop(8), .paddingBottom(8), .paddingStart(16), .paddingEnd(16), .marginBottom(0), .color(Colors.fg2), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.overline), .leading(.points(16)), .uppercase(true)]),
             ]
         )
 
         public static let select = Recipe(
             primitive: "select",
             target: .primitive("select"),
+            control: nil,
             defaults: ["width": "auto"],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .column, rowGap: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(color: Colors.fg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, gap: 8, fill: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, paddingY: 9, text: .body, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "listbox", style: Style(layout: .column, paddingX: 4, paddingY: 4, overflow: .scrollY)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, paddingY: 6, text: .caption, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .row, align: .center, color: Colors.fg, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 8, text: .body)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionCheck", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionText", style: Style(layout: .column, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionDescription", style: Style(color: Colors.mutedFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, paddingX: 4, paddingBottom: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(paddingX: 11)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 5, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "button", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", style: Style(paddingX: 10)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(paddingX: 10, paddingY: 6, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.fieldHover)),
-                Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(width: 144)),
-                Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(grow: true, width: 144)),
-                Layer(when: When(options: ["width": "regular"], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(width: 256)),
-                Layer(when: When(options: [:], flags: ["placeholder"], states: [], sizeClass: nil), part: "input", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", style: Style(background: Colors.muted)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "icon", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "button", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.layout(.column), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", writes: [.color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.row), .align(.center), .columnGap(8), .width(.full), .paddingStart(13), .paddingEnd(13), .background(Colors.field), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.grow(true), .paddingTop(9), .paddingBottom(9), .background(Colors.clear), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "listbox", writes: [.layout(.column), .paddingTop(4), .paddingBottom(4), .paddingStart(4), .paddingEnd(4), .overflow(.scrollY)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", writes: [.layout(.column)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(12), .paddingEnd(12), .color(Colors.mutedFg), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", writes: [.layout(.row), .align(.center), .columnGap(8), .paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12), .color(Colors.fg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionCheck", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionText", writes: [.layout(.column), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionLabel", writes: [.minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionDescription", writes: [.color(Colors.mutedFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.column), .paddingBottom(4), .paddingStart(4), .paddingEnd(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "control", writes: [.paddingStart(11), .paddingEnd(11)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", writes: [.paddingTop(5), .paddingBottom(5), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "button", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", writes: [.paddingStart(10), .paddingEnd(10)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "option", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(10), .paddingEnd(10), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", writes: [.background(Colors.fieldHover)]),
+                Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.width(.points(144))]),
+                Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.grow(true), .width(.points(144))]),
+                Layer(when: When(options: ["width": "regular"], flags: [], states: [], sizeClass: .regular), part: "control", writes: [.width(.points(256))]),
+                Layer(when: When(options: [:], flags: ["placeholder"], states: [], sizeClass: nil), part: "input", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", writes: [.background(Colors.muted)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "icon", writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "button", writes: [.opacity(0.5)]),
             ]
         )
 
         public static let sheet = Recipe(
             primitive: "sheet",
             target: .primitive("sheet"),
+            control: nil,
             defaults: ["style": "panel", "width": "regular", "placement": "center", "chrome": "standard"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.sheetBorder, borderWidth: 1, baseRadius: 16, paddingX: 16, paddingY: 16, rowGap: 16, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .title, truncate: true, grow: true, weight: 600, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, size: 32, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, rowGap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(baseRadius: 12, paddingX: 24, paddingY: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", style: Style(baseRadius: 6, size: 28)),
-                Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderWidth: 0, baseRadius: 8, paddingX: 16, paddingY: 16, rowGap: 0, shadow: "sheet-card")),
-                Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["chrome": "none"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(paddingX: 0, paddingY: 0, rowGap: 0)),
-                Layer(when: When(options: ["chrome": "none"], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 0, paddingY: 0)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .rowGap(16), .paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.sheetBorder), .borderWidth(1), .radiusTopStart(16), .radiusTopEnd(16), .radiusBottomStart(16), .radiusBottomEnd(16), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.grow(true), .minWidth(.points(0)), .text(.title), .weight(600), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(32)), .height(.points(32)), .color(Colors.fg2), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.column), .rowGap(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", writes: [.paddingTop(24), .paddingBottom(24), .paddingStart(24), .paddingEnd(24), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", writes: [.width(.points(28)), .height(.points(28)), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.rowGap(0), .paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16), .background(Colors.overlay), .color(Colors.overlayFg), .borderWidth(0), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 0, blur: 0, spread: 1, color: RGBA(0.035374, 0.035359, 0.044318, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: false, x: 0, y: 0, blur: 0, spread: 1, color: RGBA(1, 1, 1, 0.085)), Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: .regular), part: "panel", writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["chrome": "none"], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.rowGap(0), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0)]),
+                Layer(when: When(options: ["chrome": "none"], flags: [], states: [], sizeClass: .regular), part: "panel", writes: [.paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0)]),
             ]
         )
 
         public static let slider = Recipe(
             primitive: "slider",
             target: .primitive("slider"),
+            control: nil,
             defaults: [:],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .label, strong: true, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", style: Style(color: Colors.mutedFg, text: .label, strong: true, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 6, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fill", style: Style(background: Colors.primary, baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "level", style: Style(background: Colors.mutedFg, baseRadius: 9999)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(background: Colors.toggleThumb, borderColor: Colors.thumbEdge, borderWidth: 1, baseRadius: 9999, size: 20, shadow: "sm")),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.grow(true), .color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", writes: [.color(Colors.mutedFg), .text(.label), .weight(500), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", writes: [.width(.full), .minHeight(.points(6)), .background(Colors.secondary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fill", writes: [.background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "level", writes: [.background(Colors.mutedFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumb", writes: [.width(.points(20)), .height(.points(20)), .background(Colors.toggleThumb), .borderColor(Colors.thumbEdge), .borderWidth(1), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))]))]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
             ]
         )
 
         public static let spacer = Recipe(
             primitive: "spacer",
             target: .primitive("spacer"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(grow: true, shrink: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.grow(true), .shrink(true)]),
             ]
         )
 
         public static let splitView = Recipe(
             primitive: "splitView",
             target: .primitive("splitView"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sidebar", style: Style(background: Colors.sidebar)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full), .background(Colors.bg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sidebar", writes: [.background(Colors.sidebar)]),
             ]
         )
 
         public static let stack = Recipe(
             primitive: "stack",
             target: .primitive("stack"),
+            control: nil,
             defaults: ["axis": "vertical", "density": "regular", "align": "stretch", "inset": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
-                Layer(when: When(options: ["axis": "vertical"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
-                Layer(when: When(options: ["axis": "horizontal"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row)),
-                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
-                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row, align: .center)),
-                Layer(when: When(options: ["density": "tight"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 2, rowGap: 2)),
-                Layer(when: When(options: ["density": "snug"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 6, rowGap: 6)),
-                Layer(when: When(options: ["density": "compact"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 8, rowGap: 8)),
-                Layer(when: When(options: ["density": "cozy"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 12, rowGap: 12)),
-                Layer(when: When(options: ["density": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 16, rowGap: 16)),
-                Layer(when: When(options: ["density": "relaxed"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 24, rowGap: 24)),
-                Layer(when: When(options: ["density": "none"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 0, rowGap: 0)),
-                Layer(when: When(options: ["density": "loose"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 20, rowGap: 20)),
-                Layer(when: When(options: ["align": "start"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
-                Layer(when: When(options: ["align": "center"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .center)),
-                Layer(when: When(options: ["align": "end"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .end, textAlign: .end)),
-                Layer(when: When(options: ["inset": "page"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 12)),
-                Layer(when: When(options: [:], flags: ["wrap"], states: [], sizeClass: nil), part: nil, style: Style(wrap: true)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
-                Layer(when: When(options: [:], flags: ["compactOnly"], states: [], sizeClass: .regular), part: nil, style: Style(hidden: true)),
-                Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, paddingTop: 16, paddingBottom: 8)),
-                Layer(when: When(options: ["axis": "vertical"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .column)),
-                Layer(when: When(options: ["axis": "horizontal"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row)),
-                Layer(when: When(options: ["axis": "reflow"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row, align: .center)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column)]),
+                Layer(when: When(options: ["axis": "vertical"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column)]),
+                Layer(when: When(options: ["axis": "horizontal"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row)]),
+                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column)]),
+                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.layout(.row), .align(.center)]),
+                Layer(when: When(options: ["density": "tight"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(2), .rowGap(2)]),
+                Layer(when: When(options: ["density": "snug"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(6), .rowGap(6)]),
+                Layer(when: When(options: ["density": "compact"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(8), .rowGap(8)]),
+                Layer(when: When(options: ["density": "cozy"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(12), .rowGap(12)]),
+                Layer(when: When(options: ["density": "regular"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(16), .rowGap(16)]),
+                Layer(when: When(options: ["density": "relaxed"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(24), .rowGap(24)]),
+                Layer(when: When(options: ["density": "none"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(0), .rowGap(0)]),
+                Layer(when: When(options: ["density": "loose"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.columnGap(20), .rowGap(20)]),
+                Layer(when: When(options: ["align": "start"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.start)]),
+                Layer(when: When(options: ["align": "center"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.center)]),
+                Layer(when: When(options: ["align": "end"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.end), .textAlign(.end)]),
+                Layer(when: When(options: ["inset": "page"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(12), .paddingBottom(12), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: [:], flags: ["wrap"], states: [], sizeClass: nil), part: nil, writes: [.wrap(true)]),
+                Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, writes: [.paddingTop(16), .paddingBottom(8), .background(Colors.bg)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .compact), part: nil, writes: [.hidden(true)]),
+                Layer(when: When(options: [:], flags: ["compactOnly"], states: [], sizeClass: .regular), part: nil, writes: [.hidden(true)]),
             ]
         )
 
         public static let statTile = Recipe(
             primitive: "statTile",
             target: .primitive("statTile"),
+            control: nil,
             defaults: ["trend": "none", "deltaTone": "neutral"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.surface, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 12, paddingY: 12, rowGap: 6, shadow: "xs")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, text: .caption, leading: 20, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "definition", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 8, paddingX: 12, paddingY: 8, text: .caption, leading: 20, shadow: "md")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", style: Style(color: Colors.fg, text: .stat, numeric: true, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg, text: .label, numeric: true, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", style: Style(layout: .row, align: .center, gap: 6, text: .caption, leading: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "delta", style: Style(layout: .inlineRow, align: .center, color: Colors.mutedFg, gap: 2, strong: true, numeric: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "comparison", style: Style(color: Colors.mutedFg, truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeleton", style: Style(background: Colors.secondary, baseRadius: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeletonLine", style: Style(background: Colors.secondary, baseRadius: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["deltaTone": "success"], flags: [], states: [], sizeClass: nil), part: "delta", style: Style(color: Colors.successSubtleFg)),
-                Layer(when: When(options: ["deltaTone": "danger"], flags: [], states: [], sizeClass: nil), part: "delta", style: Style(color: Colors.dangerSubtleFg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(6), .paddingTop(12), .paddingBottom(12), .paddingStart(12), .paddingEnd(12), .background(Colors.surface), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.mutedFg), .text(.caption), .leading(.points(20)), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "definition", writes: [.paddingTop(8), .paddingBottom(8), .paddingStart(12), .paddingEnd(12), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.05)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.1))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.04)), Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.45))])), .text(.caption), .leading(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", writes: [.color(Colors.fg), .text(.stat), .weight(600), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .text(.label), .lineClamp(1), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", writes: [.layout(.row), .align(.center), .columnGap(6), .text(.caption), .leading(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "delta", writes: [.layout(.inlineRow), .align(.center), .columnGap(2), .color(Colors.mutedFg), .weight(500), .whitespace("nowrap"), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "comparison", writes: [.minWidth(.points(0)), .color(Colors.mutedFg), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeleton", writes: [.background(Colors.secondary), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeletonLine", writes: [.background(Colors.secondary), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, writes: [.paddingTop(16), .paddingBottom(16), .paddingStart(16), .paddingEnd(16)]),
+                Layer(when: When(options: ["deltaTone": "success"], flags: [], states: [], sizeClass: nil), part: "delta", writes: [.color(Colors.successSubtleFg)]),
+                Layer(when: When(options: ["deltaTone": "danger"], flags: [], states: [], sizeClass: nil), part: "delta", writes: [.color(Colors.dangerSubtleFg)]),
             ]
         )
 
         public static let stepper = Recipe(
             primitive: "stepper",
             target: .primitive("stepper"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, text: .caption, strong: true, numeric: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", style: Style(layout: .row, gap: 4, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "step", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 4, grow: true, transition: 0.2)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.mutedFg), .text(.caption), .weight(500), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", writes: [.layout(.row), .columnGap(4), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "step", writes: [.grow(true), .minHeight(.points(4)), .background(Colors.secondary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .transition(0.2)]),
             ]
         )
 
         public static let tabBar = Recipe(
             primitive: "tabBar",
             target: .primitive("tabBar"),
+            control: nil,
             defaults: ["style": "app"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, background: Colors.bg, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bar", style: Style(layout: .row, background: Colors.sidebar, paddingX: 8, paddingY: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tab", style: Style(layout: .column, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, rowGap: 2, minHeight: 48, text: .micro, strong: true, grow: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabIcon", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabDot", style: Style(layout: .row, align: .center, justify: .center, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabDotMark", style: Style(baseRadius: 9999, size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabLabel", style: Style(truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabBadge", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 9999, paddingX: 4, minHeight: 16, text: .micro, strong: true, numeric: true, minWidth: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tab", style: Style(text: .tiny)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, rowGap: 16)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "bar", style: Style(background: Colors.clear, divider: Colors.border, paddingX: 0, paddingY: 4, gap: 4)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tab", style: Style(layout: .row, color: Colors.mutedFg, paddingX: 10, paddingY: 4, gap: 6, minHeight: 0, text: .label, leading: 24, nowrap: true, grow: false, shrink: false)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabIcon", style: Style(size: 16)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabBadge", style: Style(background: Colors.clear, color: Colors.mutedFg, baseRadius: 0, paddingX: 0, minHeight: 0, text: .caption, strong: false, minWidth: 0)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: .regular), part: "tab", style: Style(text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .width(.full), .background(Colors.bg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bar", writes: [.layout(.row), .paddingTop(4), .paddingBottom(4), .paddingStart(8), .paddingEnd(8), .background(Colors.sidebar)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tab", writes: [.layout(.column), .align(.center), .justify(.center), .rowGap(2), .grow(true), .minHeight(.points(48)), .color(Colors.fg2), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.micro), .weight(500), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabIcon", writes: [.width(.points(20)), .height(.points(20))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabDot", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabDotMark", writes: [.width(.points(8)), .height(.points(8)), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabLabel", writes: [.minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabBadge", writes: [.layout(.row), .align(.center), .justify(.center), .minWidth(.points(16)), .minHeight(.points(16)), .paddingStart(4), .paddingEnd(4), .background(Colors.primary), .color(Colors.primaryFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .text(.micro), .weight(500), .numeric(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tab", writes: [.text(.tiny)]),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.rowGap(16), .background(Colors.clear)]),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "bar", writes: [.columnGap(4), .paddingTop(4), .paddingBottom(4), .paddingStart(0), .paddingEnd(0), .background(Colors.clear), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tab", writes: [.layout(.row), .columnGap(6), .grow(false), .shrink(false), .minHeight(.points(0)), .paddingTop(4), .paddingBottom(4), .paddingStart(10), .paddingEnd(10), .color(Colors.mutedFg), .text(.label), .leading(.points(24)), .whitespace("nowrap")]),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabIcon", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabBadge", writes: [.minWidth(.points(0)), .minHeight(.points(0)), .paddingStart(0), .paddingEnd(0), .background(Colors.clear), .color(Colors.mutedFg), .radiusTopStart(0), .radiusTopEnd(0), .radiusBottomStart(0), .radiusBottomEnd(0), .text(.caption), .weight(400)]),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: .regular), part: "tab", writes: [.text(.label)]),
             ]
         )
 
         public static let table = Recipe(
             primitive: "table",
             target: .primitive("table"),
+            control: nil,
             defaults: ["frame": "none", "rowActions": "lastCell"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "grid", style: Style(fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "headCell", style: Style(color: Colors.mutedFg, divider: Colors.border, paddingX: 12, text: .caption, strong: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sort", style: Style(layout: .inlineRow, align: .center, baseRadius: 4, gap: 4, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sortMark", style: Style(layout: .inlineRow, align: .center, justify: .center, background: Colors.secondary, color: Colors.fg, baseRadius: 4, size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "selectCell", style: Style(divider: Colors.border, paddingStart: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeletonCell", style: Style(paddingX: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeletonBar", style: Style(background: Colors.secondary, baseRadius: 4)),
-                Layer(when: When(options: ["frame": "card"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(borderColor: Colors.border, borderWidth: 1, baseRadius: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "grid", writes: [.width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "headCell", writes: [.paddingStart(12), .paddingEnd(12), .color(Colors.mutedFg), .ruleBottom(Colors.border), .text(.caption), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sort", writes: [.layout(.inlineRow), .align(.center), .columnGap(4), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "sortMark", writes: [.layout(.inlineRow), .align(.center), .justify(.center), .width(.points(16)), .height(.points(16)), .background(Colors.secondary), .color(Colors.fg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "selectCell", writes: [.paddingStart(16), .ruleBottom(Colors.border)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeletonCell", writes: [.paddingStart(12), .paddingEnd(12)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "skeletonBar", writes: [.background(Colors.secondary), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["frame": "card"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.borderColor(Colors.border), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12)]),
             ]
         )
 
         public static let tableCell = Recipe(
             primitive: "tableCell",
             target: .primitive("tableCell"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg, paddingX: 12, text: .label, numeric: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.paddingStart(12), .paddingEnd(12), .color(Colors.fg), .text(.label), .numeric(true)]),
             ]
         )
 
         public static let tableRow = Recipe(
             primitive: "tableRow",
             target: .primitive("tableRow"),
+            control: nil,
             defaults: [:],
             inert: [.selected, .disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "selectCell", style: Style(paddingStart: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "heading", style: Style(background: Colors.secondaryBand, color: Colors.mutedFg, paddingX: 16, paddingY: 6, text: .caption, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, gap: 4)),
-                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.wash)),
-                Layer(when: When(options: [:], flags: ["footer"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.wash)),
-                Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.rowSelected)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.wash)),
-                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.wash)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "selectCell", writes: [.paddingStart(16)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "heading", writes: [.paddingTop(6), .paddingBottom(6), .paddingStart(16), .paddingEnd(16), .background(Colors.secondaryBand), .color(Colors.mutedFg), .text(.caption), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", writes: [.layout(.row), .align(.center), .columnGap(4)]),
+                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.wash)]),
+                Layer(when: When(options: [:], flags: ["footer"], states: [], sizeClass: nil), part: nil, writes: [.background(Colors.wash)]),
+                Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: nil, writes: [.background(Colors.rowSelected)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.wash)]),
+                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: nil, writes: [.background(Colors.wash)]),
             ]
         )
 
         public static let text = Recipe(
             primitive: "text",
             target: .primitive("text"),
+            control: nil,
             defaults: ["role": "body", "tone": "default"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(strong: false)),
-                Layer(when: When(options: ["role": "body"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .body)),
-                Layer(when: When(options: ["role": "label"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .label)),
-                Layer(when: When(options: ["role": "caption"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .caption)),
-                Layer(when: When(options: ["role": "title"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .title)),
-                Layer(when: When(options: ["role": "display"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .display)),
-                Layer(when: When(options: ["role": "code"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .code)),
-                Layer(when: When(options: ["role": "overline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(text: .overline, strong: true, uppercase: true)),
-                Layer(when: When(options: ["role": "kbd"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, justify: .center, background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 6, minHeight: 22, text: .kbd, strong: true, shadow: "xs", nowrap: true)),
-                Layer(when: When(options: ["tone": "default"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
-                Layer(when: When(options: ["tone": "muted"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: ["tone": "subtle"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg2)),
-                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.accentFg)),
-                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.successSubtleFg)),
-                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.warningSubtleFg)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.infoSubtleFg)),
-                Layer(when: When(options: [:], flags: ["strong"], states: [], sizeClass: nil), part: nil, style: Style(strong: true)),
-                Layer(when: When(options: [:], flags: ["numeric"], states: [], sizeClass: nil), part: nil, style: Style(numeric: true)),
-                Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, style: Style(truncate: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: ["clamp"], states: [], sizeClass: nil), part: nil, style: Style(lineClamp: 3)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
-                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(hidden: false)),
-                Layer(when: When(options: ["role": "kbd", "tone": "default"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg3)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.weight(400)]),
+                Layer(when: When(options: ["role": "body"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.body)]),
+                Layer(when: When(options: ["role": "label"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.label)]),
+                Layer(when: When(options: ["role": "caption"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.caption)]),
+                Layer(when: When(options: ["role": "title"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.title)]),
+                Layer(when: When(options: ["role": "display"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.display)]),
+                Layer(when: When(options: ["role": "code"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.code)]),
+                Layer(when: When(options: ["role": "overline"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.text(.overline), .weight(500), .uppercase(true)]),
+                Layer(when: When(options: ["role": "kbd"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .justify(.center), .minHeight(.points(22)), .paddingStart(6), .paddingEnd(6), .background(Colors.bg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .text(.kbd), .weight(500), .whitespace("nowrap")]),
+                Layer(when: When(options: ["tone": "default"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg)]),
+                Layer(when: When(options: ["tone": "muted"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: ["tone": "subtle"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg2)]),
+                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.accentFg)]),
+                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.successSubtleFg)]),
+                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.warningSubtleFg)]),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.infoSubtleFg)]),
+                Layer(when: When(options: [:], flags: ["strong"], states: [], sizeClass: nil), part: nil, writes: [.weight(500)]),
+                Layer(when: When(options: [:], flags: ["numeric"], states: [], sizeClass: nil), part: nil, writes: [.numeric(true)]),
+                Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, writes: [.minWidth(.points(0)), .lineClamp(1)]),
+                Layer(when: When(options: [:], flags: ["clamp"], states: [], sizeClass: nil), part: nil, writes: [.lineClamp(3)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, writes: [.hidden(true)]),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, writes: [.hidden(false)]),
+                Layer(when: When(options: ["role": "kbd", "tone": "default"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.color(Colors.fg3)]),
             ]
         )
 
         public static let textArea = Recipe(
             primitive: "textArea",
             target: .primitive("textArea"),
+            control: nil,
             defaults: [:],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, gap: 4, rowGap: 8, wrap: true, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(color: Colors.fg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "required", style: Style(color: Colors.dangerSubtleFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.field, color: Colors.fg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, paddingY: 9, minHeight: 56, text: .body, fill: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", style: Style(color: Colors.dangerSubtleFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingX: 11, paddingY: 5, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "input", style: Style(background: Colors.fieldHover)),
-                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "input", style: Style(borderColor: Colors.invalidBorder)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", style: Style(background: Colors.muted, color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.layout(.row), .wrap(true), .columnGap(4), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", writes: [.color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "required", writes: [.color(Colors.dangerSubtleFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.width(.full), .minHeight(.points(56)), .paddingTop(9), .paddingBottom(9), .paddingStart(13), .paddingEnd(13), .background(Colors.field), .color(Colors.fg), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.body), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", writes: [.color(Colors.dangerSubtleFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", writes: [.paddingTop(5), .paddingBottom(5), .paddingStart(11), .paddingEnd(11), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "input", writes: [.background(Colors.fieldHover)]),
+                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "input", writes: [.borderColor(Colors.invalidBorder)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", writes: [.background(Colors.muted), .color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", writes: [.opacity(0.5)]),
             ]
         )
 
         public static let textField = Recipe(
             primitive: "textField",
             target: .primitive("textField"),
+            control: nil,
             defaults: [:],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, gap: 4, rowGap: 8, wrap: true, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(color: Colors.fg, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "required", style: Style(color: Colors.dangerSubtleFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, gap: 8, fill: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "prefix", style: Style(color: Colors.mutedFg, text: .body, nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, paddingY: 9, text: .body, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suffix", style: Style(color: Colors.mutedFg, text: .body, nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reveal", style: Style(color: Colors.mutedFg, baseRadius: 4, size: 20, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "copy", style: Style(color: Colors.mutedFg, baseRadius: 4, size: 20, shrink: false, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", style: Style(color: Colors.dangerSubtleFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(paddingX: 11)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 5, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "reveal", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "copy", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.fieldHover)),
-                Layer(when: When(options: [:], flags: ["readOnly"], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.clear, borderColor: Colors.border)),
-                Layer(when: When(options: [:], flags: ["monospace"], states: [], sizeClass: nil), part: "input", style: Style(text: .code)),
-                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "control", style: Style(borderColor: Colors.invalidBorder)),
-                Layer(when: When(options: [:], flags: ["copied"], states: [], sizeClass: nil), part: "copy", style: Style(color: Colors.success)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", style: Style(background: Colors.muted)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.layout(.row), .wrap(true), .columnGap(4), .rowGap(8), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", writes: [.color(Colors.fg), .text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "required", writes: [.color(Colors.dangerSubtleFg), .text(.label)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.row), .align(.center), .columnGap(8), .width(.full), .paddingStart(13), .paddingEnd(13), .background(Colors.field), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "prefix", writes: [.shrink(false), .color(Colors.mutedFg), .text(.body), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", writes: [.grow(true), .paddingTop(9), .paddingBottom(9), .background(Colors.clear), .color(Colors.fg), .text(.body)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suffix", writes: [.shrink(false), .color(Colors.mutedFg), .text(.body), .whitespace("nowrap")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reveal", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .color(Colors.mutedFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "copy", writes: [.shrink(false), .width(.points(20)), .height(.points(20)), .color(Colors.mutedFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", writes: [.color(Colors.dangerSubtleFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "control", writes: [.paddingStart(11), .paddingEnd(11)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", writes: [.paddingTop(5), .paddingBottom(5), .leading(.points(24))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "reveal", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "copy", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", writes: [.background(Colors.fieldHover)]),
+                Layer(when: When(options: [:], flags: ["readOnly"], states: [], sizeClass: nil), part: "control", writes: [.background(Colors.clear), .borderColor(Colors.border)]),
+                Layer(when: When(options: [:], flags: ["monospace"], states: [], sizeClass: nil), part: "input", writes: [.text(.code)]),
+                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "control", writes: [.borderColor(Colors.invalidBorder)]),
+                Layer(when: When(options: [:], flags: ["copied"], states: [], sizeClass: nil), part: "copy", writes: [.color(Colors.success)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", writes: [.opacity(0.5)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", writes: [.background(Colors.muted)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", writes: [.color(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", writes: [.opacity(0.5)]),
             ]
         )
 
         public static let toast = Recipe(
             primitive: "toast",
             target: .primitive("toast"),
+            control: nil,
             defaults: ["tone": "neutral"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .row, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 12, gap: 12, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "spinner", style: Style(color: Colors.fg2, size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(layout: .column, rowGap: 2)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg2, baseRadius: 6, size: 24, shrink: false, transition: 0.15)),
-                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.accentFg)),
-                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.successSubtleFg)),
-                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.warningSubtleFg)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.dangerSubtleFg)),
-                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.infoSubtleFg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.row), .columnGap(12), .paddingTop(12), .paddingBottom(12), .paddingStart(16), .paddingEnd(16), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))]))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "spinner", writes: [.shrink(false), .width(.points(16)), .height(.points(16)), .color(Colors.fg2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", writes: [.layout(.column), .rowGap(2)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", writes: [.text(.label), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.row), .align(.center), .columnGap(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", writes: [.layout(.row), .align(.center), .justify(.center), .shrink(false), .width(.points(24)), .height(.points(24)), .color(Colors.fg2), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .transition(0.15)]),
+                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.accentFg)]),
+                Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.successSubtleFg)]),
+                Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.warningSubtleFg)]),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.dangerSubtleFg)]),
+                Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: "title", writes: [.color(Colors.infoSubtleFg)]),
             ]
         )
 
         public static let toggle = Recipe(
             primitive: "toggle",
             target: .primitive("toggle"),
+            control: nil,
             defaults: ["style": "switch"],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, gap: 24, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style(layout: .column, rowGap: 4, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .body, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, shrink: false)),
-                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.toggleTrack, baseRadius: 9999, ring: Colors.toggleEdge, paddingX: 3, paddingY: 3, transition: 0.2)),
-                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(background: Colors.toggleThumb, baseRadius: 9999, size: 18, shadow: "sm")),
-                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: .regular), part: "thumb", style: Style(size: 14)),
-                Layer(when: When(options: ["style": "switch"], flags: [], states: [.selected], sizeClass: nil), part: "control", style: Style(background: Colors.primary)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start, gap: 12)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(align: .center, baseRadius: 4, minHeight: 24)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "box", style: Style(layout: .row, align: .center, justify: .center, color: Colors.primaryFg, baseRadius: 4, ring: Colors.input, size: 18, transition: 0.15)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(size: 16)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(minHeight: 20)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "box", style: Style(size: 16)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "mark", style: Style(size: 14)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [.selected], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.primary)),
-                Layer(when: When(options: [:], flags: ["indeterminate"], states: [], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.primary)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .columnGap(24), .width(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", writes: [.layout(.column), .rowGap(4), .grow(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", writes: [.color(Colors.fg), .text(.body), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.row), .shrink(false)]),
+                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.paddingTop(3), .paddingBottom(3), .paddingStart(3), .paddingEnd(3), .background(Colors.toggleTrack), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .ring(Ring(color: Colors.toggleEdge, width: 1, inset: true)), .transition(0.2)]),
+                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "thumb", writes: [.width(.points(18)), .height(.points(18)), .background(Colors.toggleThumb), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.06))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: -1, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 1, blur: 3, spread: 0, color: RGBA(0, 0, 0, 0.35))]))]),
+                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: .regular), part: "thumb", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: ["style": "switch"], flags: [], states: [.selected], sizeClass: nil), part: "control", writes: [.background(Colors.primary)]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: nil, writes: [.align(.start), .columnGap(12)]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "control", writes: [.align(.center), .minHeight(.points(24)), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "box", writes: [.layout(.row), .align(.center), .justify(.center), .width(.points(18)), .height(.points(18)), .color(Colors.primaryFg), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .ring(Ring(color: Colors.input, width: 1, inset: true)), .transition(0.15)]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "mark", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "control", writes: [.minHeight(.points(20))]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "box", writes: [.width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "mark", writes: [.width(.points(14)), .height(.points(14))]),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [.selected], sizeClass: nil), part: "box", writes: [.background(Colors.primary), .ring(Ring(color: Colors.primary, width: 1, inset: true))]),
+                Layer(when: When(options: [:], flags: ["indeterminate"], states: [], sizeClass: nil), part: "box", writes: [.background(Colors.primary), .ring(Ring(color: Colors.primary, width: 1, inset: true))]),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, writes: [.opacity(0.5)]),
             ]
         )
 
         public static let tooltip = Recipe(
             primitive: "tooltip",
             target: .primitive("tooltip"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bubble", style: Style(background: Colors.inverse, color: Colors.inverseFg, baseRadius: 6, paddingX: 8, paddingY: 4, text: .caption, leading: 16, shadow: "md")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", writes: [.layout(.contents)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bubble", writes: [.paddingTop(4), .paddingBottom(4), .paddingStart(8), .paddingEnd(8), .background(Colors.inverse), .color(Colors.inverseFg), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.05)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.1))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.04)), Shadow(inset: false, x: 0, y: 2, blur: 4, spread: -2, color: RGBA(0, 0, 0, 0.3)), Shadow(inset: false, x: 0, y: 6, blur: 16, spread: -4, color: RGBA(0, 0, 0, 0.45))])), .text(.caption), .leading(.points(16))]),
             ]
         )
 
         public static let typingIndicator = Recipe(
             primitive: "typingIndicator",
             target: .primitive("typingIndicator"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, color: Colors.mutedFg, gap: 8, minHeight: 12, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dots", style: Style(layout: .row, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dot", style: Style(background: Colors.mutedFg, baseRadius: 9999, size: 6)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(12)), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dots", writes: [.layout(.row), .columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dot", writes: [.width(.points(6)), .height(.points(6)), .background(Colors.mutedFg), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
             ]
         )
 
         public static let extension_BrandPanel = Recipe(
             primitive: "BrandPanel",
             target: .`extension`("BrandPanel"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, marginBottom: 0, marginTop: 0, marginX: 0, grow: true, shrink: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "surface", style: Style(layout: .column, grow: true, shrink: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, color: Colors.fg, grow: true, shrink: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "picture", style: Style(fill: true, fillHeight: true, hidden: true, objectFit: .cover, objectPosition: .top)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "home", style: Style(layout: .row, align: .center, baseRadius: 4, gap: 8, zIndex: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "card", style: Style(background: ThemedColor(light: RGBA(0, 0, 0, 0.6), dark: RGBA(0, 0, 0, 0.6)), baseRadius: 12, ring: ThemedColor(light: RGBA(1, 1, 1, 0.1), dark: RGBA(1, 1, 1, 0.1)), paddingX: 24, paddingY: 24, hidden: true, zIndex: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tagline", style: Style(color: ThemedColor(light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1)), marginBottom: 0, marginTop: 0, marginX: 0, fontSize: 18, leading: 28)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "home", style: Style(focusRing: FocusRingSpec(color: Colors.ring, width: 2, offset: 2)), partState: PartState(part: "home", state: .focusVisible)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.column), .grow(true), .shrink(true), .marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "surface", writes: [.layout(.column), .grow(true), .shrink(true)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", writes: [.layout(.column), .grow(true), .shrink(true), .color(Colors.fg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "picture", writes: [.hidden(true), .width(.full), .height(.full), .pin(.fill(top: nil, bottom: nil, start: nil, end: nil)), .objectFit(.cover), .objectPosition(.top)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "home", writes: [.layout(.row), .align(.center), .alignSelf(.start), .columnGap(8), .zIndex(20), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "card", writes: [.hidden(true), .paddingTop(24), .paddingBottom(24), .paddingStart(24), .paddingEnd(24), .zIndex(20), .background(ThemedColor(light: RGBA(0, 0, 0, 0.6), dark: RGBA(0, 0, 0, 0.6))), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .ring(Ring(color: ThemedColor(light: RGBA(1, 1, 1, 0.1), dark: RGBA(1, 1, 1, 0.1)), width: 1, inset: true))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tagline", writes: [.marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0), .color(ThemedColor(light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))), .fontSize(18), .leading(.points(28))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "home", writes: [.focusRing(FocusRingSpec(color: Colors.ring, width: 2, offset: 2))], partState: PartState(part: "home", all: [.focusVisible], none: [])),
             ]
         )
 
         public static let extension_GifPicker = Recipe(
             primitive: "GifPicker",
             target: .`extension`("GifPicker"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(marginBottom: 0, marginTop: 0, marginX: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifPanel", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, shadow: "lg", overflow: .clip, hidden: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifHeader", style: Style(paddingX: 8, paddingTop: 8, paddingBottom: 4, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchBox", style: Style(layout: .row, align: .center, background: Colors.field, color: Colors.mutedFg, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchIcon", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", style: Style(background: Colors.clear, color: Colors.fg, borderWidth: 0, text: .body, grow: true, minWidth: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChips", style: Style(layout: .row, paddingX: 12, paddingY: 4, gap: 6, shrink: false, overflow: .scrollX)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", style: Style(background: Colors.clear, color: Colors.mutedFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 6, paddingX: 10, height: 28, text: .caption, strong: true, nowrap: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifNote", style: Style(layout: .row, align: .center, color: Colors.mutedFg, paddingX: 12, paddingY: 4, gap: 8, text: .caption, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifLink", style: Style(background: Colors.clear, color: Colors.fg, borderWidth: 0, paddingX: 0, paddingY: 0, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifResults", style: Style(paddingX: 12, paddingTop: 4, paddingBottom: 0, grow: true, overflow: .scrollY)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifs", style: Style(paddingX: 0, paddingY: 0, marginBottom: 0, marginTop: 0, marginX: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gif", style: Style(background: ThemedColor(light: RGBA(0.956385, 0.956385, 0.959343, 0.6), dark: RGBA(0.103957, 0.103957, 0.103957, 0.6)), borderWidth: 0, baseRadius: 6, paddingX: 0, paddingY: 0, marginBottom: 8, fill: true, overflow: .clip)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifImg", style: Style(fill: true, fillHeight: true, objectFit: .cover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifState", style: Style(layout: .column, align: .center, justify: .center, color: Colors.mutedFg, paddingX: 24, gap: 12, rowGap: 12, text: .label, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifStateTitle", style: Style(color: Colors.fg, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifPager", style: Style(layout: .column, align: .center, color: Colors.mutedFg, paddingY: 16, gap: 8, rowGap: 8, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifFooter", style: Style(layout: .row, justify: .end, ruleTop: Colors.overlayBorder, paddingX: 12, paddingY: 6, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifAttribution", style: Style(color: Colors.mutedFg, text: .micro, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "gifPanel", style: Style(height: 420, width: 400)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifPanel", style: Style(layout: .column), partState: PartState(part: "gifPanel", state: .`open`)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchBox", style: Style(background: Colors.fieldHover), partState: PartState(part: "gifSearchBox", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchBox", style: Style(background: Colors.fieldHover), partState: PartState(part: "gifSearchBox", state: .focusWithin)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", style: Style(), partState: PartState(part: "search", state: .focus)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", style: Style(), partState: PartState(part: "search", state: .focusVisible)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", style: Style(background: Colors.chipSelected, color: Colors.fg, borderColor: Colors.chipSelectedBorder), partState: PartState(part: "gifChip", state: .selected)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", style: Style(background: Colors.secondary, color: Colors.fg), partState: PartState(part: "gifChip", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", style: Style(focusRing: FocusRingSpec(color: Colors.ring, width: 2, offset: 1)), partState: PartState(part: "gifChip", state: .focusVisible)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifLink", style: Style(), partState: PartState(part: "gifLink", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifLink", style: Style(focusRing: FocusRingSpec(color: Colors.ring, width: 2, offset: 1)), partState: PartState(part: "gifLink", state: .focusVisible)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gif", style: Style(opacity: 0.9), partState: PartState(part: "gif", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gif", style: Style(ring: Colors.ring), partState: PartState(part: "gif", state: .focusVisible)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifAttribution", style: Style(color: Colors.fg), partState: PartState(part: "gifAttribution", state: .hover)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifPanel", writes: [.hidden(true), .overflow(.clip), .background(Colors.overlay), .color(Colors.overlayFg), .borderColor(Colors.overlayBorder), .borderWidth(1), .radiusTopStart(12), .radiusTopEnd(12), .radiusBottomStart(12), .radiusBottomEnd(12), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.06)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.14))], dark: [Shadow(inset: true, x: 0, y: 1, blur: 0, spread: 0, color: RGBA(1, 1, 1, 0.05)), Shadow(inset: false, x: 0, y: 4, blur: 8, spread: -4, color: RGBA(0, 0, 0, 0.4)), Shadow(inset: false, x: 0, y: 16, blur: 36, spread: -8, color: RGBA(0, 0, 0, 0.6))])), .font("sans")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifHeader", writes: [.shrink(false), .paddingTop(8), .paddingBottom(4), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchBox", writes: [.layout(.row), .align(.center), .columnGap(8), .minHeight(.points(36)), .paddingStart(10), .paddingEnd(10), .background(Colors.field), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchIcon", writes: [.shrink(false), .width(.points(16)), .height(.points(16))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", writes: [.grow(true), .minWidth(.points(0)), .background(Colors.clear), .color(Colors.fg), .borderWidth(0), .text(.body), .placeholderColor(Colors.mutedFg)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChips", writes: [.layout(.row), .columnGap(6), .shrink(false), .paddingTop(4), .paddingBottom(4), .paddingStart(12), .paddingEnd(12), .overflow(.scrollX), .scrollbar("hidden")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", writes: [.shrink(false), .height(.points(28)), .paddingStart(10), .paddingEnd(10), .background(Colors.clear), .color(Colors.mutedFg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .text(.caption), .weight(500), .whitespace("nowrap"), .cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifNote", writes: [.layout(.row), .align(.center), .columnGap(8), .shrink(false), .paddingTop(4), .paddingBottom(4), .paddingStart(12), .paddingEnd(12), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifLink", writes: [.paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .background(Colors.clear), .color(Colors.fg), .borderWidth(0), .weight(500), .cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifResults", writes: [.grow(true), .paddingTop(4), .paddingBottom(0), .paddingStart(12), .paddingEnd(12), .overflow(.scrollY)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifs", writes: [.paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gif", writes: [.width(.full), .paddingTop(0), .paddingBottom(0), .paddingStart(0), .paddingEnd(0), .marginBottom(8), .overflow(.clip), .background(ThemedColor(light: RGBA(0.956385, 0.956385, 0.959343, 0.6), dark: RGBA(0.103957, 0.103957, 0.103957, 0.6))), .borderWidth(0), .radiusTopStart(6), .radiusTopEnd(6), .radiusBottomStart(6), .radiusBottomEnd(6), .cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifImg", writes: [.width(.full), .height(.full), .objectFit(.cover)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifState", writes: [.layout(.column), .align(.center), .justify(.center), .columnGap(12), .rowGap(12), .paddingStart(24), .paddingEnd(24), .pin(.fill(top: nil, bottom: nil, start: nil, end: nil)), .color(Colors.mutedFg), .text(.label), .textAlign(.center)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifStateTitle", writes: [.color(Colors.fg), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifPager", writes: [.layout(.column), .align(.center), .columnGap(8), .rowGap(8), .paddingTop(16), .paddingBottom(16), .color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifFooter", writes: [.layout(.row), .justify(.end), .shrink(false), .paddingTop(6), .paddingBottom(6), .paddingStart(12), .paddingEnd(12), .ruleTop(Colors.overlayBorder)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifAttribution", writes: [.color(Colors.mutedFg), .text(.micro), .weight(500)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "gifPanel", writes: [.width(.points(400)), .height(.points(420))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifPanel", writes: [.layout(.column)], partState: PartState(part: "gifPanel", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchBox", writes: [.background(Colors.fieldHover)], partState: PartState(part: "gifSearchBox", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifSearchBox", writes: [.background(Colors.fieldHover)], partState: PartState(part: "gifSearchBox", all: [.focusWithin], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", writes: [.focusRing(nil)], partState: PartState(part: "search", all: [.focus], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "search", writes: [.focusRing(nil)], partState: PartState(part: "search", all: [.focusVisible], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", writes: [.background(Colors.chipSelected), .color(Colors.fg), .borderColor(Colors.chipSelectedBorder)], partState: PartState(part: "gifChip", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", writes: [.background(Colors.secondary), .color(Colors.fg)], partState: PartState(part: "gifChip", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifChip", writes: [.focusRing(FocusRingSpec(color: Colors.ring, width: 2, offset: 1))], partState: PartState(part: "gifChip", all: [.focusVisible], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifLink", writes: [], partState: PartState(part: "gifLink", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifLink", writes: [.focusRing(FocusRingSpec(color: Colors.ring, width: 2, offset: 1))], partState: PartState(part: "gifLink", all: [.focusVisible], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gif", writes: [.opacity(0.9)], partState: PartState(part: "gif", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gif", writes: [.ring(Ring(color: Colors.ring, width: 2, inset: true))], partState: PartState(part: "gif", all: [.focusVisible], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gifAttribution", writes: [.color(Colors.fg)], partState: PartState(part: "gifAttribution", all: [.hover], none: [.selected])),
             ]
         )
 
         public static let extension_CallVideo = Recipe(
             primitive: "CallVideo",
             target: .`extension`("CallVideo"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(marginBottom: 0, marginTop: 0, marginX: 0, fill: true, fillHeight: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "surface", style: Style(fill: true, fillHeight: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "video", style: Style(fill: true, fillHeight: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.width(.full), .height(.full), .marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "surface", writes: [.width(.full), .height(.full)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "video", writes: [.width(.full), .height(.full)]),
             ]
         )
 
         public static let extension_ShortcutRecorder = Recipe(
             primitive: "ShortcutRecorder",
             target: .`extension`("ShortcutRecorder"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(marginBottom: 0, marginTop: 0, marginX: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(layout: .row, align: .center, justify: .end, background: Colors.clear, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 8, gap: 4, height: 36, transition: 0.15, minWidth: 144)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "keys", style: Style(layout: .row, align: .center, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "hint", style: Style(layout: .row, align: .center, color: Colors.primary, gap: 6, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dot", style: Style(layout: .row, size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dotPing", style: Style(background: Colors.primary, baseRadius: 9999, opacity: 0.6, fill: true, fillHeight: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dotCore", style: Style(background: Colors.primary, baseRadius: 9999, size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "empty", style: Style(color: Colors.mutedFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(background: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.05), dark: RGBA(0.411765, 0.219608, 0.937255, 0.05)), borderColor: Colors.primary, ring: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.15), dark: RGBA(0.411765, 0.219608, 0.937255, 0.15))), partState: PartState(part: "button", state: .selected)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(background: ThemedColor(light: RGBA(0.956385, 0.956385, 0.959343, 0.5), dark: RGBA(0.150332, 0.150332, 0.150332, 0.5)), borderColor: Colors.border), partState: PartState(part: "button", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(ring: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.4), dark: RGBA(0.607843, 0.541176, 0.984314, 0.4))), partState: PartState(part: "button", state: .focusVisible)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.layout(.row), .align(.center), .justify(.end), .columnGap(4), .height(.points(36)), .minWidth(.points(144)), .paddingStart(8), .paddingEnd(8), .background(Colors.clear), .borderColor(Colors.clear), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .cursor("pointer"), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "keys", writes: [.layout(.row), .align(.center), .columnGap(4)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "hint", writes: [.layout(.row), .align(.center), .columnGap(6), .color(Colors.primary), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dot", writes: [.layout(.row), .width(.points(8)), .height(.points(8))]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dotPing", writes: [.width(.full), .height(.full), .pin(.fill(top: nil, bottom: nil, start: nil, end: nil)), .background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999), .opacity(0.6)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dotCore", writes: [.width(.points(8)), .height(.points(8)), .background(Colors.primary), .radiusTopStart(9999), .radiusTopEnd(9999), .radiusBottomStart(9999), .radiusBottomEnd(9999)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "empty", writes: [.color(Colors.mutedFg), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.background(ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.05), dark: RGBA(0.411765, 0.219608, 0.937255, 0.05))), .borderColor(Colors.primary), .ring(Ring(color: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.15), dark: RGBA(0.411765, 0.219608, 0.937255, 0.15)), width: 4, inset: true))], partState: PartState(part: "button", all: [.selected], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.background(ThemedColor(light: RGBA(0.956385, 0.956385, 0.959343, 0.5), dark: RGBA(0.150332, 0.150332, 0.150332, 0.5))), .borderColor(Colors.border)], partState: PartState(part: "button", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", writes: [.ring(Ring(color: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.4), dark: RGBA(0.607843, 0.541176, 0.984314, 0.4)), width: 2, inset: true))], partState: PartState(part: "button", all: [.focusVisible], none: [])),
             ]
         )
 
         public static let extension_HtmlRender = Recipe(
             primitive: "HtmlRender",
             target: .`extension`("HtmlRender"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(marginBottom: 0, marginTop: 0, marginX: 0)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "root", style: Style(bleedX: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", style: Style(overflow: .clip)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "frame", style: Style(background: Colors.clear, borderWidth: 0, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 8, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", style: Style(layout: .row, align: .center, paddingX: 8, gap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .inlineRow, align: .center, background: Colors.clear, color: Colors.mutedFg, borderWidth: 0, baseRadius: 4, paddingY: 4, gap: 4, text: .caption, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "root", style: Style(marginBottom: 0, marginTop: 0, marginX: 0, minHeight: 0, grow: true), partState: PartState(part: "root", state: .`open`)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", style: Style(fill: true, fillHeight: true), partState: PartState(part: "root", state: .`open`)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "frame", style: Style(fill: true, fillHeight: true), partState: PartState(part: "root", state: .`open`)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", style: Style(background: Colors.clear, text: .label), partState: PartState(part: "root", state: .`open`)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", style: Style(background: Colors.clear, borderColor: ThemedColor(light: RGBA(0.894477, 0.894477, 0.906151, 0.6), dark: RGBA(1, 1, 1, 0.051)), borderWidth: 1), partState: PartState(part: "status", state: .invalid)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.fg), partState: PartState(part: "control", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.fg, ring: Colors.primary), partState: PartState(part: "control", state: .focusVisible)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "root", writes: [.marginStart(-8), .marginEnd(-8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", writes: [.overflow(.clip)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "frame", writes: [.width(.full), .background(Colors.clear), .borderWidth(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.layout(.row), .align(.center), .justify(.center), .pin(.fill(top: 8, bottom: 8, start: 8, end: 8)), .background(Colors.muted), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", writes: [.layout(.row), .align(.center), .columnGap(12), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.inlineRow), .align(.center), .columnGap(4), .paddingTop(4), .paddingBottom(4), .background(Colors.clear), .color(Colors.mutedFg), .borderWidth(0), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.caption), .cursor("pointer"), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "root", writes: [.grow(true), .minHeight(.points(0)), .marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", writes: [.width(.full), .height(.full)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "frame", writes: [.width(.full), .height(.full)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.pin(.fill(top: 0, bottom: 0, start: 0, end: 0)), .background(Colors.clear), .text(.label)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.background(Colors.clear), .borderColor(ThemedColor(light: RGBA(0.894477, 0.894477, 0.906151, 0.6), dark: RGBA(1, 1, 1, 0.051))), .borderWidth(1)], partState: PartState(part: "status", all: [.invalid], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.fg)], partState: PartState(part: "control", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.fg), .ring(Ring(color: Colors.primary, width: 1, inset: true))], partState: PartState(part: "control", all: [.focusVisible], none: [])),
             ]
         )
 
         public static let role_gifRetry = Recipe(
             primitive: "gifRetry",
             target: .role("gifRetry"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 12, height: 32, strong: true, shadow: "xs")),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
-                Layer(when: When(options: [:], flags: [], states: [.focusVisible], sizeClass: nil), part: nil, style: Style(focusRing: FocusRingSpec(color: Colors.ring, width: 2, offset: 1))),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.height(.points(32)), .paddingStart(12), .paddingEnd(12), .background(Colors.clear), .color(Colors.fg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .shadow(ShadowPair(light: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.04))], dark: [Shadow(inset: false, x: 0, y: 1, blur: 2, spread: 0, color: RGBA(0, 0, 0, 0.3))])), .weight(500), .cursor("pointer")]),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, writes: [.background(Colors.secondary)]),
+                Layer(when: When(options: [:], flags: [], states: [.focusVisible], sizeClass: nil), part: nil, writes: [.focusRing(FocusRingSpec(color: Colors.ring, width: 2, offset: 1))]),
             ]
         )
 
         public static let role_shortcutCap = Recipe(
             primitive: "shortcutCap",
             target: .role("shortcutCap"),
+            control: nil,
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, justify: .center, background: Colors.secondary, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 4, height: 20, text: .caption, minWidth: 20, mono: true)),
-                Layer(when: When(options: [:], flags: [], states: [.emphasized], sizeClass: nil), part: nil, style: Style(background: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.1), dark: RGBA(0.411765, 0.219608, 0.937255, 0.1)), color: Colors.primary, borderColor: ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.4), dark: RGBA(0.411765, 0.219608, 0.937255, 0.4)))),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.layout(.inlineRow), .align(.center), .justify(.center), .height(.points(20)), .minWidth(.points(20)), .paddingStart(4), .paddingEnd(4), .background(Colors.secondary), .color(Colors.fg), .borderColor(Colors.border), .borderWidth(1), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.caption), .font("mono")]),
+                Layer(when: When(options: [:], flags: [], states: [.emphasized], sizeClass: nil), part: nil, writes: [.background(ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.1), dark: RGBA(0.411765, 0.219608, 0.937255, 0.1))), .color(Colors.primary), .borderColor(ThemedColor(light: RGBA(0.411765, 0.219608, 0.937255, 0.4), dark: RGBA(0.411765, 0.219608, 0.937255, 0.4)))]),
+            ]
+        )
+
+        public static let surface_media_extension_HtmlRender = Recipe(
+            primitive: "HtmlRender",
+            target: .`extension`("HtmlRender"),
+            control: nil,
+            defaults: [:],
+            inert: [],
+            layers: [
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, writes: [.marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "root", writes: [.marginStart(-8), .marginEnd(-8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", writes: [.overflow(.clip)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "frame", writes: [.width(.full), .background(Colors.clear), .borderWidth(0)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.layout(.row), .align(.center), .justify(.center), .pin(.fill(top: 8, bottom: 8, start: 8, end: 8)), .background(Colors.muted), .color(Colors.mutedFg), .radiusTopStart(8), .radiusTopEnd(8), .radiusBottomStart(8), .radiusBottomEnd(8), .text(.caption)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", writes: [.layout(.row), .align(.center), .columnGap(12), .paddingStart(8), .paddingEnd(8)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.layout(.inlineRow), .align(.center), .columnGap(4), .paddingTop(4), .paddingBottom(4), .background(Colors.clear), .color(Colors.mutedFg), .borderWidth(0), .radiusTopStart(4), .radiusTopEnd(4), .radiusBottomStart(4), .radiusBottomEnd(4), .text(.caption), .cursor("pointer"), .transition(0.15)]),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "root", writes: [.grow(true), .minHeight(.points(0)), .marginTop(0), .marginBottom(0), .marginStart(0), .marginEnd(0)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "viewport", writes: [.width(.full), .height(.full)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "frame", writes: [.width(.full), .height(.full)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.pin(.fill(top: 0, bottom: 0, start: 0, end: 0)), .background(Colors.clear), .text(.label)], partState: PartState(part: "root", all: [.`open`], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", writes: [.background(Colors.clear), .borderColor(ThemedColor(light: RGBA(1, 1, 1, 0.06), dark: RGBA(1, 1, 1, 0.06))), .borderWidth(1)], partState: PartState(part: "status", all: [.invalid], none: [])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.fg)], partState: PartState(part: "control", all: [.hover], none: [.selected])),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", writes: [.color(Colors.fg), .ring(Ring(color: Colors.primary, width: 1, inset: true))], partState: PartState(part: "control", all: [.focusVisible], none: [])),
             ]
         )
 
@@ -2842,7 +3177,11 @@ public enum TesseraTheme {
             .role("shortcutCap"): role_shortcutCap,
         ]
 
-        public static let bySurface: [SurfaceID: [RecipeTarget: Recipe]] = [:]
+        public static let bySurface: [SurfaceID: [RecipeTarget: Recipe]] = [
+            .media: [
+                .`extension`("HtmlRender"): surface_media_extension_HtmlRender,
+            ],
+        ]
 
         /// Looks up the effective recipe for `target` within `surface` (falling back to `root`).
         public static func resolve(_ target: RecipeTarget, surface: SurfaceID = .base) -> Recipe? {
@@ -2855,13 +3194,14 @@ public enum TesseraTheme {
             part: String? = nil, options: [String: String] = [:], flags: Set<String> = [],
             states: Set<State> = [], partStates: [String: Set<State>] = [:], sizeClass: SizeClass
         ) -> Style {
-            let base = resolve(target, surface: surface)?.style(
-                part: part, options: options, flags: flags, states: states, partStates: partStates, sizeClass: sizeClass
-            ) ?? Style()
-            guard let role, let roleStyle = resolve(.role(role), surface: surface)?.style(
-                part: part, options: options, flags: flags, states: states, partStates: partStates, sizeClass: sizeClass
-            ) else { return base }
-            return base.merged(roleStyle)
+            let control = resolve(target, surface: surface)
+            let overlay = role.flatMap { resolve(.role($0), surface: surface) }
+            if let expected = overlay?.control { precondition(target == .primitive(expected), "Wrong style target") }
+            let blocked = (control?.inert ?? []).union(overlay?.inert ?? [])
+            let base = control?.style(part: part, options: options, flags: flags, states: states,
+                partStates: partStates, sizeClass: sizeClass, blocked: blocked) ?? Style()
+            return overlay?.style(part: part, options: options, flags: flags, states: states,
+                partStates: partStates, sizeClass: sizeClass, initial: base, blocked: blocked) ?? base
         }
     }
 
@@ -2889,6 +3229,9 @@ public enum TesseraTheme {
         public struct Spec: Sendable, Equatable {
             public let name: String, keyframes: [Keyframe], duration: Double, curve: Curve, delay: Double
             public let repeats: Bool
+            func timed(_ duration: Double, _ delay: Double) -> Spec {
+                Spec(name: name, keyframes: keyframes, duration: duration, curve: curve, delay: delay, repeats: repeats)
+            }
         }
 
         public enum Trigger: String, CaseIterable, Sendable {
@@ -2933,43 +3276,43 @@ public enum TesseraTheme {
         public static let bounce = Spec(name: "bounce", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .fraction(-0.25), scale: 1), curve: Curve(0.8, 0, 1, 1)), Keyframe(at: 0.5, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: Curve(0, 0, 0.2, 1)), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .fraction(-0.25), scale: 1), curve: nil)], duration: 1, curve: Curve(0.25, 0.1, 0.25, 1), delay: 0, repeats: true)
         public static let spinnerPulse = Spec(name: "spinnerPulse", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 0.5, pose: Pose(opacity: 0.5, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 1.4, curve: Curve(0.77, 0, 0.175, 1), delay: 0, repeats: true)
 
-        public static let uses: [String: [Use]] = [
-            "actionBar": [Use(trigger: .enter, motion: slideUpIn, part: nil, backdrop: false, regular: nil)],
-            "chart": [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil)],
-            "commandPalette": [Use(trigger: .enter, motion: riseIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
-            "composer": [Use(trigger: .enter, motion: suggestionsIn, part: "suggestions", backdrop: false, regular: nil)],
-            "contextMenu": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "datePicker": [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil), Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "dialog": [Use(trigger: .enter, motion: riseIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
-            "disclosure": [Use(trigger: .loop, motion: skeletonPulse, part: "title", backdrop: false, regular: nil)],
-            "emojiPicker": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "item": [Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
-            "lightbox": [Use(trigger: .enter, motion: scrimIn, part: "stage", backdrop: false, regular: nil), Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "list": [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonAvatar", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil), Use(trigger: .loop, motion: spinnerPulse, part: "spinner", backdrop: false, regular: nil, stagger: 0.2, staggerAhead: false)],
-            "menu": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "message": [Use(trigger: .enter, motion: messageIn, part: nil, backdrop: false, regular: nil), Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
-            "popover": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "progress": [Use(trigger: .enter, motion: skeletonIn, part: nil, backdrop: false, regular: nil), Use(trigger: .loop, motion: progressSweep, part: "fill", backdrop: false, regular: nil)],
-            "reactionBar": [Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
-            "select": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "sheet": [Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: dropIn, when: ["placement": "top"]), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: scaleOut), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: dropOut, when: ["placement": "top"]), Use(trigger: .exit, motion: scrimOut, part: "panel", backdrop: true, regular: nil)],
-            "stack": [Use(trigger: .enter, motion: stepIn, part: nil, backdrop: false, regular: nil)],
-            "statTile": [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil)],
-            "table": [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonBar", backdrop: false, regular: nil)],
-            "textArea": [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil)],
-            "textField": [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil)],
-            "toast": [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],
-            "tooltip": [Use(trigger: .enter, motion: tooltipIn, part: "bubble", backdrop: false, regular: nil)],
-            "typingIndicator": [Use(trigger: .loop, motion: bounce, part: "dot", backdrop: false, regular: nil, stagger: 0.15, staggerAhead: true)],
+        public static let uses: [RecipeTarget: [Use]] = [
+            .primitive("actionBar"): [Use(trigger: .enter, motion: slideUpIn, part: nil, backdrop: false, regular: nil)],
+            .primitive("chart"): [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil)],
+            .primitive("commandPalette"): [Use(trigger: .enter, motion: riseIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
+            .primitive("composer"): [Use(trigger: .enter, motion: suggestionsIn, part: "suggestions", backdrop: false, regular: nil)],
+            .primitive("contextMenu"): [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("datePicker"): [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil), Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("dialog"): [Use(trigger: .enter, motion: riseIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
+            .primitive("disclosure"): [Use(trigger: .loop, motion: skeletonPulse, part: "title", backdrop: false, regular: nil)],
+            .primitive("emojiPicker"): [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("item"): [Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
+            .primitive("lightbox"): [Use(trigger: .enter, motion: scrimIn, part: "stage", backdrop: false, regular: nil), Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("list"): [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonAvatar", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil), Use(trigger: .loop, motion: spinnerPulse, part: "spinner", backdrop: false, regular: nil, stagger: 0.2, staggerAhead: false)],
+            .primitive("menu"): [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("message"): [Use(trigger: .enter, motion: messageIn, part: nil, backdrop: false, regular: nil), Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
+            .primitive("popover"): [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("progress"): [Use(trigger: .enter, motion: skeletonIn, part: nil, backdrop: false, regular: nil), Use(trigger: .loop, motion: progressSweep, part: "fill", backdrop: false, regular: nil)],
+            .primitive("reactionBar"): [Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
+            .primitive("select"): [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+            .primitive("sheet"): [Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: dropIn, when: ["placement": "top"]), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: scaleOut), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: dropOut, when: ["placement": "top"]), Use(trigger: .exit, motion: scrimOut, part: "panel", backdrop: true, regular: nil)],
+            .primitive("stack"): [Use(trigger: .enter, motion: stepIn, part: nil, backdrop: false, regular: nil)],
+            .primitive("statTile"): [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil)],
+            .primitive("table"): [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonBar", backdrop: false, regular: nil)],
+            .primitive("textArea"): [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil)],
+            .primitive("textField"): [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil)],
+            .primitive("toast"): [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],
+            .primitive("tooltip"): [Use(trigger: .enter, motion: tooltipIn, part: "bubble", backdrop: false, regular: nil)],
+            .primitive("typingIndicator"): [Use(trigger: .loop, motion: bounce, part: "dot", backdrop: false, regular: nil, stagger: 0.15, staggerAhead: true)],
         ]
+        static let scoped: [SurfaceID: [RecipeTarget: [Use]]] = [:]
 
-        /// Match bindings in declaration order. A matching option takes priority over a fallback.
         public static func binding(
-            _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
-            options: [String: String] = [:]
+            _ target: RecipeTarget, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
+            options: [String: String] = [:], surface: SurfaceID = .base
         ) -> Use? {
-            guard let candidates = uses[tag] else { return nil }
-            let defaults = Recipes.root[.primitive(tag)]?.defaults ?? [:]
+            guard let candidates = (scoped[surface] ?? uses)[target] else { return nil }
+            let defaults = Recipes.resolve(target, surface: surface)?.defaults ?? [:]
             var winner: Use?
             for use in candidates where use.trigger == trigger && use.part == part && use.backdrop == backdrop {
                 guard use.when.allSatisfy({ (options[$0.key] ?? defaults[$0.key]) == $0.value }) else { continue }
@@ -2999,7 +3342,44 @@ public extension EnvironmentValues {
     }
 }
 
+private struct TesseraThemePaint<S: Shape>: ViewModifier {
+    let style: TesseraTheme.Style
+    let shape: S
+    let nativeGlass: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.tesseraSurface) private var surface
+    @Environment(\.colorScheme) private var scheme
+
+    private func color(_ paint: TesseraTheme.ThemedColor) -> Color {
+        let pair = paint.resolved(for: surface)
+        let value = scheme == .dark ? pair.dark : pair.light
+        return Color(.sRGB, red: value.r, green: value.g, blue: value.b, opacity: value.a)
+    }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let material = style.material {
+#if compiler(>=6.2) && (os(macOS) || os(iOS))
+            if #available(macOS 26, iOS 26, *), material.useGlass(supported: nativeGlass, reduceTransparency: reduceTransparency) {
+                content.glassEffect(material.variant == .clear ? .clear : .regular, in: shape)
+            } else {
+                content.background(color(material.fallback), in: shape)
+            }
+#else
+            content.background(color(material.fallback), in: shape)
+#endif
+        } else if let background = style.background {
+            content.background(color(background), in: shape)
+        } else {
+            content
+        }
+    }
+}
+
 public extension View {
+    /// Apply once to the view that also owns clipping, opacity and removal.
+    func tesseraPaint<S: Shape>(_ style: TesseraTheme.Style, in shape: S, nativeGlass: Bool = true) -> some View {
+        modifier(TesseraThemePaint(style: style, shape: shape, nativeGlass: nativeGlass))
+    }
     /// Scopes this SwiftUI subtree to a Tessera `SurfaceID`.
     func tesseraSurface(_ surface: TesseraTheme.SurfaceID) -> some View {
         environment(\.tesseraSurface, surface)

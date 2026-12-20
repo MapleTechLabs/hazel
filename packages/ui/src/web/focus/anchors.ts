@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/focus/anchors"
+export * from "@mapletechlabs/tessera/ui/web/focus/anchors"

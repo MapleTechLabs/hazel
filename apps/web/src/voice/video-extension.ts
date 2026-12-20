@@ -7,14 +7,14 @@
  * it (a screen, always; a camera shown large). A user's own camera is `mirrored`, as a mirror is.
  * Never the sound: a call's audio plays through elements of the session's own.
  */
-import { registerWebExtension } from "@hazel/ui/web/extensions"
+import { webExtension } from "@hazel/ui/web/extensions"
 import { type VideoSource, videoOf, watchVideos } from "./media"
 
 import { CallVideo } from "@hazel/shared-screens/voice/video"
 
 type Props = typeof CallVideo.props.Type
 
-registerWebExtension(CallVideo, (container, initial) => {
+export const callVideoExtension = webExtension(CallVideo, (container, initial) => {
 	const video = container.ownerDocument.createElement("video")
 	video.dataset.tsPart = "video"
 	video.autoplay = true

@@ -4,10 +4,10 @@
  * drawn. Registered on import: `primitives.ts` loads every file in this folder.
  */
 import { BrandPanel } from "../../../extensions/BrandPanel.ts"
-import { registerWebExtension } from "../../extensions.ts"
+import { webExtension } from "../../extensions.ts"
 import { part } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
-import { CENTERED_ASIDE_FROM } from "@mapletechlabs/tessera/web/primitives/structure/screen"
+import { CENTERED_ASIDE_FROM } from "@mapletechlabs/tessera/ui/web/primitives/structure/screen"
 
 /** `getOnboardingImage`: season by month, day from 6AM to 6PM, in local time. */
 export const pictureAt = (now: Date): string => {
@@ -44,7 +44,7 @@ ${ROOT} [data-ts-part="home"] > strong { font-weight: var(--ts-weight-semibold);
 }
 `
 
-registerWebExtension(BrandPanel, (container, props) => {
+export const extension = webExtension(BrandPanel, (container, props) => {
 	const document = container.ownerDocument
 	ensureSheet(document, "brandPanel", css)
 	const panel = part(document, "div", "panel")

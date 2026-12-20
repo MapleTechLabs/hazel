@@ -238,10 +238,9 @@ export const YourAppsPage = Component.lazy("YourAppsPage", () =>
 
 // My settings: the theme cards' web drawing loads with Appearance.
 export const MySettingsAppearancePage = Component.lazy("MySettingsAppearancePage", () =>
-	Promise.all([
-		import("@hazel/shared-screens/my-settings/pages/appearance/AppearancePage"),
-		import("../my-settings/theme-preview-extension"),
-	]).then(([module]) => module.AppearancePage),
+	import("@hazel/shared-screens/my-settings/pages/appearance/AppearancePage").then(
+		(module) => module.AppearancePage,
+	),
 )
 
 export const MySettingsNotificationsPage = Component.lazy("MySettingsNotificationsPage", () =>
@@ -378,7 +377,6 @@ export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 		import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage"),
 		apiPageServices(),
 		import("~/lib/platform-storage/web-storage"),
-		import("../onboarding/timezone-extension"),
 	]).then(([module, services, storage]) =>
 		withClientData(
 			module.OnboardingPage.pipe(

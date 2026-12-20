@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/focus/position"
+export * from "@mapletechlabs/tessera/ui/web/focus/position"

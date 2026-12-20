@@ -11,13 +11,235 @@ extension TesseraTheme.SizeClass {
     }
 }
 
+extension TesseraTheme.Tracking: Equatable {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.wider, .wider): true
+        case (.points(let a), .points(let b)): a == b
+        default: false
+        }
+    }
+}
+
+extension TesseraTheme.BorderStyle: Equatable {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.solid, .solid), (.dashed, .dashed): true
+        case (.dash(let a1, let a2), .dash(let b1, let b2)): a1 == b1 && a2 == b2
+        default: false
+        }
+    }
+}
+
+extension TesseraTheme.Dimension {
+    /// Points value when the dimension is `.points`, else nil.
+    public var pointsValue: CGFloat? {
+        if case .points(let value) = self { return value }
+        return nil
+    }
+}
+
+extension TesseraTheme.Leading {
+    public func resolved(fontSize: CGFloat) -> CGFloat {
+        switch self {
+        case .points(let value): value
+        case .multiple(let factor): fontSize * factor
+        }
+    }
+}
+
 extension TesseraTheme.Style {
-    /// The weight drawn: `weight` (semibold, bold) over `strong` (medium) over regular.
-    public var fontWeight: Int {
-        weight ?? (strong == true ? TesseraTheme.Font.weightStrong : TesseraTheme.Font.weightRegular)
+    /// Convenience initializer for view-level style overrides layered over a resolved recipe style.
+    public init(
+        background: TesseraTheme.ThemedColor? = nil,
+        color: TesseraTheme.ThemedColor? = nil,
+        size: CGFloat? = nil,
+        paddingY: CGFloat? = nil,
+        baseRadius: CGFloat? = nil,
+        shadow: String? = nil
+    ) {
+        self.init()
+        if let background {
+            apply(.material(nil))
+            apply(.background(background))
+        }
+        if let color { self.color = color }
+        if let size {
+            self.width = .points(size)
+            self.height = .points(size)
+        }
+        if let paddingY {
+            self.paddingTop = paddingY
+            self.paddingBottom = paddingY
+        }
+        if let baseRadius {
+            self.radiusTopStart = baseRadius
+            self.radiusTopEnd = baseRadius
+            self.radiusBottomStart = baseRadius
+            self.radiusBottomEnd = baseRadius
+        }
+        if let shadow, let pair = TesseraTheme.shadows[shadow] {
+            self.shadow = TesseraTheme.ShadowPair(light: pair.light, dark: pair.dark)
+        }
     }
 
-    /// The code step (`Font.monoStep`) or a recipe's `mono`: either draws in the system monospace, as
+    public var gap: CGFloat? { columnGap ?? rowGap }
+    public var paddingX: CGFloat? { paddingStart ?? paddingEnd }
+    public var paddingY: CGFloat? { paddingTop ?? paddingBottom }
+    public var marginX: CGFloat? { marginStart ?? marginEnd }
+    public var bleedX: CGFloat? {
+        (marginStart ?? marginEnd).flatMap { $0 < 0 ? -$0 : nil }
+    }
+    public var size: CGFloat? {
+        get { width?.pointsValue ?? height?.pointsValue }
+        set {
+            width = newValue.map { .points($0) }
+            height = newValue.map { .points($0) }
+        }
+    }
+    public var fill: Bool? {
+        get { width == .full ? true : nil }
+        set {
+            if newValue == true {
+                width = .full
+            } else if width == .full {
+                width = nil
+            }
+        }
+    }
+    public var divider: TesseraTheme.ThemedColor? { ruleBottom }
+    public var strong: Bool? { weight.map { $0 >= TesseraTheme.Font.weightStrong } }
+    public var mono: Bool? { font == "mono" ? true : nil }
+    public var nowrap: Bool? { whitespace == "nowrap" ? true : nil }
+    public var truncate: Bool? {
+        get { lineClamp == 1 ? true : nil }
+        set {
+            if newValue == true {
+                lineClamp = 1
+            } else if lineClamp == 1 {
+                lineClamp = nil
+            }
+        }
+    }
+    public var allowsHitTesting: Bool? { pointerEvents == "none" ? false : nil }
+
+    public var radius: CGFloat? {
+        get { radiusTopStart ?? radiusTopEnd ?? radiusBottomStart ?? radiusBottomEnd }
+        set {
+            radiusTopStart = newValue
+            radiusTopEnd = newValue
+            radiusBottomStart = newValue
+            radiusBottomEnd = newValue
+        }
+    }
+
+    public var radiusTop: CGFloat? {
+        guard let top = radiusTopStart, top != radiusBottomStart else { return nil }
+        return top
+    }
+
+    /// Combines `self` with non-nil overrides from `other`.
+    public func merged(_ other: TesseraTheme.Style) -> TesseraTheme.Style {
+        var out = self
+        if let v = other.material { out.apply(.material(v)) }
+        if let v = other.layout { out.layout = v }
+        if let v = other.columns { out.columns = v }
+        if let v = other.wrap { out.wrap = v }
+        if let v = other.align { out.align = v }
+        if let v = other.alignSelf { out.alignSelf = v }
+        if let v = other.justify { out.justify = v }
+        if let v = other.columnGap { out.columnGap = v }
+        if let v = other.rowGap { out.rowGap = v }
+        if let v = other.grow { out.grow = v }
+        if let v = other.shrink { out.shrink = v }
+        if let v = other.hidden { out.hidden = v }
+        if let v = other.divideColor { out.divideColor = v }
+        if let v = other.divideInsetStart { out.divideInsetStart = v }
+        if let v = other.divideInsetEnd { out.divideInsetEnd = v }
+        if let v = other.width { out.width = v }
+        if let v = other.height { out.height = v }
+        if let v = other.minWidth { out.minWidth = v }
+        if let v = other.maxWidth { out.maxWidth = v }
+        if let v = other.minHeight { out.minHeight = v }
+        if let v = other.maxHeight { out.maxHeight = v }
+        if let v = other.aspectRatio { out.aspectRatio = v }
+        if let v = other.paddingTop { out.paddingTop = v }
+        if let v = other.paddingBottom { out.paddingBottom = v }
+        if let v = other.paddingStart { out.paddingStart = v }
+        if let v = other.paddingEnd { out.paddingEnd = v }
+        if let v = other.marginTop { out.marginTop = v }
+        if let v = other.marginBottom { out.marginBottom = v }
+        if let v = other.marginStart { out.marginStart = v }
+        if let v = other.marginEnd { out.marginEnd = v }
+        if let v = other.overflow { out.overflow = v }
+        if let v = other.scrollPadding { out.scrollPadding = v }
+        if let v = other.scrollbar { out.scrollbar = v }
+        if let v = other.pin { out.pin = v }
+        if let v = other.zIndex { out.zIndex = v }
+        if let v = other.pointerEvents { out.pointerEvents = v }
+        if let v = other.background {
+            out.apply(.material(nil))
+            out.apply(.background(v))
+        }
+        if let v = other.backgroundOverlay { out.backgroundOverlay = v }
+        if let v = other.backgroundGradient { out.backgroundGradient = v }
+        if let v = other.color { out.color = v }
+        if let v = other.borderColor { out.borderColor = v }
+        if let v = other.borderWidth { out.borderWidth = v }
+        if let v = other.borderStyle { out.borderStyle = v }
+        if let v = other.ruleBottom { out.ruleBottom = v }
+        if let v = other.ruleTop { out.ruleTop = v }
+        if let v = other.ruleStart { out.ruleStart = v }
+        if let v = other.radiusTopStart { out.radiusTopStart = v }
+        if let v = other.radiusTopEnd { out.radiusTopEnd = v }
+        if let v = other.radiusBottomStart { out.radiusBottomStart = v }
+        if let v = other.radiusBottomEnd { out.radiusBottomEnd = v }
+        if let v = other.cornerShape { out.cornerShape = v }
+        if let v = other.ring { out.ring = v }
+        if let v = other.focusRing { out.focusRing = v }
+        if let v = other.shadow { out.shadow = v }
+        if let v = other.opacity { out.opacity = v }
+        if let v = other.scale { out.scale = v }
+        if let v = other.rotate { out.rotate = v }
+        if let v = other.translateX { out.translateX = v }
+        if let v = other.translateY { out.translateY = v }
+        if let v = other.text { out.text = v }
+        if let v = other.font { out.font = v }
+        if let v = other.fontSize { out.fontSize = v }
+        if let v = other.leading { out.leading = v }
+        if let v = other.tracking { out.tracking = v }
+        if let v = other.weight { out.weight = v }
+        if let v = other.italic { out.italic = v }
+        if let v = other.uppercase { out.uppercase = v }
+        if let v = other.textAlign { out.textAlign = v }
+        if let v = other.textWrap { out.textWrap = v }
+        if let v = other.whitespace { out.whitespace = v }
+        if let v = other.overflowWrap { out.overflowWrap = v }
+        if let v = other.lineClamp { out.lineClamp = v }
+        if let v = other.numeric { out.numeric = v }
+        if let v = other.selectable { out.selectable = v }
+        if let v = other.stroke { out.stroke = v }
+        if let v = other.caretColor { out.caretColor = v }
+        if let v = other.placeholderColor { out.placeholderColor = v }
+        if let v = other.selectionBackground { out.selectionBackground = v }
+        if let v = other.selectionColor { out.selectionColor = v }
+        if let v = other.objectFit { out.objectFit = v }
+        if let v = other.objectPosition { out.objectPosition = v }
+        if let v = other.cursor { out.cursor = v }
+        if let v = other.transition { out.transition = v }
+        if let v = other.transitionEase { out.transitionEase = v }
+        if let v = other.hostMaterial { out.hostMaterial = v }
+        if let v = other.hoverEffect { out.hoverEffect = v }
+        if let v = other.focusEffectDisabled { out.focusEffectDisabled = v }
+        return out
+    }
+
+    /// The weight drawn: `weight` over regular.
+    public var fontWeight: Int {
+        weight ?? TesseraTheme.Font.weightRegular
+    }
+
+    /// The code step (`Font.monoStep`) or a recipe's `font == "mono"`: either draws in the system monospace, as
     /// the web's `font.mono` does.
     public var isMono: Bool { mono == true || (text ?? .body) == TesseraTheme.Font.monoStep }
 
@@ -36,20 +258,24 @@ extension TesseraTheme.Style {
         return UIFont(name: Inter.faceName(fontWeight), size: size) ?? .systemFont(ofSize: size, weight: weight)
     }
 
-    /// The kern between glyphs: the type step's, plus 0.05em when the recipe asks for `wider`.
+    /// The kern between glyphs: the type step's, plus 0.05em when the recipe asks for `wider`, or explicit points.
     public func tracking(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
         let metrics = TesseraTheme.text(text ?? .body, sizeClass)
-        let wider: TesseraTheme.Tracking? = tracking
-        return metrics.tracking + (wider == .wider ? 0.05 * metrics.size : 0)
+        switch tracking {
+        case .wider: return metrics.tracking + 0.05 * metrics.size
+        case .points(let value): return value
+        case nil: return metrics.tracking
+        }
     }
 
     /// The line box: `leading` when the recipe sets one, else the type step's line height.
     public func lineHeight(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
-        leading ?? TesseraTheme.text(text ?? .body, sizeClass).lineHeight
+        let metrics = TesseraTheme.text(text ?? .body, sizeClass)
+        return leading?.resolved(fontSize: metrics.size) ?? metrics.lineHeight
     }
 
     /// The lines a text may take: one when it truncates or never wraps, else `lineClamp` (nil: any).
-    public var lineLimit: Int? { truncate == true || nowrap == true ? 1 : lineClamp }
+    public var lineLimit: Int? { (self.truncate == true || self.nowrap == true) ? 1 : lineClamp }
 
     /// The axes `overflow` scrolls (`scrollX`, `scrollY`, `scroll`), nil when the recipe leaves it to the view.
     public var scrollAxes: Axis.Set? {
@@ -96,20 +322,26 @@ extension TesseraTheme.Style {
         cornerShape == .round ? .circular : .continuous
     }
 
-    /// The box's outline when `radiusTop` sets its two top corners apart from `radius` (a bar hanging
-    /// under an edge); nil for an even box, which stays a `RoundedRectangle`.
+    /// The box's outline when corners have different radii; nil for an even box, which stays a `RoundedRectangle`.
     var unevenShape: UnevenRoundedRectangle? {
-        guard let top = radiusTop else { return nil }
-        let rest = min(radius ?? 0, 1000)
+        let tl = min(radiusTopStart ?? 0, 1000)
+        let tr = min(radiusTopEnd ?? 0, 1000)
+        let bl = min(radiusBottomStart ?? 0, 1000)
+        let br = min(radiusBottomEnd ?? 0, 1000)
+        guard !(tl == tr && tr == bl && bl == br) else { return nil }
         return UnevenRoundedRectangle(
-            topLeadingRadius: min(top, 1000), bottomLeadingRadius: rest, bottomTrailingRadius: rest,
-            topTrailingRadius: min(top, 1000), style: roundedCornerStyle)
+            topLeadingRadius: tl, bottomLeadingRadius: bl, bottomTrailingRadius: br,
+            topTrailingRadius: tr, style: roundedCornerStyle)
     }
 
     /// A border's stroke: solid, or for `borderStyle` `dashed` three widths on and three off, as
     /// browsers draw a CSS dashed border.
     func borderStroke(_ width: CGFloat) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, dash: borderStyle == .dashed ? [3 * width, 3 * width] : [])
+        switch borderStyle {
+        case .dashed: StrokeStyle(lineWidth: width, dash: [3 * width, 3 * width])
+        case .dash(let on, let off): StrokeStyle(lineWidth: width, dash: [on, off])
+        case .solid, nil: StrokeStyle(lineWidth: width)
+        }
     }
 }
 
@@ -200,7 +432,7 @@ private struct HzBoxModifier: ViewModifier {
             .padding(.trailing, style.paddingEnd ?? style.paddingX ?? 0)
             .padding(.top, style.paddingTop ?? style.paddingY ?? 0)
             .padding(.bottom, style.paddingBottom ?? style.paddingY ?? 0)
-            .frame(minWidth: style.minWidth, minHeight: style.minHeight)
+            .frame(minWidth: style.minWidth?.pointsValue, minHeight: style.minHeight?.pointsValue)
             .frame(maxWidth: style.fill == true ? .infinity : nil, alignment: .leading)
             .background {
                 ZStack {
@@ -213,7 +445,7 @@ private struct HzBoxModifier: ViewModifier {
                     }
                 }
             }
-            .overlay { if let ring = style.ring { shape.strokeBorder(ring.color(for: surface), lineWidth: 1) } }
+            .overlay { if let ring = style.ring { shape.strokeBorder(ring.color.color(for: surface), lineWidth: ring.width) } }
             .overlay(alignment: .top) {
                 if let ruleTop = style.ruleTop { Rectangle().fill(ruleTop.color(for: surface)).frame(height: 1) }
             }

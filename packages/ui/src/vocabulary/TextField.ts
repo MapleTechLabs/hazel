@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/vocabulary/TextField"
+export * from "@mapletechlabs/tessera/ui/vocabulary/TextField"

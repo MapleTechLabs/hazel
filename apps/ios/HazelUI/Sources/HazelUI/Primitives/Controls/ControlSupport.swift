@@ -53,11 +53,11 @@ extension View {
             .opacity(style.opacity ?? 1)
     }
 
-    /// A shadow token (`TesseraTheme.shadows`): outer shadows behind the box, masked off its inside so a
+    /// A shadow pair (`TesseraTheme.ShadowPair`): outer shadows behind the box, masked off its inside so a
     /// clear box shows none through it; inset ones as the band an unblurred offset leaves inside.
-    @ViewBuilder func hzShadow(_ name: String?, _ shape: RoundedRectangle, _ scheme: ColorScheme) -> some View {
-        if let name, let set = TesseraTheme.shadows[name] {
-            let layers = scheme == .dark ? set.dark : set.light
+    @ViewBuilder func hzShadow(_ pair: TesseraTheme.ShadowPair?, _ shape: RoundedRectangle, _ scheme: ColorScheme) -> some View {
+        if let pair {
+            let layers = scheme == .dark ? pair.dark : pair.light
             background {
                 ZStack {
                     ForEach(Array(layers.enumerated()).filter { !$0.element.inset }, id: \.offset) { _, s in
@@ -77,6 +77,12 @@ extension View {
         } else {
             self
         }
+    }
+
+    /// A shadow token (`TesseraTheme.shadows`) by name.
+    @ViewBuilder func hzShadow(_ name: String?, _ shape: RoundedRectangle, _ scheme: ColorScheme) -> some View {
+        let pair = name.flatMap { TesseraTheme.shadows[$0] }.map { TesseraTheme.ShadowPair(light: $0.light, dark: $0.dark) }
+        hzShadow(pair, shape, scheme)
     }
 
     /// The web's focus outline on a text control: 2pt of `ring` at 70%, just outside the box.

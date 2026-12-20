@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/vocabulary/options"
+export * from "@mapletechlabs/tessera/ui/vocabulary/options"

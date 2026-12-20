@@ -1,9 +1,15 @@
 import { expectedCases, checkMatrix } from "../../scripts/fixture-matrix.ts"
 import { webShotName } from "../../scripts/shoot.ts"
 import { Renderer } from "@effect/ui"
-import { Effect } from "effect"
+import { Effect, Result } from "effect"
 import { describe, expect, it } from "vitest"
-import { makeNativeHost, profileFrom, obligations } from "../native/host.ts"
+import {
+	NativeHost,
+	nativeHostTestLayer,
+	NativeTestHarness,
+	profileFrom,
+	obligations,
+} from "../native/host.ts"
 import { Tree } from "../native/tree.ts"
 import type { Batch } from "../native/wire.ts"
 import { isTagKey, tagKeys, tags } from "../vocabulary/spec.ts"
@@ -18,22 +24,23 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 /** A tree's outline with node ids taken out: structure, props, text and events only. */
 const outlineOf = (batches: ReadonlyArray<Batch>) => {
 	const tree = new Tree()
-	for (const batch of batches) tree.apply(batch)
+	for (const batch of batches) Result.getOrThrow(tree.applyResult(batch))
 	return tree.outline().map((line) => line.replace(/#\d+/, ""))
 }
 
 /** What the native host really sends for a case's tree, mounted through Effect UI. */
-const hosted = (root: (typeof cases)[number]["root"]) => {
-	const sent: Array<Batch> = []
-	return Effect.gen(function* () {
-		const native = makeNativeHost((batch) => sent.push(batch), {
-			profile: profileFrom(Object.keys(obligations)),
-		})
-		yield* Renderer.mount(FixtureView, { root }, native.container).pipe(Effect.provide(native.layer))
+const hosted = (root: (typeof cases)[number]["root"]) =>
+	Effect.gen(function* () {
+		const native = yield* NativeHost
+		const harness = yield* NativeTestHarness
+		yield* Renderer.mount(FixtureView, { root }, native.container)
 		yield* Effect.promise(settle)
-		return [...sent]
-	}).pipe(Effect.scoped, Effect.runPromise)
-}
+		return yield* harness.peekBatches
+	}).pipe(
+		Effect.provide(nativeHostTestLayer({ profile: profileFrom(Object.keys(obligations)) })),
+		Effect.scoped,
+		Effect.runPromise,
+	)
 
 describe("conformance fixtures", () => {
 	it("exist for every public tag and ext, in a folder named for the tag", () => {

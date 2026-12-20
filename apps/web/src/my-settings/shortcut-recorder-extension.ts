@@ -12,7 +12,7 @@ import {
 	type Platform,
 } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { type Modifiers, ShortcutRecorderExtension } from "@hazel/shared-screens/my-settings/ShortcutRecorder"
-import { registerWebExtension } from "@hazel/ui/web/extensions"
+import { webExtension } from "@hazel/ui/web/extensions"
 import { Option } from "effect"
 
 type Props = typeof ShortcutRecorderExtension.props.Type
@@ -86,69 +86,72 @@ const cap = (document: Document, label: string, live: boolean) => {
 	return node
 }
 
-registerWebExtension(ShortcutRecorderExtension, (container, initial, send) => {
-	const document = container.ownerDocument
-	let props: Props = initial
-	let stop: (() => void) | null = null
+export const shortcutRecorderExtension = webExtension(
+	ShortcutRecorderExtension,
+	(container, initial, send) => {
+		const document = container.ownerDocument
+		let props: Props = initial
+		let stop: (() => void) | null = null
 
-	const button = document.createElement("button")
-	button.type = "button"
-	button.dataset.tsPart = "button"
-	container.replaceChildren(button)
-	button.addEventListener("click", () => send("press", {}))
+		const button = document.createElement("button")
+		button.type = "button"
+		button.dataset.tsPart = "button"
+		container.replaceChildren(button)
+		button.addEventListener("click", () => send("press", {}))
 
-	const listen = () => {
-		const window = document.defaultView
-		if (!props.recording || stop !== null || window === null) return
-		stop = listenForShortcut(
-			window,
-			props.platform,
-			(node) => node instanceof Node && button.contains(node),
-			{
-				held: (modifiers) => send("held", { modifiers }),
-				combo: (combo) => send("combo", { combo }),
-				cancel: () => send("cancel", {}),
-			},
-		)
-	}
-	const unlisten = () => {
-		stop?.()
-		stop = null
-	}
-
-	const draw = () => {
-		const { recording, caps, held, label } = props
-		button.toggleAttribute("data-selected", recording)
-		button.setAttribute("aria-label", label)
-		if (recording) button.setAttribute("aria-pressed", "true")
-		else button.removeAttribute("aria-pressed")
-		if (recording) {
-			const dot = partSpan(document, "dot")
-			const ping = partSpan(document, "dotPing")
-			ping.className = "motion-reduce:hidden"
-			dot.append(ping, partSpan(document, "dotCore"))
-			const hint = partSpan(document, "hint")
-			hint.append(dot, held.length === 0 ? "Press a shortcut" : "Now a key")
-			button.replaceChildren(...held.map((label) => cap(document, label, true)), hint)
-		} else if (caps.length === 0) {
-			button.replaceChildren(partSpan(document, "empty", "Not set"))
-		} else {
-			const keys = partSpan(document, "keys")
-			keys.append(...caps.map((label) => cap(document, label, false)))
-			button.replaceChildren(keys)
+		const listen = () => {
+			const window = document.defaultView
+			if (!props.recording || stop !== null || window === null) return
+			stop = listenForShortcut(
+				window,
+				props.platform,
+				(node) => node instanceof Node && button.contains(node),
+				{
+					held: (modifiers) => send("held", { modifiers }),
+					combo: (combo) => send("combo", { combo }),
+					cancel: () => send("cancel", {}),
+				},
+			)
 		}
-	}
+		const unlisten = () => {
+			stop?.()
+			stop = null
+		}
 
-	draw()
-	listen()
-	return {
-		update: (next) => {
-			const platformChanged = next.platform !== props.platform
-			props = next
-			if (!props.recording || platformChanged) unlisten()
-			listen()
-			draw()
-		},
-		dispose: unlisten,
-	}
-})
+		const draw = () => {
+			const { recording, caps, held, label } = props
+			button.toggleAttribute("data-selected", recording)
+			button.setAttribute("aria-label", label)
+			if (recording) button.setAttribute("aria-pressed", "true")
+			else button.removeAttribute("aria-pressed")
+			if (recording) {
+				const dot = partSpan(document, "dot")
+				const ping = partSpan(document, "dotPing")
+				ping.className = "motion-reduce:hidden"
+				dot.append(ping, partSpan(document, "dotCore"))
+				const hint = partSpan(document, "hint")
+				hint.append(dot, held.length === 0 ? "Press a shortcut" : "Now a key")
+				button.replaceChildren(...held.map((label) => cap(document, label, true)), hint)
+			} else if (caps.length === 0) {
+				button.replaceChildren(partSpan(document, "empty", "Not set"))
+			} else {
+				const keys = partSpan(document, "keys")
+				keys.append(...caps.map((label) => cap(document, label, false)))
+				button.replaceChildren(keys)
+			}
+		}
+
+		draw()
+		listen()
+		return {
+			update: (next) => {
+				const platformChanged = next.platform !== props.platform
+				props = next
+				if (!props.recording || platformChanged) unlisten()
+				listen()
+				draw()
+			},
+			dispose: unlisten,
+		}
+	},
+)

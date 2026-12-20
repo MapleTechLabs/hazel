@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/overlays/wave"
+export * from "@mapletechlabs/tessera/ui/web/primitives/overlays/wave"

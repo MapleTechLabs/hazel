@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/vocabulary/index"
+export * from "@mapletechlabs/tessera/ui/vocabulary/index"

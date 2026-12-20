@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/icons"
+export * from "@mapletechlabs/tessera/ui/web/icons"

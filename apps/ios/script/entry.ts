@@ -25,7 +25,12 @@ import {
 import { CallVideo } from "../../shared-screens/src/voice/video"
 import { HtmlRender } from "../../../packages/ui/src/extensions/HtmlRender"
 import { GifPicker } from "../../../packages/ui/src/extensions/GifPicker"
-import { makeNativeHost, profileFrom, linkExtensions } from "../../../packages/ui/src/native/host.ts"
+import {
+	NativeHost,
+	nativeHostLayer,
+	NativeTransport,
+	profileFrom,
+} from "../../../packages/ui/src/native/host.ts"
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { signOutJsc } from "./auth"
 import { installDemo } from "./demo"
@@ -50,12 +55,12 @@ if (__HAZEL_DEMO__) installDemo()
 
 // These are the system controls the bundled HazelUI implements. Other adaptive requests keep their skin.
 const extensions = [HtmlRender, GifPicker, CallVideo]
-linkExtensions("ios", extensions, __native.providers)
-const native = makeNativeHost((batch) => __native.post(JSON.stringify(batch)), {
+const nativeLayer = nativeHostLayer({
 	profile: profileFrom(__native.features ?? []),
 	extensions,
+	installedExtensions: { platform: "ios", providers: __native.providers },
 	systemControls: ["navigation", "screen", "tabBar", "toggle", "sheet"],
-})
+}).pipe(Layer.provide(NativeTransport.make((batch) => __native.post(JSON.stringify(batch)))))
 
 /** The install the app runs against (fixed for a run: another install restarts the script). */
 const installOf = () => {
@@ -77,11 +82,14 @@ const LINK_PREVIEW_URL = "https://link-preview.hazel.sh"
 
 /** The one shell, on `host`: signed in or not, the gate (`app/gate`) decides what it shows. */
 const mountShell = (host: Effect.Success<ReturnType<typeof makePhoneHost>>) =>
-	Renderer.mount(
-		PhoneShell,
-		{ install: installOf(), systemRings: appShell().voice?.systemRings ?? false },
-		native.container,
-	).pipe(Effect.provide(host))
+	Effect.gen(function* () {
+		const native = yield* NativeHost
+		return yield* Renderer.mount(
+			PhoneShell,
+			{ install: installOf(), systemRings: appShell().voice?.systemRings ?? false },
+			native.container,
+		).pipe(Effect.provide(host))
+	})
 
 /**
  * Ends the session and starts the script over, at the sign-in screen: the device's push
@@ -254,6 +262,56 @@ const confirmUser = (
 	})
 
 const program = Effect.gen(function* () {
+	const native = yield* NativeHost
+	Object.assign(globalThis, {
+		__hazel: {
+			version: WIRE_VERSION,
+			// Swift's inbound messages: events, and the replies to `Tessera.Host` commands (focus, scrollTo).
+			receive: (json: string) => {
+				Effect.runSync(
+					native
+						.receive(json)
+						.pipe(
+							Effect.catch((error) =>
+								Effect.sync(() => console.error(`[hazel] wire: ${error.message}`)),
+							),
+						),
+				)
+			},
+			receiveMany: (json: string) => {
+				Effect.runSync(
+					native
+						.receiveMany(json)
+						.pipe(
+							Effect.catch((error) =>
+								Effect.sync(() => console.error(`[hazel] wire: ${error.message}`)),
+							),
+						),
+				)
+			},
+			fire: (id: number, event: string, payload: string) =>
+				// SAFETY: the shell sends `payload` as JSON.stringify of a plain object (`TreeHost`).
+				Effect.runSync(native.fire(id, event, JSON.parse(payload) as Json)),
+			/** An in-app path from the host: a tapped link, a push, a deep link. */
+			openPath: (path: string) => {
+				console.log(`[hazel] open ${path}`)
+				navigation.intend(ShellIntent.Open({ href: path }))
+			},
+			/** A call the host asks to join: one tapped in the phone's Recents (CallKit). */
+			joinCall: (channelId: string, name: string) => {
+				console.log(`[hazel] join call ${channelId}`)
+				hostJoin(channelId, name)
+			},
+			/**
+			 * The call in `channelId` was hung up in the system's call screen (or its answered ring was,
+			 * before the join finished): the app's call leaves it.
+			 */
+			leaveCall: (channelId: string) => {
+				console.log(`[hazel] leave call ${channelId}`)
+				hostLeave(channelId)
+			},
+		},
+	})
 	mark("evaluated")
 	console.log(`[hazel] shims installed: ${shimmed.join(", ") || "none"}`)
 	const controls = yield* NativeSessionControls
@@ -280,7 +338,7 @@ program.pipe(
 	Effect.provide(
 		Layer.mergeAll(
 			Layer.mergeAll(ClientData.layer, HazelRpcLayer).pipe(Layer.provideMerge(PlatformJsc)),
-			native.layer,
+			nativeLayer,
 			// The pages' session-long store (onboarding's answers): the app's memory, which an OAuth
 			// round trip never reloads here.
 			KeyValueStore.layerMemory,
@@ -290,33 +348,3 @@ program.pipe(
 	Effect.tapCause((cause) => Effect.sync(() => console.error(`[hazel] failed: ${String(cause)}`))),
 	Effect.runFork,
 )
-
-Object.assign(globalThis, {
-	__hazel: {
-		version: WIRE_VERSION,
-		// Swift's inbound messages: events, and the replies to `Tessera.Host` commands (focus, scrollTo).
-		receive: native.receive,
-		receiveMany: native.receiveMany,
-		fire: (id: number, event: string, payload: string) =>
-			// SAFETY: the shell sends `payload` as JSON.stringify of a plain object (`TreeHost`).
-			native.fire(id, event, JSON.parse(payload) as Json),
-		/** An in-app path from the host: a tapped link, a push, a deep link. */
-		openPath: (path: string) => {
-			console.log(`[hazel] open ${path}`)
-			navigation.intend(ShellIntent.Open({ href: path }))
-		},
-		/** A call the host asks to join: one tapped in the phone's Recents (CallKit). */
-		joinCall: (channelId: string, name: string) => {
-			console.log(`[hazel] join call ${channelId}`)
-			hostJoin(channelId, name)
-		},
-		/**
-		 * The call in `channelId` was hung up in the system's call screen (or its answered ring was,
-		 * before the join finished): the app's call leaves it.
-		 */
-		leaveCall: (channelId: string) => {
-			console.log(`[hazel] leave call ${channelId}`)
-			hostLeave(channelId)
-		},
-	},
-})

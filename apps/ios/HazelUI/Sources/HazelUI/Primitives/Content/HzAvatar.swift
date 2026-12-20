@@ -119,7 +119,7 @@ struct AvatarFace: View {
             shape.fill(style.background?.color ?? .clear)
             // CSS draws the border outermost and an inset ring just inside it.
             let border = style.borderColor == nil ? 0 : (style.borderWidth ?? 1)
-            if let ring = style.ring { shape.inset(by: border).strokeBorder(ring.color, lineWidth: 1) }
+            if let ring = style.ring { shape.inset(by: border).strokeBorder(ring.color.color, lineWidth: ring.width) }
             if let color = style.borderColor { shape.strokeBorder(color.color, lineWidth: border) }
             if let glyph { HazelIcon(name: glyph, size: side).foregroundStyle(style.color?.color ?? Color.primary) }
         }

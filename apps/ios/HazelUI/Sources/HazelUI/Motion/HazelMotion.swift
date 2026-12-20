@@ -26,7 +26,7 @@ public enum HazelMotion {
         sizeClass: TesseraTheme.SizeClass = .compact, options: [String: String] = [:],
         index: Int = 0, count: Int = 1
     ) -> Spec? {
-        guard let use = TesseraTheme.Motion.binding(tag, trigger, part: part, backdrop: backdrop, options: options)
+        guard let use = TesseraTheme.Motion.binding(.primitive(tag), trigger, part: part, backdrop: backdrop, options: options)
         else { return nil }
         let spec = sizeClass == .regular ? use.regular ?? use.motion : use.motion
         let shift = use.stagger * Double(use.staggerAhead ? index + 1 - count : index)

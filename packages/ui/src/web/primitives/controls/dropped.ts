@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/controls/dropped"
+export * from "@mapletechlabs/tessera/ui/web/primitives/controls/dropped"

@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/native/host"
+export * from "@mapletechlabs/tessera/ui/native/host"

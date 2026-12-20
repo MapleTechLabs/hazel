@@ -282,7 +282,8 @@ private extension TesseraTheme.Style {
     /// The box's layout without its fill, border, shadow or opacity: what glass draws instead.
     var glassBare: Self {
         var bare = self
-        bare.background = nil
+        bare.apply(.material(nil))
+        bare.apply(.background(nil))
         bare.shadow = nil
         bare.borderColor = nil
         bare.opacity = nil

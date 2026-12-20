@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /** Lane W2b: `ts:statTile`: value, delta, definition, the link, loading and empty. */
-import { describe, expect, it } from "vitest"
-import { create, type Primitive } from "../../../primitives.ts"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { create, hazelIconsLayer, type Primitive } from "../../../primitives.ts"
 import type { Plain } from "../../define.ts"
 
 const mount = (props: Readonly<Record<string, Plain>>) => {
@@ -33,14 +34,24 @@ describe("ts:statTile", () => {
 		expect(part(node, "link")).toBeNull()
 	})
 
-	it("draws a falling delta with the arrow glyph, turned over by its trend", () => {
-		const { node } = mount({ label: "MRR", value: "$1", delta: "2%", trend: "down", deltaTone: "danger" })
-		// No `arrow-down` glyph exists: an unknown name would draw an empty box.
-		expect(part(node, "delta")?.querySelector("svg path")).not.toBeNull()
-		expect(node.dataset.trend).toBe("down")
-		const css = [...document.querySelectorAll("style")].map((style) => style.textContent).join("\n")
-		expect(css).toContain('[data-trend="down"] > [data-ts-part="footer"] > [data-ts-part="delta"] > svg')
-	})
+	it.effect("draws a falling delta with the arrow glyph, turned over by its trend", () =>
+		Effect.sync(() => {
+			const { node } = mount({
+				label: "MRR",
+				value: "$1",
+				delta: "2%",
+				trend: "down",
+				deltaTone: "danger",
+			})
+			// No `arrow-down` glyph exists: an unknown name would draw an empty box.
+			expect(part(node, "delta")?.querySelector("svg path")).not.toBeNull()
+			expect(node.dataset.trend).toBe("down")
+			const css = [...document.querySelectorAll("style")].map((style) => style.textContent).join("\n")
+			expect(css).toContain(
+				'[data-trend="down"] > [data-ts-part="footer"] > [data-ts-part="delta"] > svg',
+			)
+		}).pipe(Effect.provide(hazelIconsLayer())),
+	)
 
 	it("draws a flat delta without an arrow", () => {
 		const { node } = mount({ label: "Seats", value: "12", delta: "0%" })

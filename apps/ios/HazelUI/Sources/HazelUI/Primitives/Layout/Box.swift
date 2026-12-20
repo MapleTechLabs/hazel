@@ -36,9 +36,9 @@ extension View {
         modifier(BorderModifier(style: style))
     }
 
-    /// A style's named shadow (`TesseraTheme.shadows`), cast by its background shape; inset layers are skipped.
+    /// A style's shadow (`TesseraTheme.ShadowPair`), cast by its background shape; inset layers are skipped.
     func hzShadow(_ style: TesseraTheme.Style) -> some View {
-        modifier(ShadowModifier(name: style.shadow, radius: style.radius ?? 0, background: style.background))
+        modifier(ShadowModifier(shadow: style.shadow, radius: style.radius ?? 0, background: style.background))
     }
 
     /// Full width with leading content, when `on` (a block in a column). The block is exactly the
@@ -127,7 +127,9 @@ private struct BorderModifier: ViewModifier {
                 let even = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: style.roundedCornerStyle)
                 if let uneven = style.unevenShape {
                     uneven.strokeBorder(resolved, style: style.borderStroke(width))
-                } else if style.borderStyle == .dashed {
+                } else if case .dashed = style.borderStyle {
+                    even.strokeBorder(resolved, style: style.borderStroke(width))
+                } else if case .dash = style.borderStyle {
                     even.strokeBorder(resolved, style: style.borderStroke(width))
                 } else {
                     even.strokeBorder(resolved, lineWidth: width)
@@ -140,14 +142,14 @@ private struct BorderModifier: ViewModifier {
 }
 
 private struct ShadowModifier: ViewModifier {
-    let name: String?
+    let shadow: TesseraTheme.ShadowPair?
     let radius: CGFloat
     let background: TesseraTheme.ThemedColor?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.tesseraSurface) private var surface
 
     func body(content: Content) -> some View {
-        let layers = name.flatMap { TesseraTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
+        let layers = shadow.map { scheme == .dark ? $0.dark : $0.light } ?? []
         let outer = layers.filter { !$0.inset }
         content.background {
             ZStack {

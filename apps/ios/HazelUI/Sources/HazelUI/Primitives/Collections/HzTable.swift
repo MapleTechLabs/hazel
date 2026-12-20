@@ -385,7 +385,7 @@ struct TableCheck: View {
             HStack(spacing: TableMetrics.space("2")) {
                 ZStack {
                     shape.fill((box.background ?? TesseraTheme.Colors.clear).color)
-                    shape.strokeBorder((box.ring ?? TesseraTheme.Colors.input).color, lineWidth: 1)
+                    shape.strokeBorder((box.ring?.color ?? TesseraTheme.Colors.input).color, lineWidth: box.ring?.width ?? 1)
                     if value != .off {
                         HazelIcon(name: value == .mixed ? "minus" : "check", size: mark.size ?? 16)
                             .foregroundStyle((box.color ?? TesseraTheme.Colors.primaryFg).color)

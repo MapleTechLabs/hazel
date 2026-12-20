@@ -5,5 +5,7 @@
 import { type Effect, Layer } from "effect"
 import * as WebHost from "./host.ts"
 
-export const withWebHost = <A, E, R>(mounting: Effect.Effect<A, E, R>) =>
-	Layer.effectDiscard(mounting).pipe(Layer.provide(WebHost.layer()))
+export const withWebHost = <A, E, R>(
+	mounting: Effect.Effect<A, E, R>,
+	options?: WebHost.HazelWebHostOptions,
+) => Layer.effectDiscard(mounting).pipe(Layer.provide(WebHost.layer(options)))

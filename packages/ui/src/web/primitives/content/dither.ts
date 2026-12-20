@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/content/dither"
+export * from "@mapletechlabs/tessera/ui/web/primitives/content/dither"

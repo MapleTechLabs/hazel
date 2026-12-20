@@ -182,7 +182,7 @@ struct ButtonFace: ButtonStyle {
                         ControlIcon(name: "close", size: TesseraTheme.space["3"] ?? 12, color: (remove.color ?? root.color)?.color ?? .primary)
                             .frame(
                                 width: TesseraTheme.space[face.sizeClass == .regular ? "7" : "10"] ?? 40,
-                                height: max(0, (root.minHeight ?? 32) - 2 * (root.borderWidth ?? 0)))
+                                height: max(0, (root.minHeight?.pointsValue ?? 32) - 2 * (root.borderWidth ?? 0)))
                             .overlay(alignment: .leading) {
                                 Rectangle().fill(TesseraTheme.Colors.border.color).frame(width: 1)
                             }

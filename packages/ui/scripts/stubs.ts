@@ -1,4 +1,4 @@
-import { primitives } from "@mapletechlabs/tessera/web/defaults"
+import { primitives } from "@mapletechlabs/tessera/ui/web/defaults"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { type Group, type TagKey, tagKeys, tags } from "../src/vocabulary/spec.ts"

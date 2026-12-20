@@ -89,7 +89,7 @@ private struct SectionHeader: View {
     /// The title's look when it is a disclosure, as the web renderer's `[data-collapsible]` rule.
     private static func collapsibleTitle(_ style: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = style
-        out.leading = TesseraTheme.space["5"]
+        out.leading = TesseraTheme.space["5"].map { .points($0) }
         out.color = TesseraTheme.Colors.mutedFg
         return out
     }

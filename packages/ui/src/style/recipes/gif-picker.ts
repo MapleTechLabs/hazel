@@ -1,4 +1,4 @@
-import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { hazelBuilder } from "@mapletechlabs/tessera/ui/hazel"
 import { alpha, px } from "@mapletechlabs/tessera/style"
 
 /** `GifPicker`: popover GIF search & picker panel (`packages/ui/src/web/primitives/overlays/gifPicker.ts`). */
@@ -230,7 +230,7 @@ export const gifPicker = hazelBuilder.defineRecipe({
 	},
 })
 
-export const gifRetryRole = hazelBuilder.skin(
+export const gifRetryRole = hazelBuilder.role(
 	"gifRetry",
 	{
 		height: "8",

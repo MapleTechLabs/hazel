@@ -251,7 +251,7 @@ private struct OptionFace: ButtonStyle {
             .padding(.vertical, option.paddingY ?? 0)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(shape.fill(option.background?.color ?? .clear))
-            .overlay { if let ring = option.ring { shape.strokeBorder(ring.color, lineWidth: 1) } }
+            .overlay { if let ring = option.ring { shape.strokeBorder(ring.color.color, lineWidth: ring.width) } }
             .contentShape(shape)
         }
 
@@ -263,7 +263,7 @@ private struct OptionFace: ButtonStyle {
                 Text(face.choice.label).hzText(option.merged(part("optionLabel")), face.sizeClass).lineLimit(1)
                 badge(part)
             }
-            .frame(minHeight: option.minHeight)
+            .frame(minHeight: option.minHeight?.pointsValue)
             .padding(.horizontal, option.paddingX ?? 0)
             .background(option.shape.fill(option.background?.color ?? .clear))
             .overlay {
@@ -283,7 +283,7 @@ private struct OptionFace: ButtonStyle {
             let size = box.size ?? 32
             return Circle()
                 .fill(face.choice.swatch.flatMap(Color.init(hex:)) ?? .clear)
-                .overlay { if let ring = box.ring { Circle().strokeBorder(ring.color, lineWidth: 1) } }
+                .overlay { if let ring = box.ring { Circle().strokeBorder(ring.color.color, lineWidth: ring.width) } }
                 .frame(width: size, height: size)
                 .padding(2)
                 .overlay { if face.on { Circle().strokeBorder(TesseraTheme.Colors.ring.color, lineWidth: 2).padding(-2) } }
@@ -298,7 +298,7 @@ private struct OptionFace: ButtonStyle {
             let invalid = face.invalid
             return ZStack {
                 shape.fill((invalid && face.on ? TesseraTheme.Colors.danger : box.background)?.color ?? .clear)
-                if let ring = invalid ? TesseraTheme.Colors.invalidBorder : box.ring {
+                if let ring = invalid ? TesseraTheme.Colors.invalidBorder : box.ring?.color {
                     shape.strokeBorder(ring.color, lineWidth: 1)
                 }
                 if face.multiple {
@@ -308,7 +308,7 @@ private struct OptionFace: ButtonStyle {
                 }
             }
             .frame(width: size, height: size)
-            .frame(minHeight: cell.minHeight)
+            .frame(minHeight: cell.minHeight?.pointsValue)
             .accessibilityHidden(true)
         }
 

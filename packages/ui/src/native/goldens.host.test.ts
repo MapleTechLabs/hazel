@@ -4,10 +4,10 @@
  * come out as that golden's batches; commands go through `Tessera.Host` and resolve on its replies.
  */
 import type { Renderer } from "@effect/ui"
-import { Effect, Exit, Fiber } from "effect"
+import { Effect, Fiber, Result } from "effect"
 import { describe, expect, it } from "vitest"
 import { Tessera } from "../vocabulary/index.ts"
-import { makeNativeHost, type NativeHost, type NativeNode } from "./host.ts"
+import { NativeHost, nativeHostTestLayer, type NativeNode, NativeTestHarness } from "./host.ts"
 import { Tree } from "./tree.ts"
 import type { Batch, Json, Op } from "./wire.ts"
 
@@ -22,7 +22,7 @@ const dispatch: Renderer.Dispatch = () => true
 const handlers = (names: ReadonlyArray<string>) => Object.fromEntries(names.map((name) => [name, name]))
 
 /** Plays one golden op as the renderer would call the host. */
-const play = (native: NativeHost, byId: Map<number, NativeNode>, op: Op) => {
+const play = (native: NativeHost["Service"], byId: Map<number, NativeNode>, op: Op) => {
 	const { host } = native
 	const at = (id: number) => (id === 0 ? native.container : byId.get(id)!)
 	switch (op[0]) {
@@ -66,119 +66,140 @@ const replayable = [
 ]
 
 describe("the native host emits the goldens", () => {
-	it.each(replayable)("%s", (file) => {
-		const sent: Array<Batch> = []
-		const native = makeNativeHost((batch) => sent.push(batch))
-		const byId = new Map<number, NativeNode>()
-		const tree = new Tree()
-		for (const step of golden(file).steps) {
-			for (const op of step.batch.ops) play(native, byId, op)
-			native.host.commit!()
-			const batch = sent.pop()
-			expect(batch).toEqual(step.batch)
-			tree.apply(batch!)
-			// Freed with Swift's tree: the host keeps only what is live (the root included).
-			expect(native.nodes.size).toBe(step.count)
-		}
+	it.each(replayable)("%s", async (file) => {
+		await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const harness = yield* NativeTestHarness
+			const byId = new Map<number, NativeNode>()
+			const tree = new Tree()
+			for (const step of golden(file).steps) {
+				for (const op of step.batch.ops) play(native, byId, op)
+				yield* native.flush
+				const batch = (yield* harness.takeBatches).at(-1)
+				expect(batch).toEqual(step.batch)
+				yield* tree.apply(batch!)
+				// Freed with Swift's tree: the host keeps only what is live (the root included).
+				expect(native.nodes.size).toBe(step.count)
+			}
+		}).pipe(Effect.provide(nativeHostTestLayer({ applyToTree: false })), Effect.scoped, Effect.runPromise)
 	})
 
-	it("drops a controlled value that goes back in revision, and an echo of the same pair", () => {
-		const sent: Array<Batch> = []
-		const native = makeNativeHost((batch) => sent.push(batch))
-		const field = native.host.createElement("ts:textField", {})
-		const value = (text: string, rev: number, edit: number) =>
-			native.host.setProp(field, "value", { text, rev, edit })
-		value("hel", 3, 0)
-		native.host.commit!()
-		value("he", 2, 0) // stale: an older field revision
-		value("hel", 3, 0) // a repeat
-		native.host.commit!()
-		value("", 1, 1) // a Model edit: `edit` moved on, so a lower `rev` is not stale
-		value("x", 9, 0) // older Model edit
-		native.host.commit!()
-		expect(sent.map((batch) => batch.ops)).toEqual([
-			[
-				["create", 1, "ts:textField"],
-				["props", 1, { value: { edit: 0, rev: 3, text: "hel" } }],
-			],
-			[["props", 1, { value: { edit: 1, rev: 1, text: "" } }]],
-		])
+	it("drops a controlled value that goes back in revision, and an echo of the same pair", async () => {
+		await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const harness = yield* NativeTestHarness
+			const field = native.host.createElement("ts:textField", {})
+			const value = (text: string, rev: number, edit: number) =>
+				native.host.setProp(field, "value", { text, rev, edit })
+			value("hel", 3, 0)
+			yield* native.flush
+			value("he", 2, 0) // stale: an older field revision
+			value("hel", 3, 0) // a repeat
+			yield* native.flush
+			value("", 1, 1) // a Model edit: `edit` moved on, so a lower `rev` is not stale
+			value("x", 9, 0) // older Model edit
+			yield* native.flush
+			const sent = yield* harness.peekBatches
+			expect(sent.map((batch) => batch.ops)).toEqual([
+				[
+					["create", 1, "ts:textField"],
+					["props", 1, { value: { edit: 0, rev: 3, text: "hel" } }],
+				],
+				[["props", 1, { value: { edit: 1, rev: 1, text: "" } }]],
+			])
+		}).pipe(Effect.provide(nativeHostTestLayer({ applyToTree: false })), Effect.scoped, Effect.runPromise)
 	})
 })
 
 describe("Tessera.Host commands", () => {
-	const mountCommands = () => {
-		const sent: Array<Batch> = []
-		const native = makeNativeHost((batch) => sent.push(batch))
-		const byId = new Map<number, NativeNode>()
-		const [mount] = golden("commands.json").steps
-		for (const op of mount!.batch.ops) play(native, byId, op)
-		native.host.commit!()
-		return { native, sent, field: byId.get(1)!, list: byId.get(2)! }
-	}
-	const run = <A, E>(native: NativeHost, effect: Effect.Effect<A, E, Tessera.Host>) =>
-		Effect.runFork(effect.pipe(Effect.provide(native.layer)))
-	const measure = (node: NativeNode) =>
-		Effect.gen(function* () {
-			return yield* (yield* Tessera.Host).measure(node)
-		})
-	const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+	const tick = Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 	it("send the commands golden and resolve on its replies", async () => {
-		const { native, sent, field, list } = mountCommands()
 		const commands = golden("commands.json")
-		expect(sent).toEqual([commands.steps[0]!.batch])
-		const fiber = run(
-			native,
-			Effect.gen(function* () {
-				const host = yield* Tessera.Host
-				return yield* Effect.all(
+		await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const harness = yield* NativeTestHarness
+			const host = yield* Tessera.Host
+			const byId = new Map<number, NativeNode>()
+			const [mount] = commands.steps
+			for (const op of mount!.batch.ops) play(native, byId, op)
+			yield* native.flush
+			const field = byId.get(1)!
+			const list = byId.get(2)!
+			expect(yield* harness.peekBatches).toEqual([commands.steps[0]!.batch])
+
+			const fiber = yield* Effect.forkChild(
+				Effect.all(
 					[
-						host.focus(field),
-						host.scrollTo(list, { key: "m42" }),
-						host.measure(field),
-						host.select(field, { start: 0, end: 3 }),
+						Effect.result(host.setFocus(field, true)),
+						Effect.result(host.scrollTo(list, { key: "m42" })),
+						Effect.result(host.measure(field)),
+						Effect.result(host.select(field, { start: 0, end: 3 })),
 					],
 					{ concurrency: "unbounded" },
-				)
-			}),
-		)
-		await tick()
-		// Outside a flush: sent on the host's own microtask, as one batch.
-		expect(sent[1]).toEqual(commands.steps[1]!.batch)
-		expect(native.pendingCommands()).toBe(4)
-		for (const { message } of commands.inbound ?? []) native.receive(JSON.stringify(message))
-		const exit = await Effect.runPromise(Fiber.await(fiber))
-		// The failed select is logged, not the screen's error; measure carries its rect.
-		expect(exit).toEqual(
-			Exit.succeed([undefined, undefined, { x: 16, y: 120.5, width: 370, height: 44 }, undefined]),
-		)
-		expect(native.pendingCommands()).toBe(0)
+				),
+			)
+			yield* tick
+			// Outside a flush: sent on the host's own microtask, as one batch.
+			expect((yield* harness.peekBatches)[1]).toEqual(commands.steps[1]!.batch)
+			expect(yield* native.pendingCommands).toBe(4)
+			for (const { message } of commands.inbound ?? []) yield* native.receive(JSON.stringify(message))
+			const [focusRes, scrollRes, measureRes, selectRes] = yield* Fiber.join(fiber)
+			// Golden reply for focus is `null` -> InvalidReceiptError; scrollTo succeeds; measure returns rect; select refused.
+			expect(Result.isFailure(focusRes)).toBe(true)
+			expect(Result.isSuccess(scrollRes)).toBe(true)
+			expect(measureRes).toEqual(Result.succeed({ x: 16, y: 120.5, width: 370, height: 44 }))
+			expect(Result.isFailure(selectRes)).toBe(true)
+			if (Result.isFailure(selectRes)) expect(selectRes.failure._tag).toBe("CommandRefusedError")
+			expect(yield* native.pendingCommands).toBe(0)
+		}).pipe(Effect.provide(nativeHostTestLayer({ applyToTree: false })), Effect.scoped, Effect.runPromise)
 	})
 
 	it("fail a measure on a removed node without sending it, and drop a late reply", async () => {
-		const { native, sent, field, list } = mountCommands()
-		native.host.remove(field)
-		native.host.commit!()
-		const removed = await Effect.runPromise(Fiber.await(run(native, measure(field))))
-		expect(Exit.isFailure(removed)).toBe(true)
+		await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const harness = yield* NativeTestHarness
+			const host = yield* Tessera.Host
+			const byId = new Map<number, NativeNode>()
+			const [mount] = golden("commands.json").steps
+			for (const op of mount!.batch.ops) play(native, byId, op)
+			yield* native.flush
+			const field = byId.get(1)!
+			const list = byId.get(2)!
 
-		const fiber = run(native, measure(list))
-		await tick()
-		const request = sent.at(-1)!.ops[0]!
-		expect(request).toEqual(["command", 1, list.id, "measure", null])
-		await Effect.runPromise(Fiber.interrupt(fiber))
-		expect(native.pendingCommands()).toBe(0)
-		// Nobody waits for it any more: ignored.
-		native.receive(JSON.stringify(["reply", 1, true, { x: 0, y: 0, width: 1, height: 1 }]))
+			native.host.remove(field)
+			yield* native.flush
+			const removed = yield* Effect.result(host.measure(field))
+			expect(Result.isFailure(removed)).toBe(true)
+			if (Result.isFailure(removed)) expect(removed.failure._tag).toBe("CommandRefusedError")
+
+			const fiber = yield* Effect.forkChild(host.measure(list))
+			yield* tick
+			const request = (yield* harness.peekBatches).at(-1)!.ops[0]!
+			expect(request).toEqual(["command", 1, list.id, "measure", null])
+			yield* Fiber.interrupt(fiber)
+			expect(yield* native.pendingCommands).toBe(0)
+			// Nobody waits for it any more: ignored.
+			yield* native.receive(JSON.stringify(["reply", 1, true, { x: 0, y: 0, width: 1, height: 1 }]))
+		}).pipe(Effect.provide(nativeHostTestLayer({ applyToTree: false })), Effect.scoped, Effect.runPromise)
 	})
 
-	it("die on a measure reply that is not a rect", async () => {
-		const { native, list } = mountCommands()
-		const fiber = run(native, measure(list))
-		await tick()
-		native.receive(JSON.stringify(["reply", 1, true, { x: 1 }]))
-		const exit = await Effect.runPromise(Fiber.await(fiber))
-		expect(Exit.hasDies(exit)).toBe(true)
+	it("fails with InvalidReceiptError on a measure reply that is not a rect", async () => {
+		await Effect.gen(function* () {
+			const native = yield* NativeHost
+			const host = yield* Tessera.Host
+			const byId = new Map<number, NativeNode>()
+			const [mount] = golden("commands.json").steps
+			for (const op of mount!.batch.ops) play(native, byId, op)
+			yield* native.flush
+			const list = byId.get(2)!
+
+			const fiber = yield* Effect.forkChild(Effect.result(host.measure(list)))
+			yield* tick
+			yield* native.receive(JSON.stringify(["reply", 1, true, { x: 1 }]))
+			const result = yield* Fiber.join(fiber)
+			expect(Result.isFailure(result)).toBe(true)
+			if (Result.isFailure(result)) expect(result.failure._tag).toBe("InvalidReceiptError")
+		}).pipe(Effect.provide(nativeHostTestLayer({ applyToTree: false })), Effect.scoped, Effect.runPromise)
 	})
 })

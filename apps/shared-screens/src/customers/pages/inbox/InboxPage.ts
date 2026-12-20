@@ -233,13 +233,13 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/inbox/Foc
 					const node = yield* refs.lookup(SearchRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (Option.isSome(node)) {
-						const field = node.value as Tessera.HostNode
-						if (!host.focusChecked) yield* host.focus(field)
-						else {
-							const result = yield* host.focusChecked(field, true)
-							if (result.kind !== "applied")
-								yield* Effect.logWarning("Field focus " + result.kind)
-						}
+						yield* host
+							.setFocus(node.value as Tessera.HostNode, true)
+							.pipe(
+								Effect.catch((error) =>
+									Effect.logWarning(`Field focus ${error._tag}: ${error.message}`),
+								),
+							)
 					}
 					return Component.noop
 				})

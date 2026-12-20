@@ -6,8 +6,6 @@
  */
 import { Component } from "@effect/ui"
 import { makeVoiceStage } from "@hazel/shared-screens/voice/VoiceStage"
-// The tiles' pictures draw through this web extension.
-import "./video-extension"
 
 export const VoiceStage = makeVoiceStage(
 	Component.lazy("CallChatPanel", () =>

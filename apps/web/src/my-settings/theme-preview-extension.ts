@@ -12,7 +12,7 @@ import {
 	type ThemePreviewItem,
 	ThemePreviewExtension,
 } from "@hazel/shared-screens/my-settings/ThemePreview"
-import { registerWebExtension } from "@hazel/ui/web/extensions"
+import { webExtension } from "@hazel/ui/web/extensions"
 import { twMerge } from "tailwind-merge"
 import { brandPrimaryCss } from "~/lib/helper/generate-shades"
 
@@ -247,7 +247,7 @@ const remixCard = (document: Document, item: ThemePreviewItem, onSelect: () => v
 	return button
 }
 
-registerWebExtension(ThemePreviewExtension, (container, initial, send) => {
+export const themePreviewExtension = webExtension(ThemePreviewExtension, (container, initial, send) => {
 	const document = container.ownerDocument
 	// One native radio group per picker on a page; its kind names it.
 	const name = `theme-preview-${initial.kind}`

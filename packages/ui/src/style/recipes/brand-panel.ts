@@ -1,4 +1,4 @@
-import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { hazelBuilder } from "@mapletechlabs/tessera/ui/hazel"
 import { alpha, lit, px } from "@mapletechlabs/tessera/style"
 
 /** `BrandPanel`: auth/onboarding aside panel over seasonal artwork. */

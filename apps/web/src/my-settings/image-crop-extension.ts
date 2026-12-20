@@ -11,7 +11,7 @@ import {
 	displaySizeOf,
 	dragTo,
 } from "@hazel/shared-screens/my-settings/pages/profile/crop"
-import { registerWebExtension } from "@hazel/ui/web/extensions"
+import { webExtension } from "@hazel/ui/web/extensions"
 
 type Props = typeof ImageCropExtension.props.Type
 type Corner = "nw" | "ne" | "sw" | "se"
@@ -38,7 +38,7 @@ const div = (document: Document, className: string) => {
 	return node
 }
 
-registerWebExtension(ImageCropExtension, (container, initial, send) => {
+export const imageCropExtension = webExtension(ImageCropExtension, (container, initial, send) => {
 	const document = container.ownerDocument
 	const window = document.defaultView
 	let props: Props = initial

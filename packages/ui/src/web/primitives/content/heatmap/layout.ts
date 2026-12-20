@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/content/heatmap/layout"
+export * from "@mapletechlabs/tessera/ui/web/primitives/content/heatmap/layout"

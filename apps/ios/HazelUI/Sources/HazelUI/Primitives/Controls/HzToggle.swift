@@ -86,7 +86,7 @@ private struct ToggleFace: ToggleStyle {
                 let box = s["box"]!, size = box.size ?? 18
                 ZStack {
                     box.shape.fill(box.background?.color ?? .clear)
-                    if let ring = box.ring { box.shape.strokeBorder(ring.color, lineWidth: 1) }
+                    if let ring = box.ring { box.shape.strokeBorder(ring.color.color, lineWidth: ring.width) }
                     if mixed {
                         Capsule().fill(box.color?.color ?? .white)
                             .frame(width: (s["mark"]!.size ?? 16) * 0.7, height: 1.5)
@@ -96,7 +96,7 @@ private struct ToggleFace: ToggleStyle {
                     }
                 }
                 .frame(width: size, height: size)
-                .frame(minHeight: trackStyle.minHeight)
+                .frame(minHeight: trackStyle.minHeight?.pointsValue)
                 .accessibilityHidden(true)
             }
             words(text, s["label"]!, s["description"]!)
@@ -143,7 +143,7 @@ private struct ToggleFace: ToggleStyle {
             .padding(.vertical, track.paddingY ?? 0)
             .background(track.shape.fill(track.background?.color ?? .clear))
             // The track's edge (`ring`), inside it as the web's inset ring.
-            .overlay { if let ring = track.ring { track.shape.strokeBorder(ring.color, lineWidth: 1) } }
+            .overlay { if let ring = track.ring { track.shape.strokeBorder(ring.color.color, lineWidth: ring.width) } }
             .animation(controlAnimation(track, reduceMotion: reduceMotion), value: on)
     }
 }

@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/unique-id"
+export * from "@mapletechlabs/tessera/ui/web/unique-id"
