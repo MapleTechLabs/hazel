@@ -9,5 +9,5 @@ export {
 	hazelTokens,
 	hazelVocabularyEnums,
 	type TesseraTokenNames,
-} from "@mapletechlabs/tessera/hazel"
-export { hazelAppSystem, hazelSheets } from "./system.ts"
+} from "@mapletechlabs/tessera/ui/hazel"
+export { hazelAppSystem, hazelSheets, hazelStyleProgram } from "./system.ts"

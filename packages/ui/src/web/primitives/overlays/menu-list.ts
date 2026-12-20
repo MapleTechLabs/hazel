@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/overlays/menu-list"
+export * from "@mapletechlabs/tessera/ui/web/primitives/overlays/menu-list"

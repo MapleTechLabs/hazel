@@ -18,6 +18,7 @@ import {
 	Option,
 	PubSub,
 	Queue,
+	Result,
 	Schedule,
 	Schema,
 	Stream,
@@ -651,20 +652,25 @@ export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/Scro
 					const node = yield* refs.lookup(ListRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (center && attempt !== undefined) {
-						const result =
-							Option.isSome(node) && host.scrollToChecked
-								? yield* host.scrollToChecked(node.value as Tessera.HostNode, {
+						const result = Option.isSome(node)
+							? yield* Effect.result(
+									host.revealRow(node.value as Tessera.HostNode, {
 										key,
 										center: true,
-									})
-								: undefined
+									}),
+								)
+							: undefined
 						return MessageListMessage.ScrollFinished({
 							attempt,
 							key,
-							applied: result?.kind === "applied" && result.observed.key === key,
+							applied:
+								result !== undefined &&
+								Result.isSuccess(result) &&
+								result.success.key === key,
 						})
 					}
-					if (Option.isSome(node)) yield* host.scrollTo(node.value as Tessera.HostNode, { key })
+					if (Option.isSome(node))
+						yield* host.scrollTo(node.value as Tessera.HostNode, { key }).pipe(Effect.ignore)
 					return MessageListMessage.CompletedCommand()
 				})
 		}),
@@ -685,10 +691,12 @@ export class ScrollList extends Command.Service<ScrollList>()("hazel/chat/Scroll
 					const node = yield* refs.lookup(ListRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (Option.isSome(node))
-						yield* host.scrollTo(
-							node.value as Tessera.HostNode,
-							to === "end" ? { to: "end" } : { page: to },
-						)
+						yield* host
+							.scrollTo(
+								node.value as Tessera.HostNode,
+								to === "end" ? { to: "end" } : { page: to },
+							)
+							.pipe(Effect.ignore)
 					return MessageListMessage.CompletedCommand()
 				})
 		}),
@@ -820,7 +828,9 @@ export class SelectRowText extends Command.Service<SelectRowText>()("hazel/chat/
 					const node = yield* refs.lookup(ListRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (Option.isSome(node))
-						yield* host.scrollTo(node.value as Tessera.HostNode, { key, selectText: true })
+						yield* host
+							.scrollTo(node.value as Tessera.HostNode, { key, selectText: true })
+							.pipe(Effect.ignore)
 					return MessageListMessage.CompletedCommand()
 				})
 		}),

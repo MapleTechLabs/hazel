@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import type { Theme } from "@hazel/domain/models"
 import {
 	brandScale,
@@ -20,9 +21,9 @@ const TINT_PROPERTIES = ["--ink-h", "--ink-c", "--ink-lift"] as const
 export function applyBrandColor(hexColor: Theme.HexColor): void {
 	if (typeof document === "undefined") return
 	const scale = brandScale(hexColor)
-	if (scale === null) return
+	if (Option.isNone(scale)) return
 	const root = document.documentElement
-	for (const shade of SHADE_KEYS) root.style.setProperty(`--color-brand-${shade}`, scale[shade])
+	for (const shade of SHADE_KEYS) root.style.setProperty(`--color-brand-${shade}`, scale.value[shade])
 }
 
 /**

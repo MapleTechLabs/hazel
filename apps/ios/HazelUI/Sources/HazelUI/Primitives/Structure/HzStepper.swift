@@ -24,7 +24,7 @@ struct HzStepper: View {
                     step.shape
                         .fill((index < at ? TesseraTheme.Colors.primary : step.background ?? TesseraTheme.Colors.secondary).color)
                         .frame(idealWidth: label.isEmpty ? nil : 0, maxWidth: .infinity)
-                        .frame(height: step.minHeight ?? 4)
+                        .frame(height: step.minHeight?.pointsValue ?? 4)
                 }
             }
             .frame(maxWidth: track.fill == true ? .infinity : nil)

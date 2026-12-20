@@ -45,8 +45,8 @@ struct HzProgress: View {
                 }
                 // A meter is at least its recipe's width, and just that in a row; a bar there grows
                 // like a spacer.
-                .frame(minWidth: root.minWidth)
-                .frame(width: inRow && root.fill != true ? root.minWidth : nil)
+                .frame(minWidth: root.minWidth?.pointsValue)
+                .frame(width: inRow && root.fill != true ? root.minWidth?.pointsValue : nil)
                 .hzFillWidth(!inRow || root.fill == true)
             }
         }
@@ -68,10 +68,10 @@ struct HzProgress: View {
             let fraction = indeterminate ? 0.4 : min(1, max(0, value))
             Capsule()
                 .fill(tone?.color ?? .clear)
-                .frame(width: proxy.size.width * fraction, height: fill.minHeight ?? 6)
+                .frame(width: proxy.size.width * fraction, height: fill.minHeight?.pointsValue ?? 6)
                 .hzLoop("progress", part: "fill", running: indeterminate)
         }
-        .frame(height: track.minHeight ?? 6)
+        .frame(height: track.minHeight?.pointsValue ?? 6)
         .background(Capsule().fill(track.background?.color ?? .clear))
         .clipShape(Capsule())
     }

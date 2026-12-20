@@ -14,8 +14,6 @@ import { ProfilePage } from "@hazel/shared-screens/my-settings/pages/profile/Pro
 import { Layer } from "effect"
 import { clientData } from "~/db/client"
 import { ClientDataConfigWeb, SessionWeb } from "~/db/platform"
-import "../my-settings/image-crop-extension"
-import "../my-settings/shortcut-recorder-extension"
 import { avatarCropperLayer, imageUploadsLayer } from "./image-uploads"
 
 /** The shared API client on the web's fetch, server and session (the cookie, or the desktop app's bearer). */

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect, Result } from "effect"
 import { Tree } from "./tree.ts"
 import { decodeBatch, decodeInbound, describeInbound, describeOp, WireError } from "./wire.ts"
 
@@ -19,33 +20,49 @@ interface Step {
 }
 
 describe("wire goldens", () => {
-	it.each(streams)("%s decodes and applies as recorded", (file) => {
-		const golden = read(file) as {
-			steps: ReadonlyArray<Step>
-			inbound?: ReadonlyArray<{ message: unknown; decoded: string }>
-		}
-		const tree = new Tree()
-		for (const step of golden.steps) {
-			// From the file's bytes, as Swift reads them.
-			const batch = decodeBatch(
-				JSON.parse(new TextDecoder().decode(new TextEncoder().encode(JSON.stringify(step.batch)))),
-			)
-			expect(batch.ops.map(describeOp)).toEqual(step.ops)
-			tree.apply(batch)
-			expect(tree.outline()).toEqual(step.tree)
-			expect(tree.count).toBe(step.count)
-			expect([...tree.detached].sort()).toEqual(step.detached)
-		}
-		for (const { message, decoded } of golden.inbound ?? [])
-			expect(describeInbound(decodeInbound(message))).toBe(decoded)
-	})
+	for (const file of streams) {
+		it.effect(`${file} decodes and applies as recorded`, () =>
+			Effect.gen(function* () {
+				const golden = read(file) as {
+					steps: ReadonlyArray<Step>
+					inbound?: ReadonlyArray<{ message: unknown; decoded: string }>
+				}
+				const tree = new Tree()
+				for (const step of golden.steps) {
+					// From the file's bytes, as Swift reads them.
+					const batch = yield* decodeBatch(
+						JSON.parse(
+							new TextDecoder().decode(new TextEncoder().encode(JSON.stringify(step.batch))),
+						),
+					)
+					expect(batch.ops.map(describeOp)).toEqual(step.ops)
+					yield* tree.apply(batch)
+					expect(tree.outline()).toEqual(step.tree)
+					expect(tree.count).toBe(step.count)
+					expect([...tree.detached].sort()).toEqual(step.detached)
+				}
+				for (const { message, decoded } of golden.inbound ?? [])
+					expect(describeInbound(yield* decodeInbound(message))).toBe(decoded)
+			}),
+		)
+	}
 
-	it("refuses what Swift refuses", () => {
-		const { rejects } = read("rejects.json") as { rejects: ReadonlyArray<{ batch: unknown }> }
-		for (const { batch } of rejects) expect(() => decodeBatch(batch)).toThrow(WireError)
-	})
+	it.effect("refuses what Swift refuses", () =>
+		Effect.gen(function* () {
+			const { rejects } = read("rejects.json") as { rejects: ReadonlyArray<{ batch: unknown }> }
+			for (const { batch } of rejects) {
+				const result = yield* Effect.result(decodeBatch(batch))
+				expect(Result.isFailure(result)).toBe(true)
+				if (Result.isFailure(result)) expect(result.failure).toBeInstanceOf(WireError)
+			}
+		}),
+	)
 
-	it("rejects a batch out of sequence", () => {
-		expect(() => new Tree().apply({ v: 2, seq: 2, ops: [] })).toThrow(/out of order/)
-	})
+	it.effect("rejects a batch out of sequence", () =>
+		Effect.gen(function* () {
+			const result = yield* Effect.result(new Tree().apply({ v: 2, seq: 2, ops: [] }))
+			expect(Result.isFailure(result)).toBe(true)
+			if (Result.isFailure(result)) expect(result.failure.message).toMatch(/out of order/)
+		}),
+	)
 })

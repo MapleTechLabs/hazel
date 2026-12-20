@@ -14,6 +14,7 @@ import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { ChannelId } from "@hazel/schema"
 import { Tessera } from "@hazel/ui/vocabulary/index"
 import * as WebHost from "@hazel/ui/web/host"
+import { callVideoExtension } from "./video-extension"
 import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { publish } from "../root/bus"
@@ -498,7 +499,10 @@ const inCall = async (options: {
 		Layer.launch(
 			Layer.effectDiscard(
 				Renderer.mount(Fixture, { phone: options.phone }, container) as Effect.Effect<unknown>,
-			).pipe(Layer.provide(fixtureLayer(script)), Layer.provide(WebHost.layer())),
+			).pipe(
+				Layer.provide(fixtureLayer(script)),
+				Layer.provide(WebHost.layer({ extensions: [callVideoExtension] })),
+			),
 		),
 	)
 	stop = () => void Effect.runFork(Fiber.interrupt(fiber))

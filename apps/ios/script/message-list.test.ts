@@ -1,8 +1,8 @@
 import { Renderer } from "@effect/ui"
-import { makeNativeHost } from "@hazel/ui/native/host"
+import { NativeHost, nativeHostLayer, NativeTransport } from "@hazel/ui/native/host"
 import { Tree } from "@hazel/ui/native/tree"
 import { Tessera } from "@hazel/ui/vocabulary/index"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Result, Schema } from "effect"
 import { expect, it } from "vitest"
 import { ListRef, ScrollToRow } from "@hazel/shared-screens/chat/live"
 import { MessageListMessage as M } from "@hazel/shared-screens/chat/messages"
@@ -37,31 +37,43 @@ const Paging = Tessera.component({
 it.each([true, false])(
 	"commits a paged-in target before scrolling and settles a %s reply",
 	async (success) => {
+		const tree = new Tree()
+		const observed: Array<{ mounted: boolean; args: unknown }> = []
+		let nativeRef: NativeHost["Service"] | undefined
+		const hostLayer = nativeHostLayer().pipe(
+			Layer.provide(
+				NativeTransport.make((batch) => {
+					Result.getOrThrow(tree.applyResult(batch))
+					for (const op of batch.ops) {
+						if (op[0] !== "command" || op[3] !== "scrollTo") continue
+						observed.push({
+							mounted: tree.outline(op[2]).some((line) => line.includes('key="target"')),
+							args: op[4],
+						})
+						queueMicrotask(() => {
+							if (nativeRef === undefined) return
+							Effect.runSync(
+								nativeRef.receive(
+									JSON.stringify([
+										"reply",
+										op[1],
+										success,
+										success
+											? { key: "target", placement: "exact", delta: 0 }
+											: "missing row",
+									]),
+								),
+							)
+						})
+					}
+				}),
+			),
+		)
+		const layer = ScrollToRow.layer.pipe(Layer.provideMerge(hostLayer))
 		await Effect.gen(function* () {
-			const tree = new Tree()
-			const observed: Array<{ mounted: boolean; args: unknown }> = []
-			const native = makeNativeHost((batch) => {
-				tree.apply(batch)
-				for (const op of batch.ops) {
-					if (op[0] !== "command" || op[3] !== "scrollTo") continue
-					observed.push({
-						mounted: tree.outline(op[2]).some((line) => line.includes('key="target"')),
-						args: op[4],
-					})
-					queueMicrotask(() =>
-						native.receive(
-							JSON.stringify([
-								"reply",
-								op[1],
-								success,
-								success ? { key: "target", placement: "exact", delta: 0 } : "missing row",
-							]),
-						),
-					)
-				}
-			})
-			const layer = ScrollToRow.layer.pipe(Layer.provideMerge(native.layer))
-			const root = yield* Renderer.mount(Paging, {}, native.container).pipe(Effect.provide(layer))
+			const native = yield* NativeHost
+			nativeRef = native
+			const root = yield* Renderer.mount(Paging, {}, native.container)
 			yield* Effect.promise(async () => {
 				await expect.poll(() => tree.outline().join(" ")).toContain("waiting")
 			})
@@ -71,7 +83,7 @@ it.each([true, false])(
 				await expect.poll(() => tree.outline().join(" ")).toContain(success ? "landed" : "missed")
 			})
 			expect(observed).toEqual([{ mounted: true, args: { key: "target", center: true } }])
-			expect(native.pendingCommands()).toBe(0)
-		}).pipe(Effect.scoped, Effect.runPromise)
+			expect(yield* native.pendingCommands).toBe(0)
+		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 	},
 )

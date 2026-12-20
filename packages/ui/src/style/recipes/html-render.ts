@@ -1,4 +1,4 @@
-import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { hazelBuilder } from "@mapletechlabs/tessera/ui/hazel"
 import { alpha } from "@mapletechlabs/tessera/style"
 
 /** `HtmlRender`: sandboxed bot HTML render embed (inline + fullscreen). */

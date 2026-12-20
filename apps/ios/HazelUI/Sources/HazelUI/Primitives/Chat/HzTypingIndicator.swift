@@ -22,7 +22,7 @@ struct HzTypingIndicator: View {
                     .accessibilityHidden(true)
                 Text(label).hzText(root, sc)
             }
-            .frame(minHeight: root.minHeight)
+            .frame(minHeight: root.minHeight?.pointsValue)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.updatesFrequently)
             .onChange(of: label, initial: true) { _, now in

@@ -154,7 +154,7 @@ extension View {
                 if let border = style.borderColor { shape.strokeBorder(border.color, lineWidth: style.borderWidth ?? 1) }
             }
             // On the shape alone: a shadow on the whole panel would shadow every glyph inside it.
-            .background { shape.fill(style.background?.color ?? .clear).modifier(OverlayShadow(name: style.shadow)) }
+            .background { shape.fill(style.background?.color ?? .clear).modifier(OverlayShadow(shadow: style.shadow)) }
             .foregroundStyle(style.color?.color ?? Color.primary)
     }
 
@@ -171,13 +171,13 @@ extension View {
     }
 }
 
-/// A theme shadow (`TesseraTheme.shadows`) for the current scheme; inset layers have no SwiftUI form.
+/// A theme shadow (`TesseraTheme.ShadowPair`) for the current scheme; inset layers have no SwiftUI form.
 struct OverlayShadow: ViewModifier {
-    let name: String?
+    let shadow: TesseraTheme.ShadowPair?
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let layers = name.flatMap { TesseraTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
+        let layers = shadow.map { scheme == .dark ? $0.dark : $0.light } ?? []
         layers.filter { !$0.inset }.reduce(AnyView(content)) { view, shadow in
             AnyView(view.shadow(color: Color(uiColor: shadow.color.uiColor), radius: shadow.blur / 2, x: shadow.x, y: shadow.y))
         }

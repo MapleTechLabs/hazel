@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/list/runtime"
+export * from "@mapletechlabs/tessera/ui/web/primitives/list/runtime"

@@ -9,13 +9,13 @@
  */
 import type { GifItem } from "../../../extensions/GifPicker.ts"
 import { GifPicker } from "../../../extensions/GifPicker.ts"
-import { registerWebExtension } from "../../extensions.ts"
+import { webExtension } from "../../extensions.ts"
 import { focusElement } from "../../focus/focusable.ts"
 import { trackPlacement } from "../../focus/position.ts"
 import { makePopoverPanel } from "../../focus/surface.ts"
 import { glyph } from "../../icons.ts"
 import { flag, part } from "../define.ts"
-import { gridStep, openerRect } from "@mapletechlabs/tessera/web/primitives/overlays/emojiPicker"
+import { gridStep, openerRect } from "@mapletechlabs/tessera/ui/web/primitives/overlays/emojiPicker"
 import { controlledOverlay } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
 
@@ -48,7 +48,7 @@ const textPart = (document: Document, tagName: string, name: string, text: strin
 	return node
 }
 
-registerWebExtension(GifPicker, (container, initial, send) => {
+export const extension = webExtension(GifPicker, (container, initial, send) => {
 	const document = container.ownerDocument
 	ensureCss(document)
 	const panel = makePopoverPanel(part(document, "div", "gifPanel"))

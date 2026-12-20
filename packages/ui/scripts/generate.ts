@@ -1,9 +1,10 @@
+import { Effect } from "effect"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { hazelSheets, hazelVocabularyEnums } from "../src/style/system.ts"
+import { hazelAppSystem, hazelStyleProgram, hazelVocabularyEnums } from "../src/style/system.ts"
 import { DEFAULT_THEME_CUSTOMIZATION, resolveTheme } from "../src/theme.ts"
-import { generateCss } from "./css.ts"
-import { generateSwift, type SwiftGenerateOptions } from "./swift.ts"
+import { emitCss } from "./css.ts"
+import { emitSwift, type SwiftGenerateOptions } from "./swift.ts"
 import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
 
 /**
@@ -17,21 +18,21 @@ const generatedDir = resolve(import.meta.dirname, "../src/style/generated")
 export const swiftOptions: SwiftGenerateOptions = {
 	namespace: "TesseraTheme",
 	vocabularyEnums: hazelVocabularyEnums,
-	defaultPalette: resolveTheme(DEFAULT_THEME_CUSTOMIZATION, hazelSheets.graph.rootTokens),
+	defaultPalette: resolveTheme(DEFAULT_THEME_CUSTOMIZATION, hazelAppSystem.tokens),
 	appleTarget: "compat",
 }
 
-export const outputs = (): ReadonlyArray<{ readonly path: string; readonly content: string }> => {
-	const css = generateCss(hazelSheets)
-	const swift = generateSwift(hazelSheets, swiftOptions)
+export const outputs = Effect.gen(function* () {
+	const css = yield* emitCss()
+	const swift = yield* emitSwift(swiftOptions)
 	return [
 		{ path: resolve(generatedDir, "tokens.css"), content: css },
 		{ path: resolve(generatedDir, "Theme.swift"), content: swift },
 		// HazelUI's own copies: the theme its primitives read, and the tag-to-view registry.
 		{ path: resolve(hazelUI, "Theme/TesseraTheme.generated.swift"), content: swift },
 		{ path: resolve(hazelUI, "Primitives/Registry.generated.swift"), content: generateSwiftRegistry() },
-	]
-}
+	] as const
+}).pipe(Effect.provide(hazelStyleProgram))
 
 const read = (path: string) => {
 	try {
@@ -42,21 +43,19 @@ const read = (path: string) => {
 }
 
 /** The generated files whose content on disk differs from what the sources produce now. */
-export const staleOutputs = (): ReadonlyArray<string> =>
-	outputs()
-		.filter((output) => read(output.path) !== output.content)
-		.map((output) => output.path)
+export const staleOutputs = outputs.pipe(
+	Effect.map((list) =>
+		list.filter((output) => read(output.path) !== output.content).map((output) => output.path),
+	),
+)
 
 if (import.meta.main) {
 	if (process.argv.includes("--check")) {
-		const stale = staleOutputs()
+		const stale = Effect.runSync(staleOutputs)
 		for (const path of stale) console.error(`stale: ${path}`)
 		process.exit(stale.length === 0 ? 0 : 1)
 	}
-	for (const output of outputs()) writeFileSync(output.path, output.content)
-	console.log(
-		outputs()
-			.map((output) => output.path)
-			.join("\n"),
-	)
+	const generated = Effect.runSync(outputs)
+	for (const output of generated) writeFileSync(output.path, output.content)
+	console.log(generated.map((output) => output.path).join("\n"))
 }

@@ -28,7 +28,7 @@ struct HzAvatarStack: View {
         return HStack(alignment: .center, spacing: 0) {
             ChildrenView(tree: tree, node: node)
                 .padding(.horizontal, -bleed)
-                .environment(\.hzAvatarRing, children.ring)
+                .environment(\.hzAvatarRing, children.ring?.color)
             if count > 0 {
                 Text("+\(count)")
                     .lineLimit(1)
@@ -58,7 +58,7 @@ struct HzAvatarStack: View {
         .frame(width: box, height: box)
         .environment(\.hzAvatarSide, side)
         .environment(\.hzAvatarRadius, TesseraTheme.radius["xl"])
-        .environment(\.hzAvatarRing, children.ring)
+        .environment(\.hzAvatarRing, children.ring?.color)
         .environment(\.hzAvatarCutout, 2)
         .accessibilityElement(children: .combine)
     }

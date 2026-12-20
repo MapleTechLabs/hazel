@@ -41,8 +41,8 @@ import { CallMedia } from "@hazel/shared-screens/voice/media"
 import { keepVideo, streamSource } from "../voice/media"
 import type { VoiceControl, VoiceEvent, VoicePeer } from "@hazel/shared-screens/voice/protocol"
 import { webCallHostLayer } from "../voice/host"
-import "../voice/video-extension"
 import { App, type Boot } from "../root/app"
+import { appWebExtensions } from "../root/web-extensions"
 import { publish } from "../root/bus"
 import { callChatLayer, shellCommandsLayer } from "../root/commands"
 import { AppRoutes } from "../root/routes"
@@ -243,7 +243,7 @@ export const start = async (
 		Layer.provide(Layer.mergeAll(shellCommandsLayer, voiceLayer, callChatLayer)),
 		Layer.provide(
 			Layer.mergeAll(
-				WebHost.layer(),
+				WebHost.layer({ extensions: appWebExtensions }),
 				BrowserRouter.layer({ routes: AppRoutes, scroll: false, announce: false, focus: false }),
 			),
 		),

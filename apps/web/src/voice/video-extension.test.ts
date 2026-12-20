@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { dispose, mountExtension } from "@hazel/ui/web/extensions"
+import { makeWebExtensions } from "@hazel/ui/web/extensions"
+import { Effect } from "effect"
 import { describe, expect, test } from "vitest"
 import { keepVideo, type VideoSource } from "./media"
-import "./video-extension"
+import { callVideoExtension } from "./video-extension"
 
 /** A tile's picture: what it attaches it lets go of, whatever has happened to the keep meanwhile. */
+
+const extensions = Effect.runSync(makeWebExtensions([callVideoExtension]))
 
 const source = () => {
 	const attached = new Set<HTMLVideoElement>()
@@ -25,7 +28,7 @@ const props = (track: string) => ({ track, fit: "cover", mirrored: false, label:
 const mount = (track: string) => {
 	const surface = document.createElement("div")
 	document.body.append(surface)
-	expect(mountExtension(surface, "CallVideo", props(track), () => true)).toBeDefined()
+	expect(extensions.mount(surface, "CallVideo", props(track), () => true)).toBeDefined()
 	return surface
 }
 
@@ -37,7 +40,7 @@ describe("a tile's picture", () => {
 		const video = surface.querySelector("video")
 		expect(video?.muted).toBe(true)
 		expect(Array.from(attached)).toEqual([video])
-		dispose(surface)
+		extensions.dispose(surface)
 		expect(attached.size).toBe(0)
 		expect(calls).toEqual(["attach", "detach"])
 		expect(surface.querySelector("video")).toBeNull()
@@ -50,7 +53,7 @@ describe("a tile's picture", () => {
 		expect(attached.size).toBe(1)
 		// The share ended: the session drops it from the keep before the tile hears of it.
 		release()
-		dispose(surface)
+		extensions.dispose(surface)
 		expect(attached.size).toBe(0)
 	})
 
@@ -61,10 +64,10 @@ describe("a tile's picture", () => {
 		const two = keepVideo(second.kept)
 		const surface = mount(one.id)
 		one.release()
-		mountExtension(surface, "CallVideo", props(two.id), () => true)
+		extensions.mount(surface, "CallVideo", props(two.id), () => true)
 		expect(first.attached.size).toBe(0)
 		expect(second.attached.size).toBe(1)
-		dispose(surface)
+		extensions.dispose(surface)
 		expect(second.attached.size).toBe(0)
 	})
 
@@ -75,6 +78,6 @@ describe("a tile's picture", () => {
 		expect(attached.size).toBe(0)
 		expect(keepVideo(kept, next).id).toBe(next)
 		expect(attached.size).toBe(1)
-		dispose(surface)
+		extensions.dispose(surface)
 	})
 })

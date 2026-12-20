@@ -46,7 +46,7 @@ struct HzProperty: View {
                 }
             }
         }
-        .frame(minHeight: root.minHeight, alignment: .leading)
+        .frame(minHeight: root.minHeight?.pointsValue, alignment: .leading)
         .hzFillWidth(!inRow)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)

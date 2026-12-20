@@ -26,6 +26,7 @@ import { commandsLayer } from "./root/commands"
 import { AppRoutes } from "./root/routes"
 import { loadIsCreateChannelHintDismissed } from "./root/hints"
 import { loadThemePreference, resolveSystemTheme } from "./theme"
+import { appWebExtensions } from "./root/web-extensions"
 import { MOBILE_QUERY } from "./root/viewport"
 
 /** Read before the first render, so a stored theme, the viewport or a dismissed hint never flash. */
@@ -65,7 +66,7 @@ const start = () => {
 		Layer.provide(commandsLayer),
 		Layer.provide(
 			Layer.mergeAll(
-				WebHost.layer(),
+				WebHost.layer({ extensions: appWebExtensions }),
 				// Today's navigation: no scroll restoration, announcement or focus move of the Router's own.
 				BrowserRouter.layer({ routes: AppRoutes, scroll: false, announce: false, focus: false }),
 			),

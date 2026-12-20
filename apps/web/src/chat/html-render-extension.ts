@@ -13,7 +13,7 @@ import {
 	readHtmlRenderLinkRequest,
 } from "@hazel/domain/html-render"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
-import { registerWebExtension } from "@hazel/ui/web/extensions"
+import { webExtension } from "@hazel/ui/web/extensions"
 import {
 	frameSrc,
 	HTML_RENDER_INLINE_MAX_HEIGHT,
@@ -41,7 +41,7 @@ const control = (label: string, onPress: () => void) => {
 	return button
 }
 
-registerWebExtension(HtmlRender, (container, initial, send) => {
+export const htmlRenderExtension = webExtension(HtmlRender, (container, initial, send) => {
 	let props: Props = initial
 	const fullscreen = initial.mode === "fullscreen"
 	const root = partEl("div", "root")

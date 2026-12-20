@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/list/table-shared"
+export * from "@mapletechlabs/tessera/ui/web/primitives/list/table-shared"

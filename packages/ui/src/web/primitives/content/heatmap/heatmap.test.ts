@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /** Lane W2b: `ts:heatmap`'s layout, its keys, selection, `select` and `scrollTo`. */
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import type { HeatmapDay } from "../../../../vocabulary/content.ts"
 import { create, type Primitive } from "../../../primitives.ts"
@@ -143,7 +144,7 @@ describe("ts:heatmap", () => {
 		cell.scrollIntoView = () => {
 			scrolled = true
 		}
-		scrollTo(node, { key: "2026-11-08" })
+		Effect.runSync(scrollTo(node, { key: "2026-11-08" }))
 		expect(scrolled).toBe(true)
 	})
 })

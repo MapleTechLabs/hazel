@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/overlays/emoji-data"
+export * from "@mapletechlabs/tessera/ui/web/primitives/overlays/emoji-data"

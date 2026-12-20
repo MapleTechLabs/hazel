@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/style/schema"
+export * from "@mapletechlabs/tessera/ui/style/schema"

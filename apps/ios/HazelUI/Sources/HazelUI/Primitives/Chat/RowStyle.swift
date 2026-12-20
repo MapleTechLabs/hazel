@@ -36,6 +36,9 @@ enum Token {
     static func shadow(_ name: String, dark: Bool) -> TesseraTheme.Shadow? {
         TesseraTheme.shadows[name].flatMap { (dark ? $0.dark : $0.light).first { !$0.inset } }
     }
+    static func shadow(_ pair: TesseraTheme.ShadowPair, dark: Bool) -> TesseraTheme.Shadow? {
+        (dark ? pair.dark : pair.light).first { !$0.inset }
+    }
 }
 
 /// Inter as UIFont (the same faces `Inter.font` names), falling back to the system font when the app
@@ -109,9 +112,9 @@ struct PartStyle {
 
     var ink: UIColor? { style.color?.ui(dark) }
     var fill: UIColor? { style.background?.ui(dark) }
-    var ring: UIColor? { (style.ring ?? style.borderColor)?.ui(dark) }
+    var ring: UIColor? { (style.ring?.color ?? style.borderColor)?.ui(dark) }
     var metrics: TesseraTheme.TypeMetrics { TesseraTheme.text(style.text ?? .body, sizeClass) }
-    var lineHeight: CGFloat { style.leading ?? metrics.lineHeight }
+    var lineHeight: CGFloat { style.lineHeight(sizeClass) }
     /// The step's tracking in points (Inter's dynamic metrics), plus `wider` when the recipe sets it.
     var tracking: CGFloat { style.tracking(sizeClass) }
     func font(weight: Int? = nil) -> UIFont { RowFont.of(style, sizeClass, weight: weight) }

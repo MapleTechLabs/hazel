@@ -1,4 +1,4 @@
-import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { hazelBuilder } from "@mapletechlabs/tessera/ui/hazel"
 import { alpha, px } from "@mapletechlabs/tessera/style"
 
 /** `ShortcutRecorder`: keybind button & live shortcut recorder extension. */
@@ -75,7 +75,7 @@ export const shortcutRecorder = hazelBuilder.defineRecipe({
 	},
 })
 
-export const shortcutCapRole = hazelBuilder.skin(
+export const shortcutCapRole = hazelBuilder.role(
 	"shortcutCap",
 	{
 		layout: "inline-row",

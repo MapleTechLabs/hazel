@@ -15,7 +15,7 @@ struct HzDivider: View {
             let style = recipe.style(sizeClass: sizeClass)
             Rectangle()
                 .fill(style.background?.color ?? .clear)
-                .frame(height: style.minHeight ?? 1)
+                .frame(height: style.minHeight?.pointsValue ?? 1)
                 .frame(maxWidth: style.fill == true ? .infinity : nil)
                 .accessibilityHidden(true)
         } else {

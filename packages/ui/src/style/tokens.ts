@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/style/tokens"
+export * from "@mapletechlabs/tessera/ui/style/tokens"

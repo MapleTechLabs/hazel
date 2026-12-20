@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/list/reorder"
+export * from "@mapletechlabs/tessera/ui/web/primitives/list/reorder"

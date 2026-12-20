@@ -28,38 +28,59 @@ final class RecipeStyleTests: XCTestCase {
 
     func testLayerOverridesResetInsetsAndPreserveUnevenCorners() {
         let bar = TesseraTheme.Recipes.banner.style(options: ["style": "bar"], sizeClass: .compact)
-        XCTAssertEqual(bar.baseRadius, 8)
-        XCTAssertEqual(bar.baseRadiusTop, 0)
+        XCTAssertEqual(bar.radiusBottomStart, 8)
+        XCTAssertEqual(bar.radiusBottomEnd, 8)
+        XCTAssertEqual(bar.radiusTopStart, 0)
+        XCTAssertEqual(bar.radiusTopEnd, 0)
         let remove = TesseraTheme.Recipes.button.style(
             part: "remove", options: ["variant": "tag"], sizeClass: .compact)
         XCTAssertEqual(remove.bleedX ?? 0, 0)
         let back = TesseraTheme.Recipes.screen.style(
             part: "back", options: ["surface": "detail"], sizeClass: .regular)
         XCTAssertEqual(back.bleedX ?? 0, 0)
-        let edges = TesseraTheme.Style(paddingStart: 10, paddingBottom: 8, marginX: 6, baseRadiusTop: 1)
-        let reset = edges.merged(TesseraTheme.Style(baseRadius: 4, paddingX: 0, paddingY: 2, bleedX: 3))
-        XCTAssertNil(reset.paddingStart)
-        XCTAssertNil(reset.paddingBottom)
-        XCTAssertNil(reset.marginX)
-        XCTAssertNil(reset.baseRadiusTop)
+        var edges = TesseraTheme.Style()
+        edges.paddingStart = 10
+        edges.paddingBottom = 8
+        edges.marginStart = 6
+        edges.marginEnd = 6
+        edges.radiusTopStart = 1
+        edges.radiusTopEnd = 1
+        var override = TesseraTheme.Style(paddingY: 2, baseRadius: 4)
+        override.paddingStart = 0
+        override.paddingEnd = 0
+        override.marginStart = -3
+        override.marginEnd = -3
+        let reset = edges.merged(override)
+        XCTAssertEqual(reset.paddingStart, 0)
+        XCTAssertEqual(reset.paddingBottom, 2)
+        XCTAssertEqual(reset.radiusTopStart, 4)
+        XCTAssertNil(reset.radiusTop)
         XCTAssertEqual(reset.bleedX, 3)
     }
 
     func testBottomOnlyRadiusPreservesTheInheritedTop() {
-        let bottom = TesseraTheme.Style(baseRadiusBottom: 8)
-        XCTAssertEqual(bottom.radiusTop, 0)
-        XCTAssertEqual(bottom.radius, TesseraTheme.scaledRadius(8))
+        var bottom = TesseraTheme.Style()
+        bottom.radiusBottomStart = 8
+        bottom.radiusBottomEnd = 8
+        XCTAssertNil(bottom.radiusTopStart)
+        XCTAssertEqual(bottom.radiusBottomStart, 8)
+        XCTAssertNotNil(bottom.unevenShape)
 
         let inherited = TesseraTheme.Style(baseRadius: 4).merged(bottom)
-        XCTAssertEqual(inherited.radiusTop, TesseraTheme.scaledRadius(4))
-        XCTAssertEqual(inherited.radius, TesseraTheme.scaledRadius(8))
-        let top = TesseraTheme.Style(baseRadiusTop: 2)
-        XCTAssertEqual(top.merged(bottom).radiusTop, TesseraTheme.scaledRadius(2))
-        XCTAssertEqual(bottom.merged(top).radius, TesseraTheme.scaledRadius(8))
+        XCTAssertEqual(inherited.radiusTopStart, 4)
+        XCTAssertEqual(inherited.radiusBottomStart, 8)
+        XCTAssertEqual(inherited.radiusTop, 4)
+
+        var top = TesseraTheme.Style()
+        top.radiusTopStart = 2
+        top.radiusTopEnd = 2
+        XCTAssertEqual(top.merged(bottom).radiusTopStart, 2)
+        XCTAssertEqual(bottom.merged(top).radiusBottomStart, 8)
 
         let uniform = inherited.merged(TesseraTheme.Style(baseRadius: 6))
         XCTAssertNil(uniform.radiusTop)
-        XCTAssertEqual(uniform.radius, TesseraTheme.scaledRadius(6))
+        XCTAssertNil(uniform.unevenShape)
+        XCTAssertEqual(uniform.radius, 6)
     }
 
     /// Tessera v2 surfaces remap tokens with transitive closure resolved at codegen time.
@@ -81,7 +102,7 @@ final class RecipeStyleTests: XCTestCase {
         XCTAssertEqual(callVideoStyle?.fill, true)
 
         let gifRetry = TesseraTheme.Recipes.style(.role("gifRetry"), sizeClass: .compact)
-        XCTAssertEqual(gifRetry.height, TesseraTheme.space["8"])
+        XCTAssertEqual(gifRetry.height?.pointsValue, TesseraTheme.space["8"])
 
         let cap = TesseraTheme.Recipes.style(.primitive("ext"), role: "shortcutCap", states: [.emphasized], sizeClass: .compact)
         XCTAssertEqual(cap.color, TesseraTheme.Colors.primary)

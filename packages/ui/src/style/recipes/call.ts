@@ -1,6 +1,6 @@
-import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
-import { callStage } from "@mapletechlabs/tessera/style/recipes/callStage"
-import { callTile } from "@mapletechlabs/tessera/style/recipes/callTile"
+import { hazelBuilder } from "@mapletechlabs/tessera/ui/hazel"
+import { callStage } from "@mapletechlabs/tessera/ui/style/recipes/callStage"
+import { callTile } from "@mapletechlabs/tessera/ui/style/recipes/callTile"
 
 export const callTileOverride = hazelBuilder.extendRecipe(callTile, {
 	parts: {
@@ -61,7 +61,11 @@ export const callTileOverride = hazelBuilder.extendRecipe(callTile, {
 	},
 })
 
-export const callStageOverride = hazelBuilder.extendRecipe(callStage, {
+export const callStageOverride = hazelBuilder.extendRecipe<
+	{ readonly layout: "gallery" | "spotlight" },
+	never,
+	"header" | "tiles" | "strip" | "controls"
+>(callStage, {
 	base: {
 		root: {
 			width: "full",
@@ -98,9 +102,11 @@ export const callStageOverride = hazelBuilder.extendRecipe(callStage, {
 	},
 	options: {
 		layout: {
-			spotlight: {
-				parts: {
-					tiles: { wrap: false, align: "stretch" },
+			values: {
+				spotlight: {
+					parts: {
+						tiles: { wrap: false, align: "stretch" },
+					},
 				},
 			},
 		},

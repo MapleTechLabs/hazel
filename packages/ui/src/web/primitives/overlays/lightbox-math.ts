@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/overlays/lightbox-math"
+export * from "@mapletechlabs/tessera/ui/web/primitives/overlays/lightbox-math"

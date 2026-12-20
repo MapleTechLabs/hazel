@@ -12,7 +12,7 @@ import {
 } from "@hazel/shared-screens/onboarding/TimezoneGlobe"
 import { offsetLabel, UTC_OFFSETS } from "@hazel/shared-screens/onboarding/domain/timezone"
 import { svg } from "@hazel/ui/web/icons"
-import { registerWebExtension } from "@hazel/ui/web/extensions"
+import { webExtension } from "@hazel/ui/web/extensions"
 import { twMerge } from "tailwind-merge"
 
 type GlobeProps = typeof TimezoneGlobeExtension.props.Type
@@ -130,7 +130,7 @@ const fillColumn = (container: HTMLElement) => {
 	container.parentElement?.style.setProperty("margin", "0")
 }
 
-registerWebExtension(TimezoneGlobeExtension, (container, initial, send) => {
+export const timezoneGlobeExtension = webExtension(TimezoneGlobeExtension, (container, initial, send) => {
 	const document = container.ownerDocument
 	fillColumn(container)
 	let props: GlobeProps = initial
@@ -406,7 +406,7 @@ const cityCard = (
 	return button
 }
 
-registerWebExtension(TimezoneCitiesExtension, (container, initial, send) => {
+export const timezoneCitiesExtension = webExtension(TimezoneCitiesExtension, (container, initial, send) => {
 	const document = container.ownerDocument
 	fillColumn(container)
 	let props: CitiesProps = initial

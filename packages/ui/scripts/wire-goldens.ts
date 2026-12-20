@@ -4,6 +4,7 @@
  * (`wire.test.ts`) and Swift (`GoldenTests.swift`) both decode every file to the same text.
  *   bun scripts/wire-goldens.ts           (the integrator runs it when a stream changes)
  */
+import { Effect } from "effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Tree } from "../src/native/tree.ts"
@@ -226,25 +227,28 @@ const streams = {
 	utf8,
 } as const satisfies Readonly<Record<string, Stream>>
 
-const steps = (stream: Stream) => {
-	const tree = new Tree()
-	return stream.batches.map((ops, index) => {
-		// Through the encoder and the validating decoder, as the bytes would go.
-		const decoded = decodeBatch(JSON.parse(JSON.stringify(batch(index + 1, ops))))
-		tree.apply(decoded)
-		return {
-			batch: batch(index + 1, ops),
-			ops: decoded.ops.map(describeOp),
-			tree: tree.outline(),
-			count: tree.count,
-			detached: [...tree.detached].sort(),
+const steps = (stream: Stream) =>
+	Effect.gen(function* () {
+		const tree = new Tree()
+		const result = []
+		for (const [index, ops] of stream.batches.entries()) {
+			// Through the encoder and the validating decoder, as the bytes would go.
+			const decoded = yield* decodeBatch(JSON.parse(JSON.stringify(batch(index + 1, ops))))
+			yield* tree.apply(decoded)
+			result.push({
+				batch: batch(index + 1, ops),
+				ops: decoded.ops.map(describeOp),
+				tree: tree.outline(),
+				count: tree.count,
+				detached: [...tree.detached].sort(),
+			})
 		}
+		return result
 	})
-}
 
 interface Golden {
 	readonly about: string
-	readonly steps: ReturnType<typeof steps>
+	readonly steps: Effect.Success<ReturnType<typeof steps>>
 	inbound?: ReadonlyArray<{ readonly message: Inbound; readonly decoded: string }>
 }
 
@@ -260,18 +264,28 @@ const rejects = {
 	],
 }
 
-for (const [name, stream] of Object.entries(streams)) {
-	const golden: Golden = {
-		about: stream.about,
-		steps: steps(stream),
-	}
-	const inbound: ReadonlyArray<Inbound> | undefined = "inbound" in stream ? stream.inbound : undefined
-	if (inbound !== undefined)
-		golden.inbound = inbound.map((message) => ({
-			message,
-			decoded: describeInbound(decodeInbound(JSON.parse(JSON.stringify(message)))),
-		}))
-	writeFileSync(resolve(dir, `${name}.json`), `${JSON.stringify(golden, null, "\t")}\n`)
-}
-writeFileSync(resolve(dir, "rejects.json"), `${JSON.stringify(rejects, null, "\t")}\n`)
-console.log(`wrote ${Object.keys(streams).length + 1} goldens to ${dir}`)
+Effect.runSync(
+	Effect.gen(function* () {
+		for (const [name, stream] of Object.entries(streams)) {
+			const golden: Golden = {
+				about: stream.about,
+				steps: yield* steps(stream),
+			}
+			const inbound: ReadonlyArray<Inbound> | undefined =
+				"inbound" in stream ? stream.inbound : undefined
+			if (inbound !== undefined) {
+				const decodedInbound = []
+				for (const message of inbound) {
+					decodedInbound.push({
+						message,
+						decoded: describeInbound(yield* decodeInbound(JSON.parse(JSON.stringify(message)))),
+					})
+				}
+				golden.inbound = decodedInbound
+			}
+			writeFileSync(resolve(dir, `${name}.json`), `${JSON.stringify(golden, null, "\t")}\n`)
+		}
+		writeFileSync(resolve(dir, "rejects.json"), `${JSON.stringify(rejects, null, "\t")}\n`)
+		console.log(`wrote ${Object.keys(streams).length + 1} goldens to ${dir}`)
+	}),
+)

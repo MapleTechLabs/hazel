@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Lane A5: a redraw keeps focus on the control that caused it (`holdFocus`), and hover stays off touch.
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { generateCss } from "../../../../../scripts/css.ts"
 import { hazelAppSystem } from "../../../../style/system.ts"
@@ -207,8 +208,8 @@ describe("the chat stylesheet", () => {
 	})
 
 	it("rings a keyboard-focused row in the focus colour", () => {
-		expect(generateCss(hazelAppSystem)).toMatch(
-			/\[data-ts="message"\]:focus-visible \{\n[\s\S]*?outline: 2px solid var\(--ts-color-ring\);/,
+		expect(Effect.runSync(generateCss(hazelAppSystem))).toMatch(
+			/\[data-ts="message"\]:where\(:focus-visible\) \{\n[\s\S]*?outline: 2px solid var\(--ts-color-ring\);/,
 		)
 	})
 })

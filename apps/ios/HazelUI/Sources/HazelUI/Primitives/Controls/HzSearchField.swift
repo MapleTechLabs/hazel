@@ -46,7 +46,7 @@ struct HzSearchField: View {
             }
         }
         .hzControlBox(root, scheme)
-        .frame(width: root.width)
+        .frame(width: root.width?.pointsValue)
         .layoutValue(key: HzFlow.MeasureWithinLine.self, value: node.string("width") == "regular" && sizeClass == .compact)
         .hzFocusRing(focused, root.shape)
         .onHover { hovering = $0 }

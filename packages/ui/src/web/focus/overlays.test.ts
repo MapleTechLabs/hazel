@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { Renderer, UiSchema } from "@effect/ui"
-import { Effect, Schema } from "effect"
+import { Effect, Result, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { GifPicker } from "../../extensions/GifPicker.ts"
 import { Tessera } from "../../vocabulary/index.ts"
-import { missingWebExtensions } from "../extensions.ts"
+import { validateWebExtensions } from "../extensions.ts"
 import * as WebHost from "../host.ts"
+import { hazelExtensionsLayer } from "../primitives.ts"
 import { openPanels } from "./layers.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -83,7 +84,9 @@ interface App {
 	readonly model: () => { readonly dismissed: number; readonly selected: ReadonlyArray<string> } | undefined
 }
 
-const mountOverlays = <A>(test: (root: HTMLElement, app: App) => Effect.Effect<A, never, Tessera.Host>) => {
+const mountOverlays = <A, E = never>(
+	test: (root: HTMLElement, app: App) => Effect.Effect<A, E, Tessera.Host>,
+) => {
 	const root = container()
 	return Effect.gen(function* () {
 		const app = yield* Renderer.mount(Overlays, {}, root)
@@ -198,8 +201,11 @@ describe("overlay primitives on the web host", () => {
 				const host = yield* Tessera.Host
 				const rect = yield* host.measure(root.querySelector("[data-ts=menu]")!)
 				expect(Object.keys(rect).sort()).toEqual(["height", "width", "x", "y"])
-				const detached = yield* host.measure(document.createElement("div"))
-				expect(detached).toEqual({ x: 0, y: 0, width: 0, height: 0 })
+				const detached = yield* Effect.result(host.measure(document.createElement("div")))
+				expect(Result.isFailure(detached)).toBe(true)
+				if (Result.isFailure(detached)) {
+					expect(detached.failure._tag).toBe("CommandRefusedError")
+				}
 			}),
 		))
 })
@@ -300,7 +306,9 @@ describe("emoji and GIF pickers", () => {
 	})
 
 	it("GifPicker is registered on the web and draws the screen's results, chips and pager", async () => {
-		expect(missingWebExtensions([GifPicker])).toEqual([])
+		await Effect.runPromise(
+			validateWebExtensions([GifPicker]).pipe(Effect.provide(hazelExtensionsLayer())),
+		)
 		const root = container()
 		const GifMsg = UiSchema.TaggedEnum({
 			Selected: { url: Schema.String },

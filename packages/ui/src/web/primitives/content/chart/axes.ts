@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/content/chart/axes"
+export * from "@mapletechlabs/tessera/ui/web/primitives/content/chart/axes"

@@ -77,7 +77,7 @@ struct HzCodeBlock: View {
             }
             .foregroundStyle(style.color?.color ?? .primary)
             .padding(.horizontal, style.paddingX ?? 8)
-            .frame(minHeight: style.minHeight ?? 24)
+            .frame(minHeight: style.minHeight?.pointsValue ?? 24)
             .background(shape.fill(style.background?.color ?? .clear))
             // A 44pt target around the small button.
             .padding(.vertical, 10)

@@ -206,7 +206,7 @@ private struct ScreenHeader: View {
         .padding(.horizontal, header.paddingX ?? 0)
         // Inside the minimum height, as the web's border box: a one-line bar stays `minHeight` tall.
         .padding(.vertical, header.paddingY ?? 0)
-        .frame(minHeight: header.minHeight)
+        .frame(minHeight: header.minHeight?.pointsValue)
         .overlay(alignment: .bottom) {
             if let divider = header.divider { Rectangle().fill(divider.color).frame(height: 1) }
         }

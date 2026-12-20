@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera/web/primitives/aria-keys"
+export * from "@mapletechlabs/tessera/ui/web/primitives/aria-keys"

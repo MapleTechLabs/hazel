@@ -1,4 +1,4 @@
-import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { hazelBuilder } from "@mapletechlabs/tessera/ui/hazel"
 import { alpha, lit, themed } from "@mapletechlabs/tessera/style"
 
 /**
