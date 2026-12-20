@@ -37,7 +37,6 @@ public enum HazelVocabulary {
         "ts:frame": "S1",
         "ts:divider": "S1",
         "ts:grid": "S1",
-        "ts:callStage": "S1",
         "ts:list": "S5",
         "ts:listDivider": "S5",
         "ts:table": "S5",
@@ -50,8 +49,6 @@ public enum HazelVocabulary {
         "ts:avatar": "S1",
         "ts:avatarStack": "S1",
         "ts:iconTile": "S1",
-        "ts:channelIcon": "S1",
-        "ts:peopleStrip": "S1",
         "ts:badge": "S1",
         "ts:progress": "S1",
         "ts:emptyState": "S1",
@@ -61,12 +58,6 @@ public enum HazelVocabulary {
         "ts:statTile": "S1",
         "ts:codeBlock": "S1",
         "ts:banner": "S1",
-        "ts:callTile": "S1",
-        "ts:message": "S5",
-        "ts:reactionBar": "S5",
-        "ts:attachmentGrid": "S5",
-        "ts:embed": "S5",
-        "ts:typingIndicator": "S5",
         "ts:button": "S2",
         "ts:link": "S2",
         "ts:textField": "S2",
@@ -74,7 +65,6 @@ public enum HazelVocabulary {
         "ts:toggle": "S2",
         "ts:select": "S2",
         "ts:searchField": "S2",
-        "ts:composer": "S2",
         "ts:choiceGroup": "S2",
         "ts:slider": "S2",
         "ts:datePicker": "S2",
@@ -86,8 +76,6 @@ public enum HazelVocabulary {
         "ts:popover": "S3",
         "ts:toast": "S3",
         "ts:tooltip": "S3",
-        "ts:emojiPicker": "S3",
-        "ts:commandPalette": "S3",
         "ts:lightbox": "S3",
         "ts:screen": "S4",
         "ts:navigation": "S4",
@@ -102,6 +90,18 @@ public enum HazelVocabulary {
         "ts:slot": "S1",
         "ts:action": "S4",
         "ts:ext": "S0",
+        "ts:callStage": "S1",
+        "ts:channelIcon": "S1",
+        "ts:peopleStrip": "S1",
+        "ts:callTile": "S1",
+        "ts:message": "S5",
+        "ts:reactionBar": "S5",
+        "ts:attachmentGrid": "S5",
+        "ts:embed": "S5",
+        "ts:typingIndicator": "S5",
+        "ts:composer": "S2",
+        "ts:emojiPicker": "S3",
+        "ts:commandPalette": "S3",
     ]
 }
 
@@ -115,7 +115,6 @@ enum Primitives {
         case "ts:frame": HzFrame(tree: tree, node: node)
         case "ts:divider": HzDivider(tree: tree, node: node)
         case "ts:grid": HzGrid(tree: tree, node: node)
-        case "ts:callStage": HzCallStage(tree: tree, node: node)
         case "ts:list": HzList(tree: tree, node: node)
         case "ts:listDivider": HzListDivider(tree: tree, node: node)
         case "ts:table": HzTable(tree: tree, node: node)
@@ -128,8 +127,6 @@ enum Primitives {
         case "ts:avatar": HzAvatar(tree: tree, node: node)
         case "ts:avatarStack": HzAvatarStack(tree: tree, node: node)
         case "ts:iconTile": HzIconTile(tree: tree, node: node)
-        case "ts:channelIcon": HzChannelIcon(tree: tree, node: node)
-        case "ts:peopleStrip": HzPeopleStrip(tree: tree, node: node)
         case "ts:badge": HzBadge(tree: tree, node: node)
         case "ts:progress": HzProgress(tree: tree, node: node)
         case "ts:emptyState": HzEmptyState(tree: tree, node: node)
@@ -139,12 +136,6 @@ enum Primitives {
         case "ts:statTile": HzStatTile(tree: tree, node: node)
         case "ts:codeBlock": HzCodeBlock(tree: tree, node: node)
         case "ts:banner": HzBanner(tree: tree, node: node)
-        case "ts:callTile": HzCallTile(tree: tree, node: node)
-        case "ts:message": HzMessage(tree: tree, node: node)
-        case "ts:reactionBar": HzReactionBar(tree: tree, node: node)
-        case "ts:attachmentGrid": HzAttachmentGrid(tree: tree, node: node)
-        case "ts:embed": HzEmbed(tree: tree, node: node)
-        case "ts:typingIndicator": HzTypingIndicator(tree: tree, node: node)
         case "ts:button": HzButton(tree: tree, node: node)
         case "ts:link": HzLink(tree: tree, node: node)
         case "ts:textField": HzTextField(tree: tree, node: node)
@@ -152,7 +143,6 @@ enum Primitives {
         case "ts:toggle": HzToggle(tree: tree, node: node)
         case "ts:select": HzSelect(tree: tree, node: node)
         case "ts:searchField": HzSearchField(tree: tree, node: node)
-        case "ts:composer": HzComposer(tree: tree, node: node)
         case "ts:choiceGroup": HzChoiceGroup(tree: tree, node: node)
         case "ts:slider": HzSlider(tree: tree, node: node)
         case "ts:datePicker": HzDatePicker(tree: tree, node: node)
@@ -164,8 +154,6 @@ enum Primitives {
         case "ts:popover": HzPopover(tree: tree, node: node)
         case "ts:toast": HzToast(tree: tree, node: node)
         case "ts:tooltip": HzTooltip(tree: tree, node: node)
-        case "ts:emojiPicker": HzEmojiPicker(tree: tree, node: node)
-        case "ts:commandPalette": HzCommandPalette(tree: tree, node: node)
         case "ts:lightbox": HzLightbox(tree: tree, node: node)
         case "ts:screen": HzScreen(tree: tree, node: node)
         case "ts:navigation": HzNavigation(tree: tree, node: node)
@@ -180,6 +168,18 @@ enum Primitives {
         case "ts:slot": HzSlot(tree: tree, node: node)
         case "ts:action": HzAction(tree: tree, node: node)
         case "ts:ext": HzExt(tree: tree, node: node)
+        case "ts:callStage": HzCallStage(tree: tree, node: node)
+        case "ts:channelIcon": HzChannelIcon(tree: tree, node: node)
+        case "ts:peopleStrip": HzPeopleStrip(tree: tree, node: node)
+        case "ts:callTile": HzCallTile(tree: tree, node: node)
+        case "ts:message": HzMessage(tree: tree, node: node)
+        case "ts:reactionBar": HzReactionBar(tree: tree, node: node)
+        case "ts:attachmentGrid": HzAttachmentGrid(tree: tree, node: node)
+        case "ts:embed": HzEmbed(tree: tree, node: node)
+        case "ts:typingIndicator": HzTypingIndicator(tree: tree, node: node)
+        case "ts:composer": HzComposer(tree: tree, node: node)
+        case "ts:emojiPicker": HzEmojiPicker(tree: tree, node: node)
+        case "ts:commandPalette": HzCommandPalette(tree: tree, node: node)
         default: ChildrenView(tree: tree, node: node)
         }
     }

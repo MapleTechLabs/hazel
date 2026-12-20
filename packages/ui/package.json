@@ -30,7 +30,7 @@
 	},
 	"dependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-		"@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/b8287fd20ba0a4322e66de49fee968a03d44ebbb",
+		"@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/cd15b6411b31ec65e6522076b21a3626f04dc221",
 		"effect": "catalog:effect",
 		"prosemirror-commands": "^1.7.2",
 		"prosemirror-history": "^1.5.1",

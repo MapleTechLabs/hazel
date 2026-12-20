@@ -18,7 +18,7 @@ import { makePopoverPanel } from "../../focus/surface.ts"
 import { glyph } from "../../icons.ts"
 import { flag, part } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
-import { gridStep, openerRect } from "@mapletechlabs/tessera/ui/web/primitives/overlays/emojiPicker"
+import { gridStep, openerRect } from "./emojiPicker.ts"
 import { controlledOverlay } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
 
