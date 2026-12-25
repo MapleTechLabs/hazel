@@ -42,6 +42,31 @@ final class SnapshotTests: XCTestCase {
         Inter.register(from: checkout.appending(path: "../../../build/fonts").standardized)
     }
 
+    func testCompareCountsEveryDifferingPixel() throws {
+        // 100 by 10: one pixel is 0.1%, so two are at the 0.2% tolerance and three are past it.
+        func png(_ painted: [(x: Int, y: Int)], _ shade: CGFloat = 0) -> Data {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            return UIGraphicsImageRenderer(size: CGSize(width: 100, height: 10), format: format).pngData { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 100, height: 10))
+                UIColor(white: shade, alpha: 1).setFill()
+                for at in painted { context.fill(CGRect(x: at.x, y: at.y, width: 1, height: 1)) }
+            }
+        }
+        let blank = png([])
+        XCTAssertNil(Snapshot.compare(blank, blank))
+        // The first and last pixels: no row is left out.
+        XCTAssertNil(Snapshot.compare(blank, png([(0, 0), (99, 9)])))
+        XCTAssertEqual(
+            Snapshot.compare(blank, png([(0, 0), (50, 4), (99, 9)])),
+            "0.300% of pixels differ (max delta 255)"
+        )
+        // Every pixel of a row, each within the channel tolerance.
+        XCTAssertNil(Snapshot.compare(blank, png((0..<100).map { ($0, 5) }, 252 / 255)))
+    }
+
     func testRowsUseRegisteredFontAfterEarlyMeasurement() {
         let font = RowFont.inter(13.125, weight: RowFont.semibold)
         XCTAssertEqual(font.fontName, Inter.faceName(RowFont.semibold))
@@ -609,16 +634,27 @@ enum Snapshot {
         return drawn ? (width, height, bytes) : nil
     }
 
-    /// Nil when within tolerance, else what differs.
+    /// Nil when within tolerance, else what differs. The tests build without optimisation, where a Swift
+    /// loop over a screen's bytes takes seconds: `memcmp` passes over the rows that are equal, which is
+    /// nearly all of them, and only a row that differs is compared pixel by pixel.
     static func compare(_ expected: Data, _ actual: Data) -> String? {
         guard let a = pixels(expected), let b = pixels(actual) else { return "could not decode a PNG" }
         guard a.width == b.width, a.height == b.height else { return "size \(b.width)x\(b.height), expected \(a.width)x\(a.height)" }
         var differing = 0, maxDelta = 0
-        for i in stride(from: 0, to: a.bytes.count, by: 4) {
-            var delta = 0
-            for c in 0..<4 { delta = max(delta, abs(Int(a.bytes[i + c]) - Int(b.bytes[i + c]))) }
-            maxDelta = max(maxDelta, delta)
-            if delta > SnapshotTests.channelTolerance { differing += 1 }
+        let rowBytes = a.width * 4
+        a.bytes.withUnsafeBytes { x in
+            b.bytes.withUnsafeBytes { y in
+                guard let xBase = x.baseAddress, let yBase = y.baseAddress else { return }
+                for row in stride(from: 0, to: x.count, by: rowBytes)
+                where memcmp(xBase + row, yBase + row, rowBytes) != 0 {
+                    for i in stride(from: row, to: row + rowBytes, by: 4) {
+                        var delta = 0
+                        for c in 0..<4 { delta = max(delta, abs(Int(x[i + c]) - Int(y[i + c]))) }
+                        maxDelta = max(maxDelta, delta)
+                        if delta > SnapshotTests.channelTolerance { differing += 1 }
+                    }
+                }
+            }
         }
         let ratio = Double(differing) / Double(a.width * a.height)
         return ratio <= SnapshotTests.pixelTolerance ? nil : String(format: "%.3f%% of pixels differ (max delta %d)", ratio * 100, maxDelta)
