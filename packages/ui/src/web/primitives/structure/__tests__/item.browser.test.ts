@@ -88,9 +88,9 @@ describe.runIf(inBrowser)("item badge on hover", () => {
 		const ran: Array<string> = []
 		badge.addEventListener("transitionrun", (event) => ran.push(event.propertyName))
 		await hover(badge.closest('[data-ts="item"]')!)
+		await new Promise((resolve) => setTimeout(resolve, 250))
 		// The badge's own transition, not a jump.
 		expect(ran).toContain("translate")
-		await new Promise((resolve) => setTimeout(resolve, 250))
 		expect(getComputedStyle(badge).translate).toBe("-24px")
 	})
 
