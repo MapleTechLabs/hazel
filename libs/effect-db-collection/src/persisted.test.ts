@@ -2,17 +2,19 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync, type SQLInputValue } from "node:sqlite"
+import { SyncSeq } from "@hazel/domain/sync"
 import {
 	type BrowserWASQLiteDatabase,
 	createBrowserWASQLitePersistence,
 	persistedCollectionOptions,
 } from "@tanstack/browser-db-sqlite-persistence"
 import { createLiveQueryCollection } from "@tanstack/db"
-import { Schema } from "effect"
+import { Context, Logger, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createEffectCollection, sourceSet } from "./collection"
-import { SyncHub } from "./hub"
+import { createEffectCollection, type DoCollectionConfig, sourceSet } from "./collection"
+import { SyncHub, type SyncHubConfig } from "./hub"
 import { silentServices } from "./runtime"
+import type { SourceSnapshotStore } from "./snapshot"
 import { fakeSockets } from "./testing/fake-websocket"
 import type { SourceKey } from "./types"
 
@@ -54,19 +56,37 @@ const nodeDatabase = (
 
 /**
  * One page load: a hub, and a persisted `users` collection over `sources` on the file at `path`;
- * `unpersisted` adds a `channels` collection over the same sources that keeps nothing.
+ * `unpersisted` adds a `channels` collection over the same sources that keeps nothing. `open` wraps
+ * the file's handle, `resumeTimeoutMs` is how long a source waits for the restore before it opens,
+ * and `config` adds to the `users` collection's. `hubConfig` to the hub's.
+ * `errors` are the errors logged.
  */
-const session = (path: string, sources: ReadonlyArray<SourceKey>, unpersisted = false) => {
+const session = (
+	path: string,
+	sources: ReadonlyArray<SourceKey>,
+	unpersisted = false,
+	open: (database: ReturnType<typeof nodeDatabase>) => ReturnType<typeof nodeDatabase> = (database) =>
+		database,
+	resumeTimeoutMs = 3000,
+	config: Partial<DoCollectionConfig<typeof User.Type>> = {},
+	hubConfig: Partial<SyncHubConfig> = {},
+) => {
 	const sockets = fakeSockets()
+	const errors: Array<string> = []
+	const logger = Logger.make(({ logLevel, message }) => {
+		if (logLevel === "Error") errors.push(String(message))
+	})
 	const hub = new SyncHub({
 		baseUrl: "https://sync.test",
 		getToken: async () => "token",
 		WebSocket: sockets.WebSocket,
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
-		services: silentServices,
+		services: Context.make(Logger.CurrentLoggers, new Set([logger])),
+		resumeTimeoutMs,
+		...hubConfig,
 	})
-	const database = nodeDatabase(path)
+	const database = open(nodeDatabase(path))
 	const collection = createEffectCollection(
 		{
 			id: "users",
@@ -75,6 +95,7 @@ const session = (path: string, sources: ReadonlyArray<SourceKey>, unpersisted = 
 			getKey: (row) => row.id,
 			hub,
 			sources: sourceSet(sources),
+			...config,
 		},
 		(options) =>
 			persistedCollectionOptions({
@@ -108,7 +129,30 @@ const session = (path: string, sources: ReadonlyArray<SourceKey>, unpersisted = 
 		await vi.waitFor(() => expect(sockets.count(path)).toBeGreaterThanOrEqual(1))
 		return sockets.latest(path)!
 	}
-	return { collection, socket, unload }
+	return { collection, socket, unload, errors }
+}
+
+/** Runs `before` ahead of each statement `matches` picks. */
+const statementsAfter =
+	(matches: (sql: string) => boolean, before: () => Promise<unknown>) =>
+	(database: ReturnType<typeof nodeDatabase>): ReturnType<typeof nodeDatabase> => ({
+		...database,
+		execute: async <TRow>(sql: string, params?: ReadonlyArray<unknown>) => {
+			if (matches(sql)) await before()
+			return database.execute<TRow>(sql, params)
+		},
+	})
+
+/** The restore's read of the stored rows' sources. */
+const isScan = (sql: string) => sql.includes("WHERE metadata IS NOT NULL")
+
+/** Waits out the batching of the stored seqs. */
+const seqsStored = () => new Promise((resolve) => setTimeout(resolve, 1200))
+
+const helloOf = async (load: ReturnType<typeof session>, source: SourceKey) => {
+	const socket = await load.socket(source)
+	socket.open()
+	return { socket, hello: socket.sent.find((frame) => frame._tag === "Hello") }
 }
 
 const names = (collection: { toArray: ReadonlyArray<{ id: string; name: string }> }) =>
@@ -177,16 +221,279 @@ describe("persisted collections", () => {
 		await vi.waitFor(() => expect(names(second.collection)).toEqual({ u1: "Ada" }))
 	})
 
-	describe("resume", () => {
-		/** Waits out the batching of the stored seqs. */
-		const seqsStored = () => new Promise((resolve) => setTimeout(resolve, 1200))
+	it("shows the rows a source delivered while the restore was still reading", async () => {
+		const path = tempDatabase()
+		// A slow disk: the source stops waiting for the restore and opens.
+		let letGo = () => {}
+		const held = new Promise<void>((resolve) => {
+			letGo = resolve
+		})
+		const slow = statementsAfter(isScan, () => held)
+		const load = session(path, ["org:a"], false, slow, 20)
+		load.collection.preload()
+		;(await load.socket("org:a")).snapshot(7, {
+			users: [
+				{ id: "u1", name: "Ada" },
+				{ id: "u2", name: "Bo" },
+			],
+		})
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		// The rows are not in the collection yet, so it does not say there are none.
+		expect(load.collection.status).not.toBe("ready")
 
-		const helloOf = async (load: ReturnType<typeof session>, source: SourceKey) => {
-			const socket = await load.socket(source)
-			socket.open()
-			return { socket, hello: socket.sent.find((frame) => frame._tag === "Hello") }
+		letGo()
+		await load.collection.preload()
+		await vi.waitFor(() => expect(names(load.collection)).toEqual({ u1: "Ada", u2: "Bo" }))
+		await seqsStored()
+		await load.unload()
+
+		// The next load resumes after the seq stored for those rows, so they must be stored too.
+		const next = session(path, ["org:a"])
+		await next.collection.preload()
+		const { hello } = await helloOf(next, "org:a")
+		expect({ hello, rows: names(next.collection) }).toMatchObject({
+			hello: { since: 7 },
+			rows: { u1: "Ada", u2: "Bo" },
+		})
+	})
+
+	describe("storage that cannot be used", () => {
+		/** A load that stored u1 (and `others`) at seq 1, which later loads find. */
+		const stored = async (others: ReadonlyArray<typeof User.Type> = []) => {
+			const path = tempDatabase()
+			const first = session(path, ["org:a"])
+			first.collection.preload()
+			;(await first.socket("org:a")).snapshot(1, { users: [{ id: "u1", name: "Ada" }, ...others] })
+			await vi.waitFor(() => expect(first.collection.size).toBe(1 + others.length))
+			await seqsStored()
+			await first.unload()
+			return path
 		}
 
+		/** `load`'s source answers: its rows show and change, and none of it is stored. */
+		const goesOnWithoutStorage = async (load: ReturnType<typeof session>, path: string) => {
+			const ready = load.collection.preload()
+			const { socket, hello } = await helloOf(load, "org:a")
+			// Not after the stored seq: the rows stored up to it are not here.
+			expect(hello).toMatchObject({ since: null })
+			socket.snapshot(9, {
+				users: [
+					{ id: "u2", name: "Bo" },
+					{ id: "u3", name: "Cy" },
+				],
+			})
+			await ready
+			expect(load.collection.status).toBe("ready")
+			expect(names(load.collection)).toEqual({ u2: "Bo", u3: "Cy" })
+			socket.commit(10, { users: { upserts: [{ id: "u2", name: "Bo B." }], deletes: ["u3"] } })
+			await vi.waitFor(() => expect(names(load.collection)).toEqual({ u2: "Bo B." }))
+			expect(load.collection.status).toBe("ready")
+			await seqsStored()
+			await load.unload()
+
+			// The next load finds what the last good one stored, with its seq.
+			const next = session(path, ["org:a"])
+			await next.collection.preload()
+			expect(names(next.collection)).toEqual({ u1: "Ada" })
+			expect((await helloOf(next, "org:a")).hello).toMatchObject({ since: 1 })
+		}
+
+		it("shows the sources' rows when the restore's read fails, and logs it", async () => {
+			const path = await stored()
+			const failing = statementsAfter(isScan, () => Promise.reject(new Error("disk I/O error")))
+			const load = session(path, ["org:a"], false, failing)
+			await goesOnWithoutStorage(load, path)
+			expect(load.errors).toEqual(["Could not restore a persisted collection's rows"])
+		})
+
+		it("shows the sources' rows when the restore fails after its read, and logs it", async () => {
+			const path = await stored()
+			const load = session(path, ["org:a"], false, undefined, 3000, {
+				reviveStored: () => {
+					throw new Error("not a row of this version")
+				},
+			})
+			await goesOnWithoutStorage(load, path)
+			expect(load.errors).toEqual(["Could not restore a persisted collection's rows"])
+		})
+
+		it("shows the sources' rows when the restore's read never ends, and logs it", async () => {
+			const path = await stored()
+			const stuck = statementsAfter(isScan, () => new Promise(() => {}))
+			const load = session(path, ["org:a"], false, stuck, 20, { restoreGraceMs: 50 })
+			await goesOnWithoutStorage(load, path)
+			expect(load.errors).toEqual(["A persisted collection's storage did not answer"])
+		})
+
+		it("shows the sources' rows when the database never answers at all, and logs it", async () => {
+			const path = await stored()
+			const dead = statementsAfter(
+				() => true,
+				() => new Promise(() => {}),
+			)
+			const load = session(path, ["org:a"], false, dead, 20, { restoreGraceMs: 50 })
+			await goesOnWithoutStorage(load, path)
+			expect(load.errors).toEqual(["A persisted collection's storage did not answer"])
+		})
+
+		it("keeps last session's rows for a slow restore while no source has answered", async () => {
+			const path = await stored()
+			let letGo = () => {}
+			const held = new Promise<void>((resolve) => {
+				letGo = resolve
+			})
+			const load = session(
+				path,
+				["org:a"],
+				false,
+				statementsAfter(isScan, () => held),
+				20,
+				{
+					restoreGraceMs: 20,
+				},
+			)
+			const ready = load.collection.preload()
+			await load.socket("org:a")
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			letGo()
+			await ready
+			expect(names(load.collection)).toEqual({ u1: "Ada" })
+			expect(load.errors).toEqual([])
+		})
+
+		/** Keeps u2 of every source from an earlier load, which shows before the source answers. */
+		const keptState: SourceSnapshotStore = {
+			keeps: () => true,
+			keepsTable: () => true,
+			read: async () => ({
+				seq: SyncSeq.make(5),
+				tables: { users: [{ id: "u2", name: "Bo" }] },
+				windows: [],
+			}),
+			write: async () => {},
+			remove: async () => {},
+		}
+
+		it("keeps the storage of a slow restore while a source only shows its kept state", async () => {
+			const { load, path, letGo } = await slowLoad(sourceSet(["org:a"]), 50, { snapshots: keptState })
+			const ready = load.collection.preload()
+			const { socket } = await helloOf(load, "org:a")
+			await new Promise((resolve) => setTimeout(resolve, 300))
+			expect(load.errors).toEqual([])
+			letGo()
+			await ready
+			expect(names(load.collection)).toEqual({ u1: "Ada", u2: "Bo" })
+			// The source answers at last, and storage is still there to keep it.
+			socket.snapshot(9, { users: [{ id: "u3", name: "Cy" }] })
+			await vi.waitFor(() => expect(names(load.collection)).toEqual({ u3: "Cy" }))
+			await seqsStored()
+			await load.unload()
+			const next = session(path, ["org:a"])
+			await next.collection.preload()
+			expect(names(next.collection)).toEqual({ u3: "Cy" })
+			expect((await helloOf(next, "org:a")).hello).toMatchObject({ since: 9 })
+		})
+
+		it("shows a source's kept state when the restore failed and the source does not answer", async () => {
+			const path = await stored()
+			const failing = statementsAfter(isScan, () => Promise.reject(new Error("disk I/O error")))
+			const load = session(path, ["org:a"], false, failing, 20, {}, { snapshots: keptState })
+			await load.collection.preload()
+			expect(load.collection.status).toBe("ready")
+			expect(names(load.collection)).toEqual({ u2: "Bo" })
+		})
+
+		it("shows a source's kept state when the restore fails on a later row", async () => {
+			const path = await stored([{ id: "u4", name: "Di" }])
+			let letGo = () => {}
+			const held = new Promise<void>((resolve) => {
+				letGo = resolve
+			})
+			let revived = 0
+			const load = session(
+				path,
+				["org:a"],
+				false,
+				statementsAfter(isScan, () => held),
+				20,
+				{
+					reviveStored: (row) => {
+						if (++revived > 1) throw new Error("not a row of this version")
+						return row
+					},
+				},
+				{ snapshots: keptState },
+			)
+			const ready = load.collection.preload()
+			await load.socket("org:a")
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			letGo()
+			await ready
+			expect(revived).toBe(2)
+			expect(names(load.collection)).toEqual({ u2: "Bo" })
+		})
+
+		it("gives another set of answered sources the whole grace", async () => {
+			const sources = sourceSet(["org:a", "org:b"])
+			const { load, letGo } = await slowLoad(sources, 1000)
+			const ready = load.collection.preload()
+			;(await load.socket("org:a")).snapshot(9, { users: [{ id: "u2", name: "Bo" }] })
+			;(await load.socket("org:b")).snapshot(9, { users: [{ id: "u3", name: "Cy" }] })
+			await new Promise((resolve) => setTimeout(resolve, 700))
+			sources.set(["org:a"])
+			// Past the first set's grace, within the second's.
+			await new Promise((resolve) => setTimeout(resolve, 600))
+			expect(load.errors).toEqual([])
+			letGo()
+			await ready
+			await vi.waitFor(() => expect(names(load.collection)).toEqual({ u2: "Bo" }))
+			expect(load.errors).toEqual([])
+		})
+
+		/** A load over `sources` whose restore waits for `letGo`, with a grace of `restoreGraceMs`. */
+		const slowLoad = async (
+			sources: ReturnType<typeof sourceSet>,
+			restoreGraceMs = 50,
+			hubConfig?: Partial<SyncHubConfig>,
+		) => {
+			const path = await stored()
+			let letGo = () => {}
+			const held = new Promise<void>((resolve) => {
+				letGo = resolve
+			})
+			const slow = statementsAfter(isScan, () => held)
+			const load = session(path, [], false, slow, 20, { restoreGraceMs, sources }, hubConfig)
+			return { load, path, letGo: () => letGo() }
+		}
+
+		it("keeps last session's rows when a source that has not answered joins during the grace", async () => {
+			// No sources: nothing to wait for, so the grace runs.
+			const sources = sourceSet([])
+			const { load, letGo } = await slowLoad(sources)
+			const ready = load.collection.preload()
+			await new Promise((resolve) => setTimeout(resolve, 20))
+			sources.set(["org:a"])
+			await load.socket("org:a")
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			letGo()
+			await ready
+			expect(names(load.collection)).toEqual({ u1: "Ada" })
+			expect(load.errors).toEqual([])
+		})
+
+		it("gives nothing up, and logs nothing, after a sign-out during the grace", async () => {
+			const sources = sourceSet(["org:a"])
+			const { load, letGo } = await slowLoad(sources)
+			void load.collection.preload().catch(() => {})
+			;(await load.socket("org:a")).snapshot(9, { users: [{ id: "u2", name: "Bo" }] })
+			sources.set(undefined)
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			expect(load.errors).toEqual([])
+			letGo()
+		})
+	})
+
+	describe("resume", () => {
 		it("resumes after the stored seq and applies the catch-up on the stored rows", async () => {
 			const path = tempDatabase()
 			const first = session(path, ["org:a"])
