@@ -17,6 +17,7 @@ import {
 	pruneInbox,
 	withInbox,
 } from "./outbox.ts"
+import type { SqlStorageLike } from "./sql-storage.ts"
 import { makeSyncedObject } from "./synced-object.ts"
 import { makeToyControls, makeToySource, TOY_DDL } from "./test/toy-source.ts"
 import { makeFakeSocket, makeFakeState, makeFakeStorage, sqliteClientLayer } from "./testing.ts"
@@ -508,6 +509,33 @@ describe("synced object", () => {
 			yield* TestClock.adjust(10_000)
 			yield* object.alarm
 			expect(r.delivered).toEqual(["evt-1", "evt-2"])
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
+	it.effect("an alarm with nothing to do reads the change log's bookkeeping sparingly", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		const reads = { _changes: 0, _sync_meta: 0 }
+		const counting: SqlStorageLike = {
+			exec: (query, ...bindings) => {
+				if (/^\s*select\b.*\bfrom\s+"?_changes\b/is.test(query)) reads._changes++
+				if (/^\s*select\b.*\bfrom\s+"?_sync_meta\b/is.test(query)) reads._sync_meta++
+				return storage.sql.exec(query, ...bindings)
+			},
+		}
+		const object = makeSyncedObject({
+			storage: { ...storage, sql: counting },
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: recorder().deliver,
+		})
+		return Effect.gen(function* () {
+			storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p1', 'One')`)
+			yield* object.afterCommit
+			reads._changes = 0
+			reads._sync_meta = 0
+			yield* object.alarm
+			expect(reads).toEqual({ _changes: 4, _sync_meta: 4 })
 		}).pipe(Effect.provide(sqliteClientLayer(storage)))
 	})
 

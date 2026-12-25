@@ -151,7 +151,8 @@ export const headSeq = (sql: SqlStorageLike): number => {
 		sql,
 		SQLite.from(changesTable).select(($) => ({ head: SQLite.max($.seq) })),
 	)[0]?.head
-	return Math.max(head ?? 0, oldestSeq(sql))
+	// Pruning deletes every row up to the floor, so any row left is above it: only an empty log needs it.
+	return head ?? oldestSeq(sql)
 }
 
 export interface ChangeBatch {
@@ -189,8 +190,8 @@ export const readChanges = (sql: SqlStorageLike, after: number, limit: number): 
 
 export interface PruneOptions extends Partial<RetentionPolicy> {
 	readonly now: number
-	/** Never prune past this seq (the runtime passes its flush cursor). */
-	readonly notAfter?: number
+	/** Never prune past this seq (the runtime passes its flush cursor); read only if anything may go. */
+	readonly notAfter?: () => number
 }
 
 /** Drop changes beyond the retention policy; returns the new floor (see `oldestSeq`). */
@@ -199,6 +200,8 @@ export const pruneChanges = (sql: SqlStorageLike, options: PruneOptions): number
 	const maxAgeMs = options.maxAgeMs ?? DEFAULT_RETENTION.maxAgeMs
 	const floor = oldestSeq(sql)
 	const head = headSeq(sql)
+	// All within the newest `keepLatest`: nothing to prune, whatever its age.
+	if (head - keepLatest <= floor) return floor
 	const aged = SQLite.runSync(
 		sql,
 		SQLite.from(changesTable)
@@ -209,7 +212,7 @@ export const pruneChanges = (sql: SqlStorageLike, options: PruneOptions): number
 	const cut = Math.min(
 		aged === null || aged === undefined ? 0 : Number(aged),
 		head - keepLatest,
-		options.notAfter ?? head,
+		options.notAfter?.() ?? head,
 	)
 	if (cut <= floor) return floor
 	SQLite.runSync(
@@ -223,18 +226,22 @@ export const pruneChanges = (sql: SqlStorageLike, options: PruneOptions): number
 /**
  * When the oldest prunable change (outside the newest `keepLatest`) ages out, or `undefined` when
  * there is none. Changes inside the floor are skipped, so they never arm an alarm that prunes nothing.
+ * `head` is `headSeq`, for a caller that has just read it.
  */
 export const nextChangePruneAt = (
 	sql: SqlStorageLike,
 	retention: Partial<RetentionPolicy> = {},
+	head = headSeq(sql),
 ): number | undefined => {
 	const keepLatest = retention.keepLatest ?? DEFAULT_RETENTION.keepLatest
 	const maxAgeMs = retention.maxAgeMs ?? DEFAULT_RETENTION.maxAgeMs
+	const newestPrunable = head - keepLatest
+	if (newestPrunable <= 0) return undefined
 	const at = SQLite.runSync(
 		sql,
 		SQLite.from(changesTable)
 			.select(($) => ({ at: SQLite.min($.at) }))
-			.where(($) => [$.seq.lte(headSeq(sql) - keepLatest)]),
+			.where(($) => [$.seq.lte(newestPrunable)]),
 	)[0]?.at
 	return at === null || at === undefined ? undefined : at + maxAgeMs
 }
