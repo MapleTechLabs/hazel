@@ -39,9 +39,7 @@ export interface SyncTableSpec<P> {
 	readonly dependsOn?: ReadonlyArray<string>
 	readonly affectedPrincipals?: (changes: ReadonlyArray<Change>) => ReadonlyArray<string> | "all"
 	/** See `SyncTable.affectedKeys`. */
-	readonly affectedKeys?: (
-		changes: ReadonlyArray<Change>,
-	) => (principalId: string) => ReadonlyArray<string> | "all"
+	readonly affectedKeys?: (changes: ReadonlyArray<Change>) => (pid: string) => ReadonlyArray<string> | "all"
 }
 
 /**

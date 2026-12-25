@@ -78,9 +78,7 @@ export interface SyncTable<P, E = never, R = never> {
 	 * that no longer loads becomes a delete) instead of a snapshot of every table, when each table
 	 * the changes reach can name its keys. `"all"`, or omitted: the principal resnapshots.
 	 */
-	readonly affectedKeys?: (
-		changes: ReadonlyArray<Change>,
-	) => (principalId: string) => ReadonlyArray<string> | "all"
+	readonly affectedKeys?: (changes: ReadonlyArray<Change>) => (pid: string) => ReadonlyArray<string> | "all"
 	/** Windowed history (see {@link SyncPaging}). */
 	readonly paging?: SyncPaging<P, E, R>
 }

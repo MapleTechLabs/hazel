@@ -163,9 +163,9 @@ const byChangedChannels =
 			if (channels === undefined) channelsOf.set(userId, [ChannelId.make(channelId)])
 			else channels.push(ChannelId.make(channelId))
 		}
-		return (principalId: string) => {
-			const channelIds = channelsOf.get(principalId) ?? []
-			return channelIds.length > MAX_DELTA_CHANNELS ? "all" : keysIn(principalId as UserId, channelIds)
+		return (pid: string) => {
+			const channelIds = channelsOf.get(pid) ?? []
+			return channelIds.length > MAX_DELTA_CHANNELS ? "all" : keysIn(pid as UserId, channelIds)
 		}
 	}
 
@@ -183,7 +183,7 @@ const channelRowKeys =
 					.select(...(key as [string]))
 					.where((columns: unknown) => [
 						(columns as ColumnAccessors)[channelColumn]!.eq(channelId),
-					]) as never,
+					]),
 			) as ReadonlyArray<Record<string, unknown>>
 			const keys = rows.map((row) => key.map((column) => String(row[column])).join(":"))
 			read.set(channelId, keys)

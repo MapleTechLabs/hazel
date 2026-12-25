@@ -439,7 +439,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 	const visibilityKeys = (changes: ReadonlyArray<Change>) => {
 		const tables: Array<{
 			readonly name: string
-			readonly keysOf: ((principalId: string) => ReadonlyArray<string> | "all") | undefined
+			readonly keysOf: ((pid: string) => ReadonlyArray<string> | "all") | undefined
 		}> = []
 		for (const table of source.tables) {
 			const relevant = changes.filter((change) => table.dependsOn?.includes(change.tbl) === true)
