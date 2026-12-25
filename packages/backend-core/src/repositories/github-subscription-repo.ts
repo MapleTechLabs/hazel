@@ -47,7 +47,7 @@ export class GitHubSubscriptionRepo extends Context.Service<GitHubSubscriptionRe
 						.limit(1),
 				)
 
-			// Update subscription settings
+			// Update a live subscription's settings
 			const updateSettings = (
 				id: GitHubSubscriptionId,
 				settings: {
@@ -68,7 +68,7 @@ export class GitHubSubscriptionRepo extends Context.Service<GitHubSubscriptionRe
 							...(settings.isEnabled !== undefined && { isEnabled: settings.isEnabled }),
 							updatedAt: new Date(),
 						})
-						.where(($) => [$.id.eq(id)])
+						.where(($) => [$.id.eq(id), $.deletedAt.isNull()])
 						.returning(),
 				)
 

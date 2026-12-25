@@ -199,6 +199,10 @@ export const makeIngestAccounts = (
 				const { accountId } = ref.value
 				if (alreadyRemoved(op.observedAt, ref.value)) return outcome.unchanged(accountId)
 				yield* staleAccountRef(session.now, ref.value, op.observedAt)
+				// The account may be gone now: later ops of the batch look it up again, by any of its refs.
+				for (const [key, cached] of session.accounts) {
+					if (cached === accountId) session.accounts.delete(key)
+				}
 				return outcome.updated(accountId)
 			}
 
