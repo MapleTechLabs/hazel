@@ -97,11 +97,6 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 				),
 			)
 
-	/** A commit nobody flushed yet (the instance died first, or a flush failed): flush soon. */
-	const unflushedAt = Effect.map(Clock.currentTimeMillis, (now) =>
-		sync.headSeq() > sync.flushedSeq() ? now : undefined,
-	)
-
 	/**
 	 * `outboxNotBefore`: the earliest the outbox may arm the alarm for (a backstop for rows a
 	 * delivery that is about to run will most likely take care of).
@@ -117,9 +112,12 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 					: Math.max(pending, outboxNotBefore)
 			const inboxAt = yield* nextInboxPruneAt()
 			const own = yield* extra
-			const unflushed = yield* unflushedAt
+			// Read last, with no yield after it: a write that lands during the reads above counts.
+			const head = sync.headSeq()
+			// A commit nobody flushed yet (the instance died first, or a flush failed): flush soon.
+			const unflushed = head > sync.flushedSeq() ? now : undefined
 			return yield* scheduleAlarm(options.storage, [
-				...sync.deadlines(),
+				...sync.deadlines(head),
 				outboxAt,
 				inboxAt,
 				unflushed,
@@ -135,9 +133,10 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 
 	const flush = sync.flush.pipe(total("flush", () => sync.headSeq()))
 	/** Flush again if a delivery wrote here (a sender-side effect's rows), so they go out now. */
-	const flushIfDirty = Effect.suspend(() =>
-		sync.headSeq() > sync.flushedSeq() ? flush : Effect.succeed(sync.flushedSeq()),
-	)
+	const flushIfDirty = Effect.suspend(() => {
+		const flushed = sync.flushedSeq()
+		return sync.headSeq() > flushed ? flush : Effect.succeed(flushed)
+	})
 
 	/**
 	 * What a caller waits for after a write: flush to sockets, deliver the urgent kinds, arm the

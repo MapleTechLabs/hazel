@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Deferred, Effect, Fiber, Option } from "effect"
+import { Clock, Deferred, Effect, Fiber, Option } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { TestClock } from "effect/testing"
 import { earliest, scheduleAlarm } from "./alarm.ts"
@@ -17,6 +17,7 @@ import {
 	pruneInbox,
 	withInbox,
 } from "./outbox.ts"
+import type { SqlStorageLike } from "./sql-storage.ts"
 import { makeSyncedObject } from "./synced-object.ts"
 import { makeToyControls, makeToySource, TOY_DDL } from "./test/toy-source.ts"
 import { makeFakeSocket, makeFakeState, makeFakeStorage, sqliteClientLayer } from "./testing.ts"
@@ -408,7 +409,7 @@ describe("inbox", () => {
 		const t = setup()
 		return Effect.gen(function* () {
 			yield* withInbox("old", Effect.void)
-			expect(yield* nextInboxPruneAt(1_000)).toBe(1_000)
+			expect(yield* nextInboxPruneAt(1_000, 500)).toBe(1_500)
 			yield* TestClock.adjust(1_000)
 			yield* withInbox("new", Effect.void)
 			yield* pruneInbox(1_000)
@@ -436,6 +437,35 @@ describe("alarm", () => {
 })
 
 describe("synced object", () => {
+	it.effect("forgets a day of inbox keys in one alarm, not one alarm per key", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		const object = makeSyncedObject({
+			storage,
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: recorder().deliver,
+		})
+		const keysLeft = () => storage.db.prepare(`SELECT key FROM _inbox`).all().length
+		return Effect.gen(function* () {
+			// A delivery every two minutes for a day, as presence renewals come.
+			for (let i = 0; i < 720; i++) {
+				yield* withInbox(`key-${i}`, Effect.void)
+				yield* TestClock.adjust(120_000)
+			}
+			yield* object.schedule
+			let alarms = 0
+			while (keysLeft() > 0 && alarms < 1_000) {
+				const now = yield* Clock.currentTimeMillis
+				yield* TestClock.adjust((storage.alarm() ?? now) - now)
+				yield* object.alarm
+				alarms++
+			}
+			expect(keysLeft()).toBe(0)
+			expect(alarms).toBe(1)
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
 	it.effect("afterCommit flushes, delivers, and arms the alarm", () => {
 		const storage = makeFakeStorage()
 		storage.db.exec(TOY_DDL)
@@ -480,6 +510,33 @@ describe("synced object", () => {
 			yield* TestClock.adjust(10_000)
 			yield* object.alarm
 			expect(r.delivered).toEqual(["evt-1", "evt-2"])
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
+	it.effect("an alarm with nothing to do reads the change log's bookkeeping sparingly", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		const reads = { _changes: 0, _sync_meta: 0 }
+		const counting: SqlStorageLike = {
+			exec: (query, ...bindings) => {
+				if (/^\s*select\b.*\bfrom\s+"?_changes\b/is.test(query)) reads._changes++
+				if (/^\s*select\b.*\bfrom\s+"?_sync_meta\b/is.test(query)) reads._sync_meta++
+				return storage.sql.exec(query, ...bindings)
+			},
+		}
+		const object = makeSyncedObject({
+			storage: { ...storage, sql: counting },
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: recorder().deliver,
+		})
+		return Effect.gen(function* () {
+			storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p1', 'One')`)
+			yield* object.afterCommit
+			reads._changes = 0
+			reads._sync_meta = 0
+			yield* object.alarm
+			expect(reads).toEqual({ _changes: 4, _sync_meta: 4 })
 		}).pipe(Effect.provide(sqliteClientLayer(storage)))
 	})
 
