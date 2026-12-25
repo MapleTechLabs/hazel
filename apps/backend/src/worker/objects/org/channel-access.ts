@@ -27,7 +27,7 @@ import { readObjectMeta, writeObjectMeta } from "../meta"
 import { UserEffects } from "../effects/user-effects"
 import { ConnectOrgEffects } from "../connect-wire"
 import { channelTarget, orgTarget, userTarget } from "../kinds"
-import { activeMountOf, conversationOf, mountsOf } from "./connect"
+import { activeMountOf, conversationOf, dropFormerHostParticipant, mountsOf } from "./connect"
 import { publishCustomerMembers } from "./customer-members"
 import { toUserProjection } from "./projections"
 
@@ -336,6 +336,7 @@ export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function
 	options?: { readonly republish?: boolean; readonly membership?: boolean },
 ) {
 	const channelAccess = yield* ChannelAccessSyncService
+	yield* dropFormerHostParticipant(userId, organizationId)
 	const before = yield* accessOf(userId)
 	yield* channelAccess.syncUserInOrganization(userId, organizationId)
 	const after = yield* accessOf(userId)

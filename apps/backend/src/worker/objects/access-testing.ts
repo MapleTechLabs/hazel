@@ -2,10 +2,12 @@
  * For the access tests, over the thread tests' world (`./thread-testing.ts`): who the stores let
  * read, what a sync socket shows, and the world's channel shared with a second organization.
  */
+import { Database, SQLite, schema } from "@hazel/db"
 import type { ChannelId, UserId } from "@hazel/schema"
-import { type FakeSocket, makeFakeSocket } from "@hazel/sync-do/testing"
-import { Effect } from "effect"
+import { type FakeSocket, makeFakeSocket, sqliteClientLayer } from "@hazel/sync-do/testing"
+import { Effect, Layer } from "effect"
 import { expect } from "vitest"
+import { ChannelAccessSyncService } from "../../services/channel-access-sync"
 import type { TestObject } from "./testing"
 import { directoryUser, firstRow, makeOrg, makeWorld, rows, uuid } from "./thread-testing"
 
@@ -43,6 +45,36 @@ export const messagesSent = (socket: FakeSocket) =>
 	(socket.frames() as Array<any>)
 		.filter((frame) => frame._tag === "Rows" && frame.table === "messages")
 		.flatMap((frame) => frame.upserts.map((row: { content: string }) => row.content) as Array<string>)
+
+/** Run `effect` on the organization's own tables, outside a request. */
+export const onTables = <A, E>(
+	object: TestObject,
+	effect: Effect.Effect<A, E, Database.Database | ChannelAccessSyncService>,
+) =>
+	effect.pipe(
+		Effect.provide(
+			ChannelAccessSyncService.layer.pipe(
+				Layer.provideMerge(Database.layerSqlite),
+				Layer.provideMerge(sqliteClientLayer(object.storage)),
+			),
+		),
+	)
+
+/** The full recompute: every channel by the rules, then every thread from its parent. */
+export const recomputeAll = (object: TestObject) =>
+	onTables(
+		object,
+		Effect.gen(function* () {
+			const db = yield* Database.Database
+			const access = yield* ChannelAccessSyncService
+			const channels = yield* db.run(SQLite.from(schema.channelsTable).select("id", "type"))
+			const [threads, others] = [
+				channels.filter((channel) => channel.type === "thread"),
+				channels.filter((channel) => channel.type !== "thread"),
+			]
+			yield* Effect.forEach([...others, ...threads], (channel) => access.syncChannel(channel.id))
+		}),
+	)
 
 /** The world's channel shared with a second organization, whose owner reads it. */
 export const makeSharedWorld = Effect.gen(function* () {

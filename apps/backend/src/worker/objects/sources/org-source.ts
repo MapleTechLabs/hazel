@@ -294,7 +294,10 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 	byConversation(schema.connectParticipantsTable, "conversationId"),
 ]
 
-/** Member of the org or a Connect guest; `not_found` before the org exists here. */
+/**
+ * Member of the org or a Connect guest; `not_found` before the org exists here. A guest is another
+ * org's participant: this org's own participants come in as members or not at all.
+ */
 const authorize = (principal: SyncPrincipal) =>
 	Effect.gen(function* () {
 		const db = yield* Database.Database
@@ -308,7 +311,16 @@ const authorize = (principal: SyncPrincipal) =>
 		const guest = yield* db.first(
 			SQLite.from(schema.connectParticipantsTable)
 				.select("id")
-				.where(($) => [$.userId.eq(principal.userId), $.deletedAt.isNull()])
+				.where(($) => [
+					$.userId.eq(principal.userId),
+					$.deletedAt.isNull(),
+					SQLite.not(
+						SQLite.inSubquery(
+							$.homeOrganizationId,
+							SQLite.from(schema.organizationsTable).select("id"),
+						),
+					),
+				])
 				.limit(1),
 		)
 		if (guest._tag === "Some") return true as const
