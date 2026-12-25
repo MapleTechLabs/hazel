@@ -104,7 +104,7 @@ describe("change tracking", () => {
 		// Age: backdate eight changes past maxAge.
 		storage.db.exec(`UPDATE _changes SET at = ${now - 120_000} WHERE seq <= 8`)
 		expect(nextChangePruneAt(storage.sql, retention)).toBe(now - 60_000)
-		expect(pruneChanges(storage.sql, { now, ...retention, notAfter: 3 })).toBe(3)
+		expect(pruneChanges(storage.sql, { now, ...retention, notAfter: () => 3 })).toBe(3)
 		// 7 and 8 are aged but inside the newest 4: kept.
 		expect(pruneChanges(storage.sql, { now, ...retention })).toBe(6)
 		expect(oldestSeq(storage.sql)).toBe(6)

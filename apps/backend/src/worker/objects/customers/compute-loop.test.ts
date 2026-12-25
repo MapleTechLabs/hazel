@@ -26,6 +26,7 @@ import {
 	requestCompute,
 	requestComputeAfterIngest,
 	requestHistoryRebuild,
+	scheduleComputeAt,
 	takeComputeLease,
 } from "./schedule"
 import { loadBase } from "./snapshot"
@@ -2222,6 +2223,48 @@ describe("Customers compute and sync loop", () => {
 				yield* world.object.run(runCompute(NOW)).pipe(Effect.orDie)
 				expect(meta(world, "computeFailures")).toBeUndefined()
 				expect(due()).toBe(now + 60 * 60_000)
+			}),
+		))
+
+	it("computes daily with no accounts and nothing connected; a person's change brings it closer", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeCustomersWorld
+				const due = () => Number(meta(world, "computeDueAt"))
+				const computeNow = world.object.run(runCompute(NOW)).pipe(Effect.orDie)
+				const setStatus = (status: string) =>
+					world.object.storage.db.prepare(`UPDATE customer_connections SET status = ?`).run(status)
+
+				// Connected, in error too: hourly, accounts or not.
+				setStatus("error")
+				yield* computeNow
+				expect(due()).toBe(NOW.getTime() + 60 * 60_000)
+
+				setStatus("disconnected")
+				yield* computeNow
+				expect(due()).toBe(NOW.getTime() + 23 * 60 * 60_000)
+
+				// `NOW` is in the past, so ask from a deadline that is still ahead.
+				const later = Date.now() + 23 * 60 * 60_000
+				yield* world.object.run(scheduleComputeAt(later)).pipe(Effect.orDie)
+				yield* world.object.run(requestCompute).pipe(Effect.orDie)
+				expect(due()).toBeLessThanOrEqual(Date.now() + 2 * 60_000)
+
+				// An account its source left behind keeps the hourly run.
+				setStatus("active")
+				yield* world.ingest("clerk", [
+					{
+						_tag: "account",
+						externalId: "org_1",
+						name: "Left Behind",
+						domains: ["left.example"],
+						sameAs: [],
+						onNoMatch: "create",
+					},
+				])
+				setStatus("disconnected")
+				yield* computeNow
+				expect(due()).toBe(NOW.getTime() + 60 * 60_000)
 			}),
 		))
 
