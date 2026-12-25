@@ -90,7 +90,9 @@ export function linkResult(
 	features: readonly Feature[],
 ): Result.Result<void, MissingHostBindingError> {
 	const missing = features.filter((feature) => profile[feature] !== true)
-	return missing.length === 0 ? Result.void : Result.fail(new MissingHostBindingError({ features: missing }))
+	return missing.length === 0
+		? Result.void
+		: Result.fail(new MissingHostBindingError({ features: missing }))
 }
 
 export const link = (
@@ -104,8 +106,18 @@ export type Observation = { readonly scenario: Probe; readonly outcome: "passed"
 export type ConformanceGap =
 	| { readonly _tag: "NotInstalled"; readonly feature: Feature; readonly scenario: Probe }
 	| { readonly _tag: "DidNotRun"; readonly feature: Feature; readonly scenario: Probe }
-	| { readonly _tag: "RanMultipleTimes"; readonly feature: Feature; readonly scenario: Probe; readonly count: number }
-	| { readonly _tag: "DidNotPass"; readonly feature: Feature; readonly scenario: Probe; readonly outcome: "failed" | "pending" }
+	| {
+			readonly _tag: "RanMultipleTimes"
+			readonly feature: Feature
+			readonly scenario: Probe
+			readonly count: number
+	  }
+	| {
+			readonly _tag: "DidNotPass"
+			readonly feature: Feature
+			readonly scenario: Probe
+			readonly outcome: "failed" | "pending"
+	  }
 
 export function conformanceGaps(
 	required: readonly Feature[],
@@ -121,7 +133,9 @@ export function conformanceGaps(
 			return [{ _tag: "RanMultipleTimes", feature, scenario, count: observations.length }]
 		const failed = observations.find((result) => result.outcome !== "passed")
 		if (failed)
-			return [{ _tag: "DidNotPass", feature, scenario, outcome: failed.outcome as "failed" | "pending" }]
+			return [
+				{ _tag: "DidNotPass", feature, scenario, outcome: failed.outcome as "failed" | "pending" },
+			]
 		return []
 	})
 }

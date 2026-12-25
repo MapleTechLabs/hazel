@@ -1,7 +1,12 @@
 import { Subscription } from "@effect/ui"
 import { toHex, type Rgba } from "@mapletechlabs/tessera/style/color"
 import { createTheme, type BrandedTheme, type TokenSystem } from "@mapletechlabs/tessera/style"
-import { resolveColors, type ColorOverrides, type ThemedRgba, type ResolvedTheme } from "@mapletechlabs/tessera/theme"
+import {
+	resolveColors,
+	type ColorOverrides,
+	type ThemedRgba,
+	type ResolvedTheme,
+} from "@mapletechlabs/tessera/theme"
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
 export * from "@mapletechlabs/tessera/theme"
 import { hazelTokens } from "./style/tokens.ts"
@@ -491,7 +496,10 @@ export const createHazelTheme = (
 		for (const role of BRAND_COLOR_ROLES) {
 			const pair = themedAll[role]
 			if (pair && !color[role]) {
-				color[role] = { light: toHex(pair.light) as `#${string}`, dark: toHex(pair.dark) as `#${string}` }
+				color[role] = {
+					light: toHex(pair.light) as `#${string}`,
+					dark: toHex(pair.dark) as `#${string}`,
+				}
 			}
 		}
 	}

@@ -397,7 +397,11 @@ export const hazelStyles = hazel.createStyles({
 		variants: {
 			tone: {
 				neutral: { background: t.color.muted, color: t.color.fg, borderColor: t.color.border },
-				accent: { background: t.color["primary-subtle"], color: t.color["primary-subtle-fg"], borderColor: t.color.ring },
+				accent: {
+					background: t.color["primary-subtle"],
+					color: t.color["primary-subtle-fg"],
+					borderColor: t.color.ring,
+				},
 				success: {
 					background: t.color["success-subtle"],
 					color: t.color["success-subtle-fg"],
@@ -413,7 +417,11 @@ export const hazelStyles = hazel.createStyles({
 					color: t.color["danger-subtle-fg"],
 					borderColor: t.color.danger,
 				},
-				info: { background: t.color["info-subtle"], color: t.color["info-subtle-fg"], borderColor: t.color.border },
+				info: {
+					background: t.color["info-subtle"],
+					color: t.color["info-subtle-fg"],
+					borderColor: t.color.border,
+				},
 			},
 		},
 		defaultVariants: { tone: "neutral" },
@@ -476,7 +484,11 @@ export const hazelStyles = hazel.createStyles({
 			borderColor: "transparent",
 			radius: t.radius.lg,
 			fontWeight: t.weight.strong,
-			transition: { property: ["colors", "transform", "opacity"], duration: t.duration.fast, easing: t.easing.out },
+			transition: {
+				property: ["colors", "transform", "opacity"],
+				duration: t.duration.fast,
+				easing: t.easing.out,
+			},
 			press: { scale: sc.press },
 			focusVisible: { focusRing: fr.default },
 			disabled: { opacity: op.disabled },
@@ -521,7 +533,11 @@ export const hazelStyles = hazel.createStyles({
 					color: t.color["muted-fg"],
 					borderColor: t.color.border,
 					borderStyle: "dashed",
-					hover: { background: t.color.wash, color: t.color.fg, borderColor: t.color["border-hover"] },
+					hover: {
+						background: t.color.wash,
+						color: t.color.fg,
+						borderColor: t.color["border-hover"],
+					},
 				},
 				warning: {
 					background: t.color.warning,

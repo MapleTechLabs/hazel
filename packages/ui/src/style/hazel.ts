@@ -5,14 +5,7 @@
  */
 import { bindDesignSystem } from "@mapletechlabs/tessera"
 import { alpha, createDesignSystem, mix, type ShadowLayer } from "@mapletechlabs/tessera/style"
-import {
-	createHazelTheme,
-	hazel,
-	hazelLayouts,
-	hazelStyles,
-	hazelThemes,
-	hazelTokens,
-} from "./base.ts"
+import { createHazelTheme, hazel, hazelLayouts, hazelStyles, hazelThemes, hazelTokens } from "./base.ts"
 
 const sh = (
 	x: number,
