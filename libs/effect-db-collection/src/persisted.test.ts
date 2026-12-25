@@ -54,9 +54,17 @@ const nodeDatabase = (
 
 /**
  * One page load: a hub, and a persisted `users` collection over `sources` on the file at `path`;
- * `unpersisted` adds a `channels` collection over the same sources that keeps nothing.
+ * `unpersisted` adds a `channels` collection over the same sources that keeps nothing. `open` wraps
+ * the file's handle, and `resumeTimeoutMs` is how long a source waits for the restore before it opens.
  */
-const session = (path: string, sources: ReadonlyArray<SourceKey>, unpersisted = false) => {
+const session = (
+	path: string,
+	sources: ReadonlyArray<SourceKey>,
+	unpersisted = false,
+	open: (database: ReturnType<typeof nodeDatabase>) => ReturnType<typeof nodeDatabase> = (database) =>
+		database,
+	resumeTimeoutMs = 3000,
+) => {
 	const sockets = fakeSockets()
 	const hub = new SyncHub({
 		baseUrl: "https://sync.test",
@@ -65,8 +73,9 @@ const session = (path: string, sources: ReadonlyArray<SourceKey>, unpersisted = 
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
 		services: silentServices,
+		resumeTimeoutMs,
 	})
-	const database = nodeDatabase(path)
+	const database = open(nodeDatabase(path))
 	const collection = createEffectCollection(
 		{
 			id: "users",
@@ -175,6 +184,37 @@ describe("persisted collections", () => {
 		const second = session(path, ["org:a"])
 		await second.collection.preload()
 		await vi.waitFor(() => expect(names(second.collection)).toEqual({ u1: "Ada" }))
+	})
+
+	it("shows the rows a source delivered while the restore was still reading", async () => {
+		const path = tempDatabase()
+		// A slow disk: the restore's scan waits until it is let go, so the source stops waiting and opens.
+		let letGo = () => {}
+		const held = new Promise<void>((resolve) => {
+			letGo = resolve
+		})
+		const slow = (database: ReturnType<typeof nodeDatabase>) => ({
+			...database,
+			execute: async <TRow>(sql: string, params?: ReadonlyArray<unknown>) => {
+				if (sql.includes("WHERE metadata IS NOT NULL")) await held
+				return database.execute<TRow>(sql, params)
+			},
+		})
+		const load = session(path, ["org:a"], false, slow, 20)
+		load.collection.preload()
+		;(await load.socket("org:a")).snapshot(7, {
+			users: [
+				{ id: "u1", name: "Ada" },
+				{ id: "u2", name: "Bo" },
+			],
+		})
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		// The rows are not in the collection yet, so it does not say there are none.
+		expect(load.collection.status).not.toBe("ready")
+
+		letGo()
+		await load.collection.preload()
+		await vi.waitFor(() => expect(names(load.collection)).toEqual({ u1: "Ada", u2: "Bo" }))
 	})
 
 	describe("resume", () => {

@@ -447,7 +447,6 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		this.persistent = true
 		const attachment = this.attachment
 		const storedSeqs = params.metadata?.collection.list(SEQ_PREFIX) ?? []
-		const heldLive = this.rows.size > 0
 		// TanStack hydrated the stored values itself; the scan reads only each row's sources.
 		const hydrated = params.collection.base
 		return persistence
@@ -466,6 +465,9 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 			)
 			.then((rows) => {
 				if (attachment !== this.attachment) return false
+				// Read now, not before the restore: rows a source delivered while it ran are held here, and
+				// only this hands them to the collection.
+				const heldLive = this.rows.size > 0
 				const keptAll = this.restore(rows, (key) => hydrated.get(key))
 				for (const { key, value } of storedSeqs) {
 					const source = key.slice(SEQ_PREFIX.length) as SourceKey
@@ -824,6 +826,8 @@ function syncSourced<T extends object, TKey extends string | number>(
 	 */
 	const checkReady = () => {
 		if (ready || !active) return
+		// Until the restore is done, rows a source delivered wait in the mirror: ready would say none.
+		if (restored !== undefined && !isRestored) return
 		const current = set.get()
 		if (current === undefined) return
 		if (
