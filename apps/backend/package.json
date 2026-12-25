@@ -9,9 +9,9 @@
 	},
 	"scripts": {
 		"typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p tsconfig.worker.json",
-		"test": "vitest run src/**/*.test.ts",
+		"test": "vitest run",
 		"test:sync": "vitest run src/services/chat-sync",
-		"test:watch": "vitest src/**/*.test.ts",
+		"test:watch": "vitest",
 		"test:policies": "vitest run src/lib/policy-utils.test.ts src/policies/*.test.ts",
 		"dev:sign-in": "bun run src/scripts/dev-sign-in.ts"
 	},
