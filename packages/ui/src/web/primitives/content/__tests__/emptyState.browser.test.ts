@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 describe.runIf(inBrowser)("the empty state's picture", () => {
-	it.each([800, 300])("is square in a column of %i px", (width) => {
+	it.each([800, 300])("is square, and no wider than a column of %i px", (width) => {
 		const made = EmptyState.primitive.create({
 			document,
 			tag: "ts:emptyState",
@@ -29,7 +29,13 @@ describe.runIf(inBrowser)("the empty state's picture", () => {
 				node.dataset.ts = "emptyState"
 				return node
 			},
-			self: (node, set) => ({ tag: "ts:emptyState", outer: node, content: node, set, events: undefined }),
+			self: (node, set) => ({
+				tag: "ts:emptyState",
+				outer: node,
+				content: node,
+				set,
+				events: undefined,
+			}),
 		})
 		made.set("title", "Nothing here")
 		made.set("illustration", "squirrel")
@@ -39,6 +45,7 @@ describe.runIf(inBrowser)("the empty state's picture", () => {
 		document.body.append(column)
 		const picture = made.outer.querySelector<HTMLElement>('[data-ts-part="illustration"]')!
 		expect(picture.offsetWidth).toBeGreaterThan(0)
+		expect(picture.offsetWidth).toBeLessThanOrEqual(width)
 		expect(picture.offsetHeight).toBe(picture.offsetWidth)
 	})
 })
