@@ -159,7 +159,8 @@ const main = async () => {
 				}
 				for (const html of await unnamedControls(page, c.id))
 					problems.push(`control without a name: ${html}`)
-				await page.mouse.move(0, 0)
+				// Off the page: on a small page a case can sit under its corner, and would draw hovered.
+				await page.mouse.move(-10, -10)
 				if (interactive) await tooltip.waitFor({ state: "hidden", timeout: 5000 })
 				if (
 					c.kit?.target &&
