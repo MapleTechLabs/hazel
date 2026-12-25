@@ -144,3 +144,39 @@ describe.runIf(inBrowser)("a nested item", () => {
 		expect(row.right).toBe(list.right)
 	})
 })
+
+describe.runIf(inBrowser)("a row's leading slot", () => {
+	it("keeps its icon at the icon size, not the row's width", () => {
+		const made = create()
+		made.set("title", "general")
+		const icon = document.createElement("span")
+		icon.style.cssText = "display: block; width: 100%; height: 100%"
+		const slot = addSlot(made, "leading", icon)
+		// As the host makes it: the slot primitive's own node, which Tessera's base sheet styles too.
+		slot.dataset.ts = "slot"
+		inList(made)
+		const size = matchMedia("(width >= 48rem)").matches ? 16 : 20
+		const box = icon.getBoundingClientRect()
+		expect([box.width, box.height]).toEqual([size, size])
+	})
+})
+
+describe.runIf(inBrowser)("a root's typeface", () => {
+	const typeface = (role: string) => {
+		const node = document.createElement("span")
+		node.dataset.ts = "text"
+		node.dataset.role = role
+		document.body.append(node)
+		return getComputedStyle(node).fontFamily
+	}
+
+	it("is the theme's, not the page's, and a role that names one keeps its own", () => {
+		document.body.style.fontFamily = "serif"
+		try {
+			expect(typeface("body")).toContain("Inter")
+			expect(typeface("code")).toContain("monospace")
+		} finally {
+			document.body.style.fontFamily = ""
+		}
+	})
+})
