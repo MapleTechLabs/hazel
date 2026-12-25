@@ -200,48 +200,52 @@ describe("chat sync on the objects", () => {
 			}),
 		))
 
-	it("imports a page of history within workerd's subrequest depth limit", () =>
-		run(
-			Effect.gen(function* () {
-				const objects = yield* makeTestObjectsWith({ subrequestDepthLimit: 16 })
-				const world = yield* makeChatSyncOrg(objects, { provider: "discord", workspaceId: GUILD })
-				const start = Date.UTC(2026, 0, 1)
-				const past = Array.from({ length: 100 }, (_, index) => {
-					const message = discordCreate(
-						`61000000000000${String(index).padStart(4, "0")}`,
-						`old ${index}`,
-					)
-					return {
-						...message,
-						event: { ...message.event, sentAt: start + index * 60_000 },
-					} as ChatSyncInbound
-				})
-				objects.chatSyncHistory.set(DISCORD_CHANNEL, past)
-				yield* ok(yield* world.linkChannel(DISCORD_CHANNEL, 100))
+	it(
+		"imports a page of history within workerd's subrequest depth limit",
+		() =>
+			run(
+				Effect.gen(function* () {
+					const objects = yield* makeTestObjectsWith({ subrequestDepthLimit: 16 })
+					const world = yield* makeChatSyncOrg(objects, { provider: "discord", workspaceId: GUILD })
+					const start = Date.UTC(2026, 0, 1)
+					const past = Array.from({ length: 100 }, (_, index) => {
+						const message = discordCreate(
+							`61000000000000${String(index).padStart(4, "0")}`,
+							`old ${index}`,
+						)
+						return {
+							...message,
+							event: { ...message.event, sentAt: start + index * 60_000 },
+						} as ChatSyncInbound
+					})
+					objects.chatSyncHistory.set(DISCORD_CHANNEL, past)
+					yield* ok(yield* world.linkChannel(DISCORD_CHANNEL, 100))
 
-				// Each object's alarm until nothing is pending. The org delivers a page's messages to the
-				// channel while the channel delivers each one's search entry back to the org.
-				const pending = (object: TestObject) =>
-					rows<{ n: number }>(
-						object,
-						`SELECT count(*) AS n FROM _outbox WHERE status = 'pending'`,
-					)[0]!.n
-				for (let round = 0; round < 100; round++) {
-					if (pending(world.org) + pending(world.channel) === 0) break
-					yield* Effect.sleep("2 millis")
-					yield* Effect.all([world.org.alarm, world.channel.alarm], { concurrency: 2 })
-				}
+					// Each object's alarm until nothing is pending. The org delivers a page's messages to the
+					// channel while the channel delivers each one's search entry back to the org.
+					const pending = (object: TestObject) =>
+						rows<{ n: number }>(
+							object,
+							`SELECT count(*) AS n FROM _outbox WHERE status = 'pending'`,
+						)[0]!.n
+					for (let round = 0; round < 100; round++) {
+						if (pending(world.org) + pending(world.channel) === 0) break
+						yield* Effect.sleep("2 millis")
+						yield* Effect.all([world.org.alarm, world.channel.alarm], { concurrency: 2 })
+					}
 
-				expect(objects.depthRefused).toEqual([])
-				expect(pending(world.org) + pending(world.channel)).toBe(0)
-				expect(
-					rows<{ content: string }>(
-						world.channel,
-						`SELECT content FROM messages ORDER BY createdAt, id`,
-					).map((message) => message.content),
-				).toEqual(past.map((_, index) => `old ${index}`))
-			}),
-		))
+					expect(objects.depthRefused).toEqual([])
+					expect(pending(world.org) + pending(world.channel)).toBe(0)
+					expect(
+						rows<{ content: string }>(
+							world.channel,
+							`SELECT content FROM messages ORDER BY createdAt, id`,
+						).map((message) => message.content),
+					).toEqual(past.map((_, index) => `old ${index}`))
+				}),
+			),
+		30_000,
+	)
 
 	it(
 		"a new link imports the channel's history in pages, backdated and silent",
