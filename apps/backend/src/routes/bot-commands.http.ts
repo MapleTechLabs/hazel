@@ -331,7 +331,7 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				return new IntegrationTokenResponse({
 					accessToken,
 					provider,
-					expiresAt: toIso(expiresAt),
+					expiresAt: toIso(expiresAt ?? null),
 					settings: connection.settings as Record<string, unknown> | null,
 				})
 			}).pipe(

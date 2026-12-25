@@ -65,7 +65,8 @@ export const IntegrationAccessTokenCall = defineCall("org.integrationAccessToken
 	success: Schema.NullOr(
 		Schema.Struct({
 			accessToken: Schema.String,
-			expiresAt: Schema.NullOr(Schema.Date),
+			/** Optional: during a deploy an object still on the code before this field answers without it. */
+			expiresAt: Schema.optional(Schema.NullOr(Schema.Date)),
 			connection: IntegrationConnection.Schema,
 		}),
 	),

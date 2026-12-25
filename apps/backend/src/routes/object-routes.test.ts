@@ -544,47 +544,55 @@ describe("public API (v1) bot channels", () => {
 })
 
 describe("bot integration tokens", () => {
+	/** An org with a bot that may use Linear, and its token request over given stubs. */
+	const makeLinearBot = Effect.gen(function* () {
+		const bot = {
+			botId: uuid() as BotId,
+			botUserId: uuid() as UserId,
+			token: `hzl_bot_${uuid()}`,
+		}
+		const world = yield* makeWorld([bot.botUserId], [bot])
+		yield* insertDirectoryBot(world, { ...bot, allowedIntegrations: ["linear"] })
+		yield* Context.get(world.objects.directory, Directory).upsertMembership({
+			userId: bot.botUserId,
+			organizationId: world.orgId,
+			deletedAt: null,
+		})
+		const connect = (expiresAt: Date | null) =>
+			world.worker(
+				callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
+					provider: "linear",
+					userId: null,
+					connectedBy: world.alice,
+					externalAccountId: "ws-1",
+					externalAccountName: "Acme",
+					settings: null,
+					metadata: null,
+					tokens: { accessToken: "lin_test", refreshToken: null, expiresAt, scope: null },
+				}),
+			)
+		const tokenOver = (stubs: TestObjects["stubs"]) =>
+			Effect.gen(function* () {
+				const { request, json } = yield* botHttp(
+					{ ...world, objects: { ...world.objects, stubs } },
+					bot.token,
+				)
+				return yield* json(yield* request(`/bot-commands/integrations/${world.orgId}/linear/token`))
+			})
+		return { world, connect, tokenOver }
+	})
+
 	it("tells the bot when the token expires, not when the connection was last used", () =>
 		run(
 			Effect.gen(function* () {
-				const bot = {
-					botId: uuid() as BotId,
-					botUserId: uuid() as UserId,
-					token: `hzl_bot_${uuid()}`,
-				}
-				const world = yield* makeWorld([bot.botUserId], [bot])
-				yield* insertDirectoryBot(world, { ...bot, allowedIntegrations: ["linear"] })
-				yield* Context.get(world.objects.directory, Directory).upsertMembership({
-					userId: bot.botUserId,
-					organizationId: world.orgId,
-					deletedAt: null,
-				})
-				const { request, json } = yield* botHttp(world, bot.token)
+				const { world, connect, tokenOver } = yield* makeLinearBot
 				const expiresAtOf = (expiresAt: Date | null) =>
 					Effect.gen(function* () {
-						yield* world.worker(
-							callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
-								provider: "linear",
-								userId: null,
-								connectedBy: world.alice,
-								externalAccountId: "ws-1",
-								externalAccountName: "Acme",
-								settings: null,
-								metadata: null,
-								tokens: {
-									accessToken: "lin_test",
-									refreshToken: null,
-									expiresAt,
-									scope: null,
-								},
-							}),
-						)
+						yield* connect(expiresAt)
 						world.org.storage.db.exec(
 							`UPDATE integration_connections SET lastUsedAt = '2000-01-01 00:00:00.000'`,
 						)
-						const token = yield* json(
-							yield* request(`/bot-commands/integrations/${world.orgId}/linear/token`),
-						)
+						const token = yield* tokenOver(world.objects.stubs)
 						expect(token.accessToken).toBe("lin_test")
 						return token.expiresAt
 					})
@@ -593,6 +601,34 @@ describe("bot integration tokens", () => {
 				expect(yield* expiresAtOf(tomorrow)).toBe(tomorrow.toISOString())
 				// A provider that names no expiry.
 				expect(yield* expiresAtOf(null)).toBeNull()
+			}),
+		))
+
+	it("still hands out the token when an object on older code answers without its expiry", () =>
+		run(
+			Effect.gen(function* () {
+				const { world, connect, tokenOver } = yield* makeLinearBot
+				yield* connect(new Date(Date.now() + 24 * 60 * 60 * 1000))
+				const dropped: Array<unknown> = []
+				const older: TestObjects["stubs"] = {
+					get: (target) => {
+						const stub = world.objects.stubs.get(target)
+						return {
+							...stub,
+							call: (request) =>
+								stub.call(request).pipe(
+									Effect.map((response) => {
+										const exit = response.exit as { value: Record<string, unknown> }
+										const { expiresAt, ...value } = exit.value
+										dropped.push(expiresAt)
+										return { exit: { ...exit, value } }
+									}),
+								),
+						}
+					},
+				}
+				expect(yield* tokenOver(older)).toMatchObject({ accessToken: "lin_test", expiresAt: null })
+				expect(dropped).toEqual([expect.any(String)])
 			}),
 		))
 })
