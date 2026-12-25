@@ -20,7 +20,7 @@ import { Crypto, type Cryptography } from "@hazel/backend-core"
 import { describe, expect, it } from "vitest"
 import { HANDBACK_SCRIPT, HANDBACK_SCRIPT_HASH } from "./oauth-broker/broker"
 import { rowDeliveryId } from "../worker/objects/effects/bot-gateway-effects"
-import { participantIdFor } from "../worker/objects/org/connect"
+import { stableParticipantId } from "../worker/objects/org/connect"
 import { HtmlRenderStore, HtmlRenders } from "./html-renders"
 import { OrgExportStore, OrgExports } from "./org-exports"
 import { open, verifyBrokerState, verifyCustomerState } from "./oauth-broker/crypto"
@@ -80,7 +80,7 @@ describe("golden: derived ids", () => {
 	it("derives a Connect participant id (v8-shaped)", async () => {
 		expect(
 			await Effect.runPromise(
-				participantIdFor(
+				stableParticipantId(
 					"2b0a8c1e-3d4f-4a5b-9c6d-7e8f9a0b1c2d" as ConnectConversationId,
 					"5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9" as UserId,
 				),

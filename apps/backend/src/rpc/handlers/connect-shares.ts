@@ -54,6 +54,7 @@ import {
 	participantIdFor,
 	publishConversation,
 	removeGuestOrg,
+	removeParticipant,
 	upsertParticipant,
 } from "../../worker/objects/org/connect"
 
@@ -675,7 +676,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 
 							const now = new Date()
 							const participant: schema.ConnectParticipant = {
-								id: yield* participantIdFor(conversationId, userId),
+								id: yield* participantIdFor(conversationId, userId, channel.organizationId),
 								conversationId,
 								channelId,
 								userId,
@@ -723,11 +724,10 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							}
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isSome(mount) && mount.value.role === "host") {
-								const id = yield* participantIdFor(mount.value.conversationId, userId)
-								yield* db.run(
-									SQLite.update(schema.connectParticipantsTable)
-										.set({ deletedAt: new Date(), updatedAt: new Date() })
-										.where(($) => [$.id.eq(id), $.deletedAt.isNull()]),
+								yield* removeParticipant(
+									mount.value.conversationId,
+									userId,
+									channel.organizationId,
 								)
 							}
 							yield* syncChannelTree(channelId)

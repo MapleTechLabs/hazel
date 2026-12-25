@@ -82,7 +82,11 @@ export const channelViewersPayload = Effect.fn("OrgObject.channelViewersPayload"
 		: yield* db.run(
 				SQLite.from(schema.connectParticipantsTable)
 					.select("userId", "homeOrganizationId")
-					.where(($) => [$.conversationId.eq(mount.value.conversationId), $.deletedAt.isNull()]),
+					.where(($) => [
+						$.conversationId.eq(mount.value.conversationId),
+						$.homeOrganizationId.neq(organizationId),
+						$.deletedAt.isNull(),
+					]),
 			)
 	const roleOf = new Map(members.map((member) => [member.userId, member.role]))
 	const homeOf = new Map(participants.map((p) => [p.userId, p.homeOrganizationId]))

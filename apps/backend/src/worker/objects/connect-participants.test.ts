@@ -4,7 +4,7 @@
  * edited and shared again too.
  */
 import { Database, SQLite, schema } from "@hazel/db"
-import type { ChannelId, UserId } from "@hazel/schema"
+import type { ChannelId, ConnectConversationId, UserId } from "@hazel/schema"
 import { SyncCloseCode } from "@hazel/domain/sync"
 import { type FakeSocket, makeFakeSocket } from "@hazel/sync-do/testing"
 import { Effect } from "effect"
@@ -56,21 +56,27 @@ const leaveOrg = (org: Shared["org"], by: UserId, user: UserId) =>
 		organizationId: org.id,
 	})
 
+/** `guests` mounts the channel. */
+const mountAt = (world: Shared, guests: Shared["beta"], owner: UserId) =>
+	Effect.gen(function* () {
+		const invite = yield* world.org.as(world.owner, "connectShare.invite.create", {
+			channelId: world.parentId,
+			target: { kind: "slug", value: "gamma" },
+			allowGuestMemberAdds: true,
+		})
+		yield* guests.as(owner, "connectShare.invite.accept", {
+			inviteId: invite.data.id,
+			guestOrganizationId: guests.id,
+		})
+	})
+
 /** A second guest organization mounts the channel, which lists the host's members again. */
 const shareWithAnother = (world: Shared) =>
 	Effect.gen(function* () {
 		const gammaOwner = uuid() as UserId
 		yield* directoryUser(world.objects, gammaOwner)
 		const gamma = yield* makeOrg(world.objects, "gamma", gammaOwner, [])
-		const invite = yield* world.org.as(world.owner, "connectShare.invite.create", {
-			channelId: world.parentId,
-			target: { kind: "slug", value: "gamma" },
-			allowGuestMemberAdds: true,
-		})
-		yield* gamma.as(gammaOwner, "connectShare.invite.accept", {
-			inviteId: invite.data.id,
-			guestOrganizationId: gamma.id,
-		})
+		yield* mountAt(world, gamma, gammaOwner)
 		return gammaOwner
 	})
 
@@ -325,7 +331,7 @@ describe("a guest member of a shared channel", () => {
 })
 
 describe("someone in both organizations", () => {
-	it("keeps the guest side's entry when another organization mounts the channel", () =>
+	it("has an entry for each when another organization mounts the channel", () =>
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
@@ -335,12 +341,14 @@ describe("someone in both organizations", () => {
 					userId: world.follower,
 				})
 				yield* shareWithAnother(world)
-				const [entry] = rows<{ homeOrganizationId: string }>(
+				const entries = rows<{ homeOrganizationId: string }>(
 					world.org.object,
 					`SELECT homeOrganizationId FROM connect_participants WHERE userId = ? AND deletedAt IS NULL`,
 					world.follower,
 				)
-				expect(entry?.homeOrganizationId).toBe(world.beta.id)
+				expect(entries.map((entry) => entry.homeOrganizationId).sort()).toEqual(
+					[world.org.id, world.beta.id].sort(),
+				)
 				// Out of the host organization, the guest organization still reads the channel.
 				yield* leaveOrg(world.org, world.follower, world.follower)
 				yield* expectAccess(world, [world.follower])
@@ -348,6 +356,87 @@ describe("someone in both organizations", () => {
 				yield* editChannel(world)
 				yield* expectAccess(world, [world.follower])
 				expect(yield* adopt(world.org.object, world.follower)).toBe("accepted")
+			}),
+		))
+})
+
+describe("someone in two guest organizations", () => {
+	/** `guest` reads the channel through the mounts of `beta` and of `gamma`. */
+	const makeTwice = Effect.gen(function* () {
+		const world = yield* makeWorld
+		const gammaOwner = uuid() as UserId
+		yield* directoryUser(world.objects, gammaOwner)
+		const gamma = yield* makeOrg(world.objects, "gamma", gammaOwner, [world.guest])
+		yield* mountAt(world, gamma, gammaOwner)
+		const { id: mountId } = firstRow<{ id: ChannelId }>(
+			gamma.object,
+			`SELECT channelId AS id FROM connect_conversation_channels WHERE role = 'guest' AND organizationId = ?`,
+			gamma.id,
+		)
+		const inGamma = { channelId: mountId, userId: world.guest }
+		yield* gamma.as(gammaOwner, "connectShare.member.add", inGamma)
+		const inBeta = { channelId: world.mountId, userId: world.guest }
+		return {
+			world,
+			leaveBeta: world.beta.as(world.guestOwner, "connectShare.member.remove", inBeta),
+			leaveGamma: gamma.as(gammaOwner, "connectShare.member.remove", inGamma),
+			disconnectBeta: disconnect(world, world.beta.id),
+			disconnectGamma: disconnect(world, gamma.id),
+		}
+	})
+	type Twice = Effect.Success<typeof makeTwice>
+
+	const disconnect = (world: Shared, organizationId: Shared["beta"]["id"]) =>
+		world.org.as(world.owner, "connectShare.organization.disconnect", {
+			conversationId: firstRow<{ id: ConnectConversationId }>(
+				world.org.object,
+				`SELECT id FROM connect_conversations`,
+			).id,
+			organizationId,
+		})
+
+	const orders = {
+		"the first, then the second, takes them out": (twice: Twice) => [twice.leaveBeta, twice.leaveGamma],
+		"the second, then the first, takes them out": (twice: Twice) => [twice.leaveGamma, twice.leaveBeta],
+		"the first, then the second, is disconnected": (twice: Twice) => [
+			twice.disconnectBeta,
+			twice.disconnectGamma,
+		],
+		"the second, then the first, is disconnected": (twice: Twice) => [
+			twice.disconnectGamma,
+			twice.disconnectBeta,
+		],
+	}
+	for (const [name, order] of Object.entries(orders)) {
+		it(`reads the channel until neither lets them: ${name}`, () =>
+			run(
+				Effect.gen(function* () {
+					const twice = yield* makeTwice
+					const { world } = twice
+					const socket = yield* open(world.org.object, world.guest)
+					const [first, second] = order(twice)
+					yield* first!
+					yield* expectAccess(world, [world.guest])
+					yield* editChannel(world)
+					yield* expectAccess(world, [world.guest])
+					expect(socket.closed).toBeFalsy()
+					yield* second!
+					yield* expectNoAccess(world, world.guest)
+					expect(socket.closed?.code).toBe(SyncCloseCode.Forbidden)
+				}),
+			))
+	}
+
+	it("a host member a guest organization lets in too is still listed after it does not", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.beta.join(world.follower)
+				const inBeta = { channelId: world.mountId, userId: world.follower }
+				yield* world.beta.as(world.guestOwner, "connectShare.member.add", inBeta)
+				yield* world.beta.as(world.guestOwner, "connectShare.member.remove", inBeta)
+				yield* expectAccess(world, [world.follower])
+				expect(participantsOf(world)).toContain(world.follower)
 			}),
 		))
 })
