@@ -5,11 +5,9 @@ import type {
 	OrganizationMemberId,
 	UserId,
 } from "@hazel/schema"
-import { and, createCollection, eq, inArray, isNull, liveQueryCollectionOptions } from "@tanstack/db"
-import { Stream } from "effect"
+import { and, eq, inArray, isNull } from "@tanstack/db"
+import { Effect, Stream } from "effect"
 import {
-	channelCollection,
-	channelMemberCollection,
 	chatSyncChannelLinkCollection,
 	chatSyncConnectionCollection,
 	connectConversationChannelCollection,
@@ -20,28 +18,20 @@ import {
 	userPresenceStatusCollection,
 } from "~/db/collections"
 import { liveQueryStream } from "../../data/live-query"
-import { type MemberRow, toMember } from "./data"
-import type {
-	ConnectMount,
-	DmChannel,
-	Membership,
-	PartnerOrg,
-	Presence,
-	SyncedChannel,
-	UnreadCount,
-} from "./rows"
+import type { ConnectMount, Membership, PartnerOrg, Presence, SyncedChannel, UnreadCount } from "./rows"
 
-/** The sidebar's queries about people: membership, unread counts, DM rows, presence, Connect partners. */
+/** The sidebar's queries about people: membership, unread counts, presence, Connect partners. */
 
-/** `db/materialized-collections.ts`, rebuilt on `@tanstack/db` core so React stays out of the bundle. */
-const channelMemberWithUserCollection = createCollection(
-	liveQueryCollectionOptions({
-		query: (q) =>
-			q
-				.from({ member: channelMemberCollection })
-				.innerJoin({ user: userCollection }, ({ member, user }) => eq(member.userId, user.id))
-				.select(({ member, user }) => ({ ...member, user })),
-	}),
+/**
+ * Holds the organization's users open while the stream runs, without a query over them: the
+ * notification sinks read the user's Do Not Disturb and an author's name from the collection
+ * (`app/notification-sinks.ts`), and not every chat page has a query that keeps it live.
+ */
+export const heldUsers: Stream.Stream<never> = Stream.callback<never>(() =>
+	Effect.acquireRelease(
+		Effect.sync(() => userCollection.subscribeChanges(() => {}, { includeInitialState: false })),
+		(subscription) => Effect.sync(() => subscription.unsubscribe()),
+	).pipe(Effect.flatMap(() => Effect.never)),
 )
 
 /** `useOrganizationMember` / `usePermission`: the signed-in user's org membership. */
@@ -59,62 +49,6 @@ export const membershipStream = <M>(
 				)
 				.findOne(),
 		(rows) => toMessage(rows[0] ? { id: rows[0].id, role: rows[0].role } : null),
-	)
-
-interface DmMemberRow extends MemberRow {
-	readonly user: {
-		readonly firstName: string
-		readonly lastName: string
-		readonly avatarUrl?: string | null
-	}
-}
-
-/** `useChannelWithCurrentUser`, per DM row. Null until the signed-in user's membership is present. */
-export const dmChannelStream = <M>(
-	channelId: ChannelId,
-	userId: UserId,
-	toMessage: (channel: DmChannel | null) => M,
-) =>
-	liveQueryStream<{ channel: { readonly id: ChannelId; readonly type: string }; member: DmMemberRow }, M>(
-		(q) =>
-			q
-				.from({ channel: channelCollection })
-				.where((t) => eq(t.channel.id, channelId))
-				.innerJoin({ member: channelMemberWithUserCollection }, ({ channel, member }) =>
-					eq(channel.id, member.channelId),
-				),
-		(rows) => {
-			const first = rows[0]
-			const current = rows.find((row) => row.member.userId === userId)
-			return toMessage(
-				first && current
-					? {
-							id: first.channel.id,
-							type: first.channel.type,
-							members: rows.map(({ member }) => ({
-								userId: member.userId,
-								firstName: member.user.firstName,
-								lastName: member.user.lastName,
-								avatarUrl: member.user.avatarUrl ?? null,
-							})),
-							currentUser: toMember(current.member),
-						}
-					: null,
-			)
-		},
-	)
-
-/** Every DM row's query, merged; each emission names its channel. */
-export const dmChannelsStream = <M>(
-	channelIds: ReadonlyArray<ChannelId>,
-	userId: UserId,
-	toMessage: (channelId: ChannelId, channel: DmChannel | null) => M,
-) =>
-	Stream.mergeAll(
-		channelIds.map((channelId) =>
-			dmChannelStream(channelId, userId, (channel) => toMessage(channelId, channel)),
-		),
-		{ concurrency: "unbounded" },
 	)
 
 interface PresenceRow {

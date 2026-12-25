@@ -37,10 +37,6 @@ export const update = (model: Model, message: Message): Model =>
 			dmChannelIds: channelIds,
 			loaded: { ...model.loaded, dmChannelIds: true },
 		}),
-		UpdatedDmChannel: ({ channelId, channel }): Model => ({
-			...model,
-			dmChannels: { ...model.dmChannels, [channelId]: channel },
-		}),
 		UpdatedUnreadCounts: ({ counts }): Model => ({ ...model, unreadCounts: counts }),
 		UpdatedUnreadChannels: ({ channels }): Model => ({ ...model, unreadChannels: channels }),
 		UpdatedConnectMounts: ({ mounts }): Model => ({ ...model, connectMounts: mounts }),

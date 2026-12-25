@@ -16,7 +16,7 @@ export const navigationOrder = (model: Model): ReadonlyArray<ChannelId> => {
 			(sectionChannels[section.id] ?? []).map((entry) => entry.channel.id),
 		),
 		...customerChannels.map(({ entry }) => entry.channel.id),
-		...model.dmChannelIds.filter((channelId) => model.dmChannels[channelId] != null),
+		...model.dmChannelIds,
 	]
 	return [...new Set(ids)]
 }
