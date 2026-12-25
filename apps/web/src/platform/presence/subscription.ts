@@ -77,7 +77,7 @@ export const subscriptions = (input: Input): ReadonlyArray<Subscription.Subscrip
 						Effect.sleep(SYNC_DEBOUNCE).pipe(Effect.as(Message.ElapsedSyncDebounce({ version }))),
 					),
 		),
-		// `heartbeatAtom`: every 15s while running.
+		// `heartbeatAtom`: every 30s while running.
 		Subscription.make("presenceHeartbeat", [isRunning], ([running]) =>
 			whileRunning(
 				running,
