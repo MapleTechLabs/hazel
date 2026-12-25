@@ -621,7 +621,7 @@ describe("webhook relay", () => {
 			return names
 		}
 		expect(await spansWith({})).toEqual([])
-		expect(await spansWith(brokerEnv)).toEqual(["OAuthBroker.relay", "OAuthBroker.loadConfig"])
+		expect(await spansWith(brokerEnv)).toEqual(["OAuthBroker.loadConfig", "OAuthBroker.relay"])
 	})
 
 	describe("on the instance", () => {

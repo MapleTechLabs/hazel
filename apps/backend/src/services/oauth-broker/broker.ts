@@ -24,13 +24,7 @@ import { OAuthHttpClient } from "../oauth/oauth-http-client"
 import { OAuthProviderRegistry } from "../oauth/oauth-provider-registry"
 import { loadProviderConfig, type OAuthTokens } from "../oauth/provider-config"
 import { BROKER_HEADERS, type BrokeredTokens, type ConnectData } from "./protocol"
-import {
-	type BrokerConfig,
-	type BrokeredProvider,
-	brokerEnabled,
-	type BrokerInstance,
-	loadBrokerConfig,
-} from "./config"
+import { type BrokerConfig, type BrokeredProvider, type BrokerInstance, loadBrokerConfig } from "./config"
 import {
 	currentTimestamp,
 	isFresh,
@@ -437,12 +431,10 @@ interface RelayInput {
 }
 
 const relay = Effect.fn("OAuthBroker.relay")(
-	function* (input: RelayInput) {
-		const config = yield* loadBrokerConfig
-		if (Option.isNone(config)) return Option.none<boolean>()
+	function* (config: BrokerConfig, input: RelayInput) {
 		const route = yield* (yield* Directory).brokerRoute(input.provider, input.externalId)
 		if (Option.isNone(route)) return Option.none<boolean>()
-		const instance = config.value.instances.get(route.value.instanceId)
+		const instance = config.instances.get(route.value.instanceId)
 		if (!instance) {
 			yield* Effect.logWarning("OAuth broker route names an unregistered instance; delivery dropped", {
 				provider: input.provider,
@@ -458,7 +450,7 @@ const relay = Effect.fn("OAuthBroker.relay")(
 		const event = input.event ?? ""
 		const delivery = input.delivery ?? ""
 		const signature = yield* sign(
-			config.value.signingKey,
+			config.signingKey,
 			relaySigningInput({
 				provider: input.provider,
 				instanceId: instance.id,
@@ -504,6 +496,6 @@ const relay = Effect.fn("OAuthBroker.relay")(
  * instance took it.
  */
 export const relayToInstance = (input: RelayInput) =>
-	Effect.flatMap(brokerEnabled, (enabled) =>
-		enabled ? relay(input) : Effect.succeed(Option.none<boolean>()),
+	Effect.flatMap(loadBrokerConfig, (config) =>
+		Option.isSome(config) ? relay(config.value, input) : Effect.succeed(Option.none<boolean>()),
 	)

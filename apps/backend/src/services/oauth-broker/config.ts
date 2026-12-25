@@ -69,16 +69,7 @@ export interface BrokerConfig {
  */
 const wholeBytesOf = (key: string) => (key.length % 4 === 1 ? key.slice(0, -1) : key)
 
-/** Whether this install is the broker, for callers that ask on every webhook: no span. */
-export const brokerEnabled = Config.Boolean("OAUTH_BROKER_ENABLED").pipe(
-	Config.withDefault(false),
-	// Invariant: a malformed setting is a misconfigured deploy, so a defect.
-	Effect.orDie,
-)
-
-/** The broker's configuration on Hazel's own install, or none when it is off. */
-export const loadBrokerConfig = Effect.gen(function* () {
-	if (!(yield* brokerEnabled)) return Option.none<BrokerConfig>()
+const loadEnabledBroker = Effect.gen(function* () {
 	const raw = yield* Config.all({
 		instances: Config.Redacted("OAUTH_BROKER_INSTANCES").pipe(Config.option),
 		stateKey: Config.Redacted("OAUTH_BROKER_STATE_KEY").pipe(Config.option),
@@ -109,8 +100,18 @@ export const loadBrokerConfig = Effect.gen(function* () {
 		stateKey: stateKey.value,
 		signingKey: signingKey.value as Jwk,
 	})
+}).pipe(Effect.withSpan("OAuthBroker.loadConfig"))
+
+/**
+ * The broker's configuration on Hazel's own install, or none when it is off: that answer opens no
+ * span, since every webhook delivery asks.
+ */
+export const loadBrokerConfig = Config.Boolean("OAUTH_BROKER_ENABLED").pipe(
+	Config.withDefault(false),
+	Effect.flatMap((enabled) => (enabled ? loadEnabledBroker : Effect.succeed(Option.none<BrokerConfig>()))),
 	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
-}).pipe(Effect.orDie, Effect.withSpan("OAuthBroker.loadConfig"))
+	Effect.orDie,
+)
 
 export interface BrokerClientConfig {
 	/** The broker's api origin (`https://api.hazel.sh`). */
