@@ -310,7 +310,12 @@ const VOIP_TOKEN = "b2".repeat(32)
 const BUNDLE = "app.hazel.ios"
 
 /** `userId` registers a phone, with a VoIP token or without. */
-const registerPhone = (objects: TestObjects, userId: UserId, voipToken?: string) =>
+const registerPhone = (
+	objects: TestObjects,
+	userId: UserId,
+	voipToken?: string,
+	token: string = ALERT_TOKEN,
+) =>
 	Effect.gen(function* () {
 		const object = yield* objects.get(userTarget(userId))
 		ok(
@@ -318,7 +323,7 @@ const registerPhone = (objects: TestObjects, userId: UserId, voipToken?: string)
 				object,
 				userId,
 				"pushDevice.register",
-				{ token: ALERT_TOKEN, environment: "production", bundleId: BUNDLE, voipToken },
+				{ token, environment: "production", bundleId: BUNDLE, voipToken },
 				userId,
 			),
 		)
@@ -466,6 +471,34 @@ describe("DM call ringing on phones", () => {
 				ok(yield* leave(dm, abe))
 				ok(yield* leave(dm, ada))
 				expect(objects.pushes.length).toBe(2)
+			}),
+		))
+
+	it("cancels a phone only after its ring, though another phone signed out in between", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				const otherVoip = "d4".repeat(32)
+				const phone = yield* registerPhone(objects, abe, VOIP_TOKEN)
+				yield* registerPhone(objects, abe, otherVoip, "c3".repeat(32))
+				// APNs is busy for the second phone: its ring waits for a retry.
+				objects.setApnsResult((push) =>
+					push.token === otherVoip
+						? { status: 503, reason: "ServiceUnavailable" }
+						: { status: 200, reason: null },
+				)
+				ok(yield* beat(dm, ada))
+				ok(yield* call(phone, abe, "pushDevice.unregister", { token: ALERT_TOKEN }, abe))
+				objects.setApnsResult({ status: 200, reason: null })
+				objects.pushes.length = 0
+
+				ok(yield* leave(dm, ada))
+				yield* retryOutbox(phone)
+				expect(objects.pushes.map((push) => [push.token, push.payload.hazel])).toMatchObject([
+					[otherVoip, { kind: "call" }],
+					[otherVoip, { kind: "callEnded" }],
+				])
 			}),
 		))
 

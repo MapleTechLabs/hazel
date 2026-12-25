@@ -243,6 +243,16 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 				})
 			})
 
+			/** `getValidAccessToken`, with when that token expires (null when its provider gave no expiry). */
+			const getValidToken = Effect.fn("IntegrationTokenService.getValidToken")(function* (
+				connectionId: IntegrationConnectionId,
+			) {
+				const accessToken = yield* getValidAccessToken(connectionId)
+				// Read after a refresh, which stores the new token's expiry.
+				const stored = yield* tokenRepo.findByConnectionId(connectionId)
+				return { accessToken, expiresAt: Option.isSome(stored) ? stored.value.expiresAt : null }
+			})
+
 			const refreshAndGetToken = Effect.fn("IntegrationTokenService.refreshAndGetToken")(function* (
 				connectionId: IntegrationConnectionId,
 				token: {
@@ -508,6 +518,7 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 
 			return {
 				getValidAccessToken,
+				getValidToken,
 				storeTokens,
 				deleteTokens,
 			}

@@ -23,7 +23,7 @@ import {
 	UpdateBotSettingsResponse,
 } from "@hazel/domain/http"
 import type { BotId, OrganizationId, UserId } from "@hazel/schema"
-import { DateTime, Effect, Option, Stream } from "effect"
+import { Effect, Option, Stream } from "effect"
 import { HazelApi } from "../api.ts"
 import { Directory } from "../services/directory.ts"
 import { botProjection, DirectoryWireOrgEffects } from "../worker/objects/directory-wire.ts"
@@ -36,8 +36,7 @@ import { BotInstallRegionCall } from "../worker/objects/org/bot-install-grants.t
 import { createSseHeartbeatStream } from "./bot-commands.sse.ts"
 import { orInternalServerError } from "../lib/infra-errors"
 
-const toIso = (value: Date | DateTime.Utc | null) =>
-	value === null ? null : DateTime.isDateTime(value) ? DateTime.formatIso(value) : value.toISOString()
+const toIso = (value: Date | null) => (value === null ? null : value.toISOString())
 
 /**
  * The bot's installation is the bot user's active membership in the directory's
@@ -320,7 +319,7 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				if (token === null) {
 					return yield* new IntegrationNotConnectedError({ provider })
 				}
-				const { accessToken, connection } = token
+				const { accessToken, expiresAt, connection } = token
 
 				yield* Effect.logInfo("AUDIT: Bot accessed integration token", {
 					event: "bot_integration_token_access",
@@ -332,7 +331,7 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				return new IntegrationTokenResponse({
 					accessToken,
 					provider,
-					expiresAt: toIso(connection.lastUsedAt),
+					expiresAt: toIso(expiresAt ?? null),
 					settings: connection.settings as Record<string, unknown> | null,
 				})
 			}).pipe(

@@ -29,26 +29,22 @@ export interface ThreadNamingContext {
 	readonly replies: ReadonlyArray<ThreadLine>
 }
 
-const NAMING_PROMPT = `You are a helpful assistant that generates concise, descriptive thread names.
+export const threadNamingPrompt = (context: ThreadNamingContext): string => {
+	const replies = context.replies.map((line) => `${line.author}: ${line.content}`).join("\n")
+	return `You are a helpful assistant that generates concise, descriptive thread names.
 Based on the conversation below, generate a short thread name (3-6 words max) that captures the main topic.
 The name should be descriptive but brief, like a subject line.
 
 Do not use quotes, colons, or special formatting. Just return the plain thread name.
 
 Original message that started the thread:
-Author: {originalAuthor}
-Content: {originalContent}
+Author: ${context.original?.author ?? "(unknown)"}
+Content: ${context.original?.content ?? "(not available)"}
 
 Thread replies:
-{threadMessages}
+${replies || "(no replies yet)"}
 
 Generate a concise thread name:`
-
-export const threadNamingPrompt = (context: ThreadNamingContext): string => {
-	const replies = context.replies.map((line) => `${line.author}: ${line.content}`).join("\n")
-	return NAMING_PROMPT.replace("{originalAuthor}", context.original?.author ?? "(unknown)")
-		.replace("{originalContent}", context.original?.content ?? "(not available)")
-		.replace("{threadMessages}", replies || "(no replies yet)")
 }
 
 /** The model's answer as a channel name: unquoted, at most 50 characters, never empty. */
