@@ -96,6 +96,8 @@ interface MirrorRow<T> {
 	readonly sources: Set<SourceKey>
 	/** The row's place in a paged table's history (from its wire `createdAt` and `id`). */
 	cursor: SyncPageCursor | undefined
+	/** `value` is from a source's kept state: what storage or a stream says of the row is newer. */
+	isKept: boolean
 }
 
 /** The row metadata a persisted collection stores: the sources that held the row. */
@@ -139,6 +141,8 @@ interface SourceState {
 	seqRestored: boolean
 	/** The stored seq is behind `seq`: the next flush writes (or deletes) it. */
 	seqDirty: boolean
+	/** Its rows are its kept state from an earlier load, at this seq (until its snapshot arrives). */
+	keptSeq: SyncSeq | undefined
 }
 
 const freshSourceState = (): SourceState => ({
@@ -147,6 +151,7 @@ const freshSourceState = (): SourceState => ({
 	seq: undefined,
 	seqRestored: false,
 	seqDirty: false,
+	keptSeq: undefined,
 })
 
 const isFresh = (state: SourceState): boolean =>
@@ -154,7 +159,8 @@ const isFresh = (state: SourceState): boolean =>
 	!state.lossy &&
 	state.seq === undefined &&
 	!state.seqRestored &&
-	!state.seqDirty
+	!state.seqDirty &&
+	state.keptSeq === undefined
 
 /** @internal Exported for tests. */
 export class SourceMirror<T extends object, TKey extends string | number> implements SyncTableSink {
@@ -341,13 +347,17 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 	}
 
 	applyRun(source: SourceKey, reset: boolean, rows: SyncRunTable | undefined, info?: SyncRunInfo): void {
-		if (reset && info?.kept === true) {
+		if (reset && info?.kept !== undefined) {
+			// Storage has all of the source up to its seq already, and those rows show.
+			if (this.isRestoredWhole(source)) return
 			// Older than the stream: a persisted collection must not resume past what replaced its rows.
 			this.markLossy([source])
+			this.stateOf(source).keptSeq = info.kept
 		} else if (reset) {
 			const state = this.stateOf(source)
 			state.origin = "delivered"
 			state.lossy = false
+			state.keptSeq = undefined
 		}
 		this.applyRows(source, reset, rows, info)
 		this.onRun?.(source, reset)
@@ -382,6 +392,7 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		// A live change to a row past the window (an edit of an old message) is not held: it
 		// would sit next to the window with the rows between them missing.
 		const window = reset || info?.page === true ? undefined : this.windows.get(source)
+		const isKept = info?.kept !== undefined
 		for (const raw of rows?.upserts ?? []) {
 			const cursor = cursorOfWire(raw)
 			const decoded = this.decode(raw)
@@ -410,10 +421,14 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 			if (row?.sources.has(source) !== true && isBelowWindow(window, cursor)) continue
 			touch(key)
 			changed.add(key)
-			if (row === undefined) this.rows.set(key, { value, sources: new Set([source]), cursor })
+			if (row === undefined) this.rows.set(key, { value, sources: new Set([source]), cursor, isKept })
 			else {
-				row.value = value
-				row.cursor = cursor
+				// Another source's stream (or storage) gave the row: an earlier load's value is no news.
+				if (!isKept || row.isKept || row.sources.size === 0) {
+					row.value = value
+					row.cursor = cursor
+					row.isKept = isKept
+				}
 				row.sources.add(source)
 			}
 		}
@@ -492,6 +507,7 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 				// Read now, not before the restore: rows a source delivered while it ran are held here, and
 				// only this hands them to the collection.
 				const heldLive = this.rows.size > 0
+				this.dropOutdatedKept(storedSeqs)
 				const keptAll = this.restore(rows, (key) => hydrated.get(key))
 				for (const { key, value } of storedSeqs) {
 					const source = key.slice(SEQ_PREFIX.length) as SourceKey
@@ -543,6 +559,23 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 	}
 
 	/**
+	 * Drops the kept rows of each source storage holds up to a later seq: one that storage lacks was
+	 * deleted since, and stored again under that seq it would stay (the source resumes past the delete).
+	 */
+	private dropOutdatedKept(
+		storedSeqs: ReadonlyArray<{ readonly key: string; readonly value: unknown }>,
+	): void {
+		for (const { key: seqKey, value: storedSeq } of storedSeqs) {
+			const source = seqKey.slice(SEQ_PREFIX.length) as SourceKey
+			const keptSeq = this.sources.get(source)?.keptSeq
+			if (keptSeq === undefined || typeof storedSeq !== "number" || keptSeq >= storedSeq) continue
+			for (const [key, row] of this.rows) {
+				if (row.sources.delete(source) && row.sources.size === 0) this.rows.delete(key)
+			}
+		}
+	}
+
+	/**
 	 * Restores the stored rows' sources (values from `valueOf`); whether it kept every row as stored.
 	 * Every row is revived before the first is restored: one that throws must leave the mirror as it
 	 * was, or `forgetStorage` would drop what a source showed meanwhile along with the restored rows.
@@ -564,9 +597,14 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 			if (sources.length === 0 || value === undefined) continue
 			const row = this.rows.get(key)
 			if (row === undefined) {
-				this.rows.set(key, { value, sources: new Set(sources), cursor: undefined })
+				this.rows.set(key, { value, sources: new Set(sources), cursor: undefined, isKept: false })
 			} else {
 				keptAll = false
+				// Its value goes back to storage under the stored seqs, so it must not be from before them.
+				if (row.isKept) {
+					row.value = value
+					row.isKept = false
+				}
 				for (const source of sources) row.sources.add(source)
 			}
 			for (const source of sources) this.stateOf(source).origin = "restored"

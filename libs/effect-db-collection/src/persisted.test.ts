@@ -491,6 +491,103 @@ describe("persisted collections", () => {
 			expect(load.errors).toEqual([])
 			letGo()
 		})
+
+		describe("with a source's kept state from an earlier load", () => {
+			/** Storage at seq 10: u1 renamed and u2 deleted since the kept state's seq 5. */
+			const storedPast = async () => {
+				const path = tempDatabase()
+				const first = session(path, ["org:a"])
+				first.collection.preload()
+				;(await first.socket("org:a")).snapshot(10, { users: [{ id: "u1", name: "Ada L." }] })
+				await vi.waitFor(() => expect(names(first.collection)).toEqual({ u1: "Ada L." }))
+				await seqsStored()
+				await first.unload()
+				return path
+			}
+			const kept = {
+				seq: SyncSeq.make(5),
+				tables: {
+					users: [
+						{ id: "u1", name: "Ada" },
+						{ id: "u2", name: "Bo" },
+					],
+				},
+				windows: [],
+			}
+			const gate = () => {
+				let open = () => {}
+				const opened = new Promise<void>((resolve) => {
+					open = resolve
+				})
+				return { opened, open: () => open() }
+			}
+			/** The page unloads before the source answers; the next load resumes over what was stored. */
+			const resumesOverStored = async (load: ReturnType<typeof session>, path: string) => {
+				const shown = names(load.collection)
+				// Long enough for the rows to be stored, too short for a seq.
+				await new Promise((resolve) => setTimeout(resolve, 200))
+				await load.unload()
+				const next = session(path, ["org:a"])
+				await next.collection.preload()
+				const { hello } = await helloOf(next, "org:a")
+				expect({ shown, since: hello?.since, rows: names(next.collection) }).toEqual({
+					shown: { u1: "Ada L." },
+					since: 10,
+					rows: { u1: "Ada L." },
+				})
+			}
+
+			it("does not store it under the seq of a restore that ends after it", async () => {
+				const path = await storedPast()
+				const restore = gate()
+				const slow = statementsAfter(isScan, () => restore.opened)
+				const snapshots = { ...keptState, read: async () => kept }
+				const load = session(path, ["org:a"], false, slow, 20, {}, { snapshots })
+				const ready = load.collection.preload()
+				await helloOf(load, "org:a")
+				await new Promise((resolve) => setTimeout(resolve, 100))
+				restore.open()
+				await ready
+				await resumesOverStored(load, path)
+			})
+
+			it("does not show it over the rows of a restore that ended before it was read", async () => {
+				const path = await storedPast()
+				const restore = gate()
+				const reading = gate()
+				const slow = statementsAfter(isScan, () => restore.opened)
+				const snapshots = {
+					...keptState,
+					read: () => reading.opened.then(() => kept),
+				}
+				const load = session(path, ["org:a"], false, slow, 20, {}, { snapshots })
+				const ready = load.collection.preload()
+				await helloOf(load, "org:a")
+				await new Promise((resolve) => setTimeout(resolve, 100))
+				restore.open()
+				await ready
+				reading.open()
+				await new Promise((resolve) => setTimeout(resolve, 50))
+				await resumesOverStored(load, path)
+			})
+
+			it("does not replace the value of a row another source delivered", async () => {
+				const path = tempDatabase()
+				const reading = gate()
+				const snapshots: SourceSnapshotStore = {
+					...keptState,
+					keeps: (source) => source === "org:a",
+					read: () => reading.opened.then(() => kept),
+				}
+				const load = session(path, ["org:a", "org:b"], false, undefined, 3000, {}, { snapshots })
+				const ready = load.collection.preload()
+				;(await load.socket("org:b")).snapshot(10, { users: [{ id: "u1", name: "Ada L." }] })
+				await load.socket("org:a")
+				reading.open()
+				await ready
+				await vi.waitFor(() => expect(names(load.collection)).toEqual({ u1: "Ada L.", u2: "Bo" }))
+			})
+		})
 	})
 
 	describe("resume", () => {
