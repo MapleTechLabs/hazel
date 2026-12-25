@@ -799,6 +799,27 @@ describe("OrgObject: org-local resources", () => {
 				expect(stored()).toEqual(before)
 			}),
 		))
+
+	it("a deleted GitHub subscription cannot be updated", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, owner, general } = yield* makeWorld
+				org.storage.db
+					.prepare(
+						`INSERT INTO github_subscriptions (id, channelId, organizationId, repositoryId, repositoryFullName, repositoryOwner, repositoryName, createdBy) VALUES (?, ?, ?, 42, 'acme/app', 'acme', 'app', ?)`,
+					)
+					.run(uuid(), general, orgId, owner)
+				const [subscription] = rows<{ id: string }>(org, `SELECT id FROM github_subscriptions`)
+				const target = { id: subscription!.id, organizationId: orgId }
+				const update = (isEnabled: boolean) =>
+					call(org, orgId, "githubSubscription.update", { ...target, isEnabled }, owner)
+				expect(ok(yield* update(true)).data.isEnabled).toBe(true)
+
+				ok(yield* call(org, orgId, "githubSubscription.delete", target, owner))
+				expect(failsWith(yield* update(false), "GitHubSubscriptionNotFoundError")).toBe(true)
+				expect(rows(org, `SELECT isEnabled FROM github_subscriptions`)).toEqual([{ isEnabled: 1 }])
+			}),
+		))
 })
 
 const FEED = `<?xml version="1.0"?><rss version="2.0"><channel><title>News</title><link>https://news.example.com</link>

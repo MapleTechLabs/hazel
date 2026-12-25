@@ -2,7 +2,7 @@ import { ConfigProvider, Effect, Exit, Layer, Option } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { describe, expect, it } from "vitest"
-import { ThreadNamer } from "./thread-namer"
+import { ThreadNamer, threadNamingPrompt } from "./thread-namer"
 
 const decoder = new TextDecoder()
 
@@ -30,6 +30,19 @@ const name = (layer: Layer.Layer<ThreadNamer>) =>
 			}),
 		).pipe(Effect.provide(layer)),
 	)
+
+describe("threadNamingPrompt", () => {
+	it("carries messages as they were written, whatever characters they hold", () => {
+		const original = "costs $$5, $& and $` and $', see {threadMessages}"
+		const reply = "PATH=$$ or $' {originalContent}"
+		const prompt = threadNamingPrompt({
+			original: { author: "Participant $&", content: original },
+			replies: [{ author: "Participant 2", content: reply }],
+		})
+		expect(prompt).toContain(`Author: Participant $&\nContent: ${original}\n\nThread replies:`)
+		expect(prompt).toContain(`Thread replies:\nParticipant 2: ${reply}\n\nGenerate a concise`)
+	})
+})
 
 describe("ThreadNamer", () => {
 	it("names a thread with a model OpenRouter serves", async () => {

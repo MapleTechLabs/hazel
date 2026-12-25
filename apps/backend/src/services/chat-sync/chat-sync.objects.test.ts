@@ -724,6 +724,37 @@ describe("chat sync on the objects", () => {
 			}),
 		))
 
+	it("a delivery the provider refuses for good is recorded as failed, with the provider's error", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				world.objects.setChatSyncFailure(403)
+				yield* ok(
+					yield* call(
+						world.channel,
+						world.channelId,
+						"message.create",
+						{
+							channelId: world.channelId,
+							content: "refused",
+							embeds: null,
+							replyToMessageId: null,
+							threadChannelId: null,
+							authorId: world.owner,
+							deletedAt: null,
+						},
+						world.owner,
+					),
+				)
+				expect(chatSyncOutbox(world.channel)).toBe(0)
+				const receipts = rows<{ status: string; errorMessage: string | null }>(
+					world.channel,
+					`SELECT status, errorMessage FROM chat_sync_event_receipts`,
+				)
+				expect(receipts).toEqual([{ status: "failed", errorMessage: "createMessage failed" }])
+			}),
+		))
+
 	it("a delivery that dies releases its claim, and the retry posts instead of deduping", () =>
 		run(
 			Effect.gen(function* () {

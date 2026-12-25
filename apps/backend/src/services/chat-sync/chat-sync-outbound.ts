@@ -261,9 +261,14 @@ const touchMessageLink = (id: SyncMessageLinkId, set: { readonly deletedAt?: Dat
 		),
 	)
 
-type Outcome = { readonly status: "synced" } | { readonly status: "ignored"; readonly reason: string }
+type Outcome =
+	| { readonly status: "synced" }
+	| { readonly status: "ignored"; readonly reason: string }
+	/** The provider refused it for good; `reason` is its error. */
+	| { readonly status: "failed"; readonly reason: string }
 const synced: Outcome = { status: "synced" }
 const ignored = (reason: string): Outcome => ({ status: "ignored", reason })
+const failed = (reason: string): Outcome => ({ status: "failed", reason })
 
 const deliver = (
 	link: ChatSyncChannelTarget,
@@ -523,14 +528,13 @@ export const deliverChatSyncOutbound = Effect.fn("ChatSync.deliverOutbound")(fun
 				? settleReceipt(receipt, "release").pipe(Effect.andThen(Effect.fail(error)))
 				: Effect.gen(function* () {
 						const message = error instanceof Error ? error.message : String(error)
-						yield* settleReceipt(receipt, { status: "failed", reason: message.slice(0, 500) })
 						yield* Effect.logWarning("Chat sync delivery failed for good", {
 							provider: link.provider,
 							event: payload.event._tag,
 							channelLinkId: link.channelLinkId,
 							error: message,
 						})
-						return ignored("failed")
+						return failed(message.slice(0, 500))
 					}),
 		),
 		// An attempt the outbox times out (an interrupt) or that dies leaves the claim to be retried,
@@ -543,12 +547,13 @@ export const deliverChatSyncOutbound = Effect.fn("ChatSync.deliverOutbound")(fun
 		receipt,
 		Match.value(outcome).pipe(
 			Match.when({ status: "ignored" }, ({ reason }) => ({ status: "ignored" as const, reason })),
+			Match.when({ status: "failed" }, ({ reason }) => ({ status: "failed" as const, reason })),
 			Match.when({ status: "synced" }, () => ({ status: "processed" as const })),
 			Match.exhaustive,
 		),
 	)
 	yield* Effect.annotateCurrentSpan({
-		"chat_sync.outcome": outcome.status === "ignored" ? outcome.reason : "synced",
+		"chat_sync.outcome": outcome.status === "ignored" ? outcome.reason : outcome.status,
 	})
 })
 
