@@ -9,7 +9,7 @@
 import { BrowserKeyValueStore } from "@effect/platform-browser"
 import { CallHost, type CallRequest, type KeptText } from "@hazel/shared-screens/voice/host"
 import { CALL_CHAT_KEY } from "@hazel/shared-screens/voice/VoiceStage"
-import { Effect, Layer, Option, Queue, type Scope, Stream } from "effect"
+import { Clock, Effect, Layer, Option, Queue, type Scope, Stream } from "effect"
 import { KeyValueStore, layerMemory } from "effect/persistence/KeyValueStore"
 import { callPopupActions } from "../platform/call-popup"
 import { windowFocus } from "../platform/presence/activity"
@@ -73,22 +73,41 @@ const linkPresses: Stream.Stream<void> = Stream.callback<void>((queue) =>
 	),
 )
 
+/** How long a press waits for a call that is not listening yet. */
+const PRESS_WAITS_MS = 2000
+
 /**
  * The calls asked for on the app's bus. Heard from here on, not from when the call starts to listen:
  * the shell draws its "Join call" a moment before that, and a press then waits for the call.
+ *
+ * Only that moment: a press nobody was there to hear (signed out, between organizations) must not
+ * start a call when the next shell's call listens. So one that starts to listen passes over what was
+ * pressed before the last one stopped, or more than {@link PRESS_WAITS_MS} ago.
  */
 export const callRequests: Effect.Effect<Stream.Stream<CallRequest>, never, Scope.Scope> = Effect.map(
 	subscribed,
-	(events) =>
-		events.pipe(
-			Stream.flatMap((event) => {
-				if (event._tag !== "AppRequest") return Stream.empty
-				const { request } = event
-				return request._tag === "JoinVoice" || request._tag === "ShowVoiceCall"
-					? Stream.make(request)
-					: Stream.empty
-			}),
-		),
+	(events) => {
+		let stoppedAt = Number.NEGATIVE_INFINITY
+		return Stream.unwrap(
+			Effect.map(Clock.currentTimeMillis, (listensAt) =>
+				events.pipe(
+					Stream.filter(({ at }) => at > stoppedAt && at >= listensAt - PRESS_WAITS_MS),
+					Stream.flatMap(({ event }) => {
+						if (event._tag !== "AppRequest") return Stream.empty
+						const { request } = event
+						return request._tag === "JoinVoice" || request._tag === "ShowVoiceCall"
+							? Stream.make(request)
+							: Stream.empty
+					}),
+					Stream.ensuring(
+						Effect.map(Clock.currentTimeMillis, (now) => {
+							stoppedAt = now
+						}),
+					),
+				),
+			),
+		)
+	},
 )
 
 /** The ringtone, for as long as the stream runs. */

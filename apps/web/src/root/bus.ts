@@ -7,7 +7,7 @@
  * synchronous callbacks and the call engine.
  */
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
-import { Context, Effect, Layer, PubSub, type Scope, Stream } from "effect"
+import { Clock, Context, Effect, Layer, PubSub, type Scope, Stream } from "effect"
 
 export type BusEvent =
 	/** What a page asks the app for; the shell acts on it. */
@@ -15,12 +15,21 @@ export type BusEvent =
 	/** Activity's sidebar: every unread notification read. */
 	| { readonly _tag: "MarkAllRead" }
 
+/** An event, and when it was published (epoch ms). */
+export interface TimedEvent {
+	readonly event: BusEvent
+	readonly at: number
+}
+
 /** The bus: every event to every subscriber, through a `PubSub`. */
 export class AppBus extends Context.Service<AppBus>()("hazel/web/AppBus", {
-	make: Effect.map(PubSub.unbounded<BusEvent>(), (pubsub) => ({
-		publish: (event: BusEvent): Effect.Effect<void> => Effect.asVoid(PubSub.publish(pubsub, event)),
+	make: Effect.map(PubSub.unbounded<TimedEvent>(), (pubsub) => ({
+		publish: (event: BusEvent): Effect.Effect<void> =>
+			Effect.flatMap(Clock.currentTimeMillis, (at) =>
+				Effect.asVoid(PubSub.publish(pubsub, { event, at })),
+			),
 		/** Every event published while the stream runs. */
-		events: Stream.fromPubSub(pubsub),
+		events: Stream.fromPubSub(pubsub).pipe(Stream.map(({ event }) => event)),
 		/** Every event published from now on, kept until the stream takes it: for one reader. */
 		subscribed: Effect.map(PubSub.subscribe(pubsub), Stream.fromSubscription),
 	})),
@@ -41,4 +50,4 @@ export const publish = (event: BusEvent): void => Effect.runSync(bus.publish(eve
 export const events: Stream.Stream<BusEvent> = bus.events
 
 /** Every event published from now on, kept until the stream takes it: for one reader. */
-export const subscribed: Effect.Effect<Stream.Stream<BusEvent>, never, Scope.Scope> = bus.subscribed
+export const subscribed: Effect.Effect<Stream.Stream<TimedEvent>, never, Scope.Scope> = bus.subscribed
