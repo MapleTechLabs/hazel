@@ -133,13 +133,34 @@ export const hazelTokens = defineTokens({
 		overshoot: [0.34, 1.56, 0.64, 1],
 	},
 	keyframes: {
-		fade: [{ at: 0, opacity: 0 }, { at: 1, opacity: 1 }],
-		fadeAway: [{ at: 0, opacity: 1 }, { at: 1, opacity: 0 }],
-		scale: [{ at: 0, opacity: 0, scale: 0.97 }, { at: 1, opacity: 1, scale: 1 }],
-		drop: [{ at: 0, opacity: 0, y: -8, scale: 0.98 }, { at: 1, opacity: 1, y: 0, scale: 1 }],
-		dropAway: [{ at: 0, opacity: 1, y: 0, scale: 1 }, { at: 1, opacity: 0, y: -8, scale: 0.98 }],
-		toast: [{ at: 0, opacity: 0, y: 8 }, { at: 1, opacity: 1, y: 0 }],
-		toastOut: [{ at: 0, opacity: 1, y: 0 }, { at: 1, opacity: 0, y: 8 }],
+		fade: [
+			{ at: 0, opacity: 0 },
+			{ at: 1, opacity: 1 },
+		],
+		fadeAway: [
+			{ at: 0, opacity: 1 },
+			{ at: 1, opacity: 0 },
+		],
+		scale: [
+			{ at: 0, opacity: 0, scale: 0.97 },
+			{ at: 1, opacity: 1, scale: 1 },
+		],
+		drop: [
+			{ at: 0, opacity: 0, y: -8, scale: 0.98 },
+			{ at: 1, opacity: 1, y: 0, scale: 1 },
+		],
+		dropAway: [
+			{ at: 0, opacity: 1, y: 0, scale: 1 },
+			{ at: 1, opacity: 0, y: -8, scale: 0.98 },
+		],
+		toast: [
+			{ at: 0, opacity: 0, y: 8 },
+			{ at: 1, opacity: 1, y: 0 },
+		],
+		toastOut: [
+			{ at: 0, opacity: 1, y: 0 },
+			{ at: 1, opacity: 0, y: 8 },
+		],
 	},
 	shadow: {
 		control: {
