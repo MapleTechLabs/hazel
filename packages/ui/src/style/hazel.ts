@@ -432,7 +432,6 @@ export const hazelAppStyles = hazelApp.createStyles({
 		minWidth: t.space[0],
 		minHeight: t.space[0],
 		overflow: "clip",
-		background: t.color.surface,
 		radius: t.radius.xl,
 	},
 	callTileActions: {
