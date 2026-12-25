@@ -28,7 +28,10 @@ const KEY = "accessCheck"
 const REPORT = 1
 const DONE = `done:${REPORT}:`
 
-/** Access rows a step looks at, at most: it takes this many divided by the members, in channels. */
+/**
+ * Access rows of members a step looks at, at most: it takes this many divided by the members, in
+ * channels. A shared channel's readers from other organizations come on top.
+ */
 export const ROWS_PER_STEP = 50_000
 /** Channels and threads a step takes, at most. */
 export const CHANNELS_PER_STEP = 200
@@ -179,7 +182,7 @@ const countNext = Effect.fnUntraced(function* (progress: Progress) {
 				id: $.id,
 				type: $.type,
 				deletedAt: $.deletedAt,
-				parent: SQLite.coalesce($.parentChannelId, $.id),
+				parentChannelId: $.parentChannelId,
 			}))
 			.where(($) => (after === null ? [] : [$.id.gt(after)]))
 			.orderBy(["id", "asc"])
@@ -189,8 +192,11 @@ const countNext = Effect.fnUntraced(function* (progress: Progress) {
 	if (last === undefined) return null
 
 	let { byParticipant, today } = progress
-	for (const parent of new Set(next.map((row) => row.parent))) {
-		const rows = next.filter((row) => row.parent === parent)
+	// Only a thread goes by its parent's readers: a channel under another one has its own.
+	const readFrom = (row: (typeof next)[number]) =>
+		row.type === "thread" ? (row.parentChannelId ?? row.id) : row.id
+	for (const parent of new Set(next.map(readFrom))) {
+		const rows = next.filter((row) => readFrom(row) === parent)
 		const readers = yield* readersOf(parent, active)
 		// A thread is read by its parent's readers who are in the organization.
 		const members = (userIds: ReadonlySet<UserId>) =>

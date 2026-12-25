@@ -264,6 +264,39 @@ describe("the check of the stored access rows", () => {
 			}),
 		))
 
+	it("expects a private channel under another one to be read by its own members", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { org, orgId } = yield* makePlain(objects, 3, 1)
+				const [parent] = rows<{ id: string }>(org, `SELECT id FROM channels`)
+				const [member] = rows<{ userId: string }>(org, `SELECT userId FROM organization_members`)
+				const nested = uuid()
+				execute(
+					org,
+					`INSERT INTO channels (id, name, type, organizationId, parentChannelId) VALUES (?, 'n', 'private', ?, ?)`,
+					nested,
+					orgId,
+					parent!.id,
+				)
+				execute(
+					org,
+					`INSERT INTO channel_members (id, channelId, userId) VALUES (?, ?, ?)`,
+					uuid(),
+					nested,
+					member!.userId,
+				)
+				give(org, orgId, nested, member!.userId)
+				const [report] = yield* alarms(org, 3)
+				expect(attributesOf(report)).toMatchObject({
+					"access.channels": 2,
+					"access.channel_rows": 4,
+					"access.channel_rows_denied": 0,
+					"access.channel_rows_missing": 0,
+				})
+			}),
+		))
+
 	it("expects no rows for a thread without a parent", () =>
 		run(
 			Effect.gen(function* () {
