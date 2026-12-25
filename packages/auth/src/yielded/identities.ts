@@ -130,7 +130,7 @@ export const linkIdentity = Effect.fn("HazelAuth.linkIdentity")(function* (
 				.onConflictDoNothing({ target: ["identityKey"] }),
 			SQLite.insertInto(schema.authCredentialsTable).select(
 				SQLite.selectNoFrom(() => ({
-					credentialId: SQLite.lit(credentialId),
+					credentialId: SQLite.bound(credentialId),
 					subjectId: subject,
 					revision: SQLite.lit("initial"),
 					active: SQLite.param.of(SQLite.boolean, "active"),
@@ -139,9 +139,9 @@ export const linkIdentity = Effect.fn("HazelAuth.linkIdentity")(function* (
 			SQLite.insertInto(schema.authOAuthLoginsTable).select(
 				SQLite.selectNoFrom(() => ({
 					moduleId: SQLite.lit(oauthNamespace),
-					credentialId: SQLite.lit(credentialId),
+					credentialId: SQLite.bound(credentialId),
 					subjectId: subject,
-					identityKey: SQLite.lit(key),
+					identityKey: SQLite.bound(key),
 					credentialRevision: SQLite.lit("initial"),
 					status: SQLite.lit("active"),
 				})).where(() => [
@@ -177,7 +177,7 @@ export const findUserByEmail = (email: string) =>
 			SQLite.from(schema.usersTable)
 				.select("id")
 				.where(($) => [
-					SQLite.lower($.email).eq(SQLite.lower(SQLite.lit(email))),
+					SQLite.lower($.email).eq(SQLite.lower(SQLite.bound(email))),
 					$.deletedAt.isNull(),
 					$.userType.eq("user"),
 				])
