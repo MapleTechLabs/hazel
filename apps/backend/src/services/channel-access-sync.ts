@@ -205,7 +205,7 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 
 			const syncUserInOrganization = Effect.fn("ChannelAccessSyncService.syncUserInOrganization")(
 				function* (userId: UserId, organizationId: OrganizationId) {
-					const activeMembership = yield* db.run(
+					const memberships = yield* db.run(
 						SQLite.from(schema.organizationMembersTable)
 							.select("id")
 							.where(($) => [
@@ -215,16 +215,7 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 							])
 							.limit(1),
 					)
-
-					if (activeMembership.length === 0) {
-						yield* db.run(
-							SQLite.deleteFrom(schema.channelAccessTable).where(($) => [
-								$.userId.eq(userId),
-								$.organizationId.eq(organizationId),
-							]),
-						)
-						return
-					}
+					const isMember = memberships.length > 0
 
 					const channels = yield* db.run(
 						SQLite.from(schema.channelsTable)
@@ -265,11 +256,13 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 							]),
 					)
 
-					const baseChannelIds = new Set<ChannelId>(
-						channels.filter((channel) => channel.type === "public").map((channel) => channel.id),
-					)
-					for (const memberChannel of membershipChannels) {
-						baseChannelIds.add(memberChannel.channelId)
+					// Someone outside the organization reads only what another org's mount gives them, and
+					// none of its threads.
+					const baseChannelIds = new Set<ChannelId>()
+					if (isMember) {
+						for (const channel of channels)
+							if (channel.type === "public") baseChannelIds.add(channel.id)
+						for (const { channelId } of membershipChannels) baseChannelIds.add(channelId)
 					}
 					const live = new Set(channels.map((channel) => channel.id))
 					for (const { channelId } of participantChannels) {
@@ -279,6 +272,7 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 					const threadChannelIds = channels
 						.filter(
 							(channel) =>
+								isMember &&
 								channel.type === "thread" &&
 								channel.parentChannelId !== null &&
 								baseChannelIds.has(channel.parentChannelId),

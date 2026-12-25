@@ -39,12 +39,38 @@ import { dropMountedSearch, exportToGuest } from "./message-search"
 import { dropMountedVoice } from "./voice"
 import { removeUserProjection, upsertUserProjection } from "./projections"
 
-/** The participant row id for `userId` in `conversationId`: the same on every side that names it. */
-export const participantIdFor = (conversationId: ConnectConversationId, userId: UserId) =>
+/** Derived from `parts`, so a repeated delivery writes the same row. */
+export const stableParticipantId = (...parts: ReadonlyArray<string>) =>
 	Effect.map(
-		Crypto.use((crypto) => crypto.stableUuid(`connect:${conversationId}:${userId}`, 8)),
+		Crypto.use((crypto) => crypto.stableUuid(`connect:${parts.join(":")}`, 8)),
 		(id) => ConnectParticipantId.make(id),
 	)
+
+/**
+ * The id of a person's participant row for one organization: they have one for each organization
+ * that lets them read the conversation. It is the row they have, else the person's id in the
+ * conversation, else (another organization's row has that one, ended or not) an id with the
+ * organization.
+ */
+export const participantIdFor = Effect.fn("OrgObject.connectParticipantIdFor")(function* (
+	conversationId: ConnectConversationId,
+	userId: UserId,
+	homeOrganizationId: OrganizationId,
+) {
+	const db = yield* Database.Database
+	const entries = yield* db.run(
+		SQLite.from(schema.connectParticipantsTable)
+			.select("id", "homeOrganizationId", "deletedAt")
+			.where(($) => [$.conversationId.eq(conversationId), $.userId.eq(userId)])
+			.orderBy(($) => [[$.deletedAt, "asc"]]),
+	)
+	const own = entries.find((entry) => entry.homeOrganizationId === homeOrganizationId)
+	if (own !== undefined) return own.id
+	const shared = yield* stableParticipantId(conversationId, userId)
+	return entries.some((entry) => entry.id === shared)
+		? yield* stableParticipantId(conversationId, userId, homeOrganizationId)
+		: shared
+})
 
 export const conversationOf = (conversationId: ConnectConversationId) =>
 	Effect.flatMap(Database.Database, (db) =>
@@ -96,35 +122,45 @@ const upsertConversation = (row: schema.ConnectConversation) =>
 		)
 	})
 
+type ParticipantEntry = Pick<
+	schema.ConnectParticipant,
+	"conversationId" | "channelId" | "userId" | "homeOrganizationId" | "isExternal" | "addedBy"
+>
+
 /**
- * Insert or reactivate a participant row (keyed by `participantIdFor`: one per person). Someone in
- * both orgs who reads through the guest's mount keeps that entry: the host's own (`isExternal`
- * false) never replaces a live one of another org, since only that one grants access.
+ * Insert or reactivate the participant row of a person and the organization that lets them read
+ * (`participantIdFor`). A row carries its organization's channel; imported ones can carry another's.
+ * One that has this row's channel (a person has one live row per channel) gets its own back, or
+ * ends when its organization has none in the conversation.
  */
-export const upsertParticipant = Effect.fn("OrgObject.connectUpsertParticipant")(function* (row: {
-	readonly conversationId: ConnectConversationId
-	readonly channelId: ChannelId
-	readonly userId: UserId
-	readonly homeOrganizationId: OrganizationId
-	readonly isExternal: boolean
-	readonly addedBy: UserId | null
-}) {
+export const upsertParticipant: (
+	row: ParticipantEntry,
+) => Effect.Effect<
+	schema.ConnectParticipant["id"],
+	Effect.Error<ReturnType<typeof participantIdFor>>,
+	Effect.Services<ReturnType<typeof participantIdFor>>
+> = Effect.fn("OrgObject.connectUpsertParticipant")(function* (row) {
 	const db = yield* Database.Database
-	const id = yield* participantIdFor(row.conversationId, row.userId)
-	if (!row.isExternal) {
-		const guest = yield* db.first(
-			SQLite.from(schema.connectParticipantsTable)
-				.select("id")
-				.where(($) => [
-					$.id.eq(id),
-					$.homeOrganizationId.neq(row.homeOrganizationId),
-					$.deletedAt.isNull(),
-				])
-				.limit(1),
-		)
-		if (Option.isSome(guest)) return id
-	}
+	const id = yield* participantIdFor(row.conversationId, row.userId, row.homeOrganizationId)
 	const now = new Date()
+	const misplaced = yield* db.first(
+		SQLite.from(schema.connectParticipantsTable)
+			.select()
+			.where(($) => [
+				$.channelId.eq(row.channelId),
+				$.userId.eq(row.userId),
+				$.id.neq(id),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+	if (Option.isSome(misplaced)) {
+		yield* db.run(
+			SQLite.update(schema.connectParticipantsTable)
+				.set({ deletedAt: now, updatedAt: now })
+				.where(($) => [$.id.eq(misplaced.value.id)]),
+		)
+	}
 	yield* db.run(
 		SQLite.insertInto(schema.connectParticipantsTable)
 			.values({ ...row, id, createdAt: now, updatedAt: now, deletedAt: null })
@@ -139,7 +175,44 @@ export const upsertParticipant = Effect.fn("OrgObject.connectUpsertParticipant")
 				},
 			}),
 	)
+	if (Option.isSome(misplaced)) {
+		const { conversationId, homeOrganizationId, userId, isExternal, addedBy } = misplaced.value
+		const own = (yield* mountsOf(conversationId)).find(
+			(mount) =>
+				mount.organizationId === homeOrganizationId && mount.isActive && mount.deletedAt === null,
+		)
+		if (own !== undefined && own.channelId !== row.channelId) {
+			yield* upsertParticipant({
+				conversationId,
+				channelId: own.channelId,
+				userId,
+				homeOrganizationId,
+				isExternal,
+				addedBy,
+			})
+		}
+	}
 	return id
+})
+
+/** Soft-delete `userId`'s participant row for one organization. */
+export const removeParticipant = Effect.fn("OrgObject.connectRemoveParticipant")(function* (
+	conversationId: ConnectConversationId,
+	userId: UserId,
+	homeOrganizationId: OrganizationId,
+) {
+	const db = yield* Database.Database
+	const now = new Date()
+	yield* db.run(
+		SQLite.update(schema.connectParticipantsTable)
+			.set({ deletedAt: now, updatedAt: now })
+			.where(($) => [
+				$.conversationId.eq(conversationId),
+				$.userId.eq(userId),
+				$.homeOrganizationId.eq(homeOrganizationId),
+				$.deletedAt.isNull(),
+			]),
+	)
 })
 
 /** Soft-delete participants; drops their user copies when nothing else here shows them. */

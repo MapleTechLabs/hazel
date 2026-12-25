@@ -37,6 +37,15 @@ prd keeps the wrangler-era Worker and KV names (`hazel-app`, `hazel-landing`,
 `link-preview-worker`, `link-preview-worker-link-cache`), and `--adopt` takes them over in place
 on the first deploy.
 
+## Rolling back
+
+Prefer a revert PR: it runs the tests and deploys like any other change. The Durable Objects and D1
+keep the data newer code wrote, so an older version must be able to read it:
+
+- **Not to a version before #860**, on any stage, and don't revert it: fix forward. It stores a
+  Hazel Connect participant once per organization. Versions before it expect one entry per person, so
+  they show the wrong participants and can stop taking a guest organization's changes.
+
 ## Credentials
 
 Alchemy reads its own credentials from the environment (or an `alchemy profile`):

@@ -82,7 +82,11 @@ export const channelViewersPayload = Effect.fn("OrgObject.channelViewersPayload"
 		: yield* db.run(
 				SQLite.from(schema.connectParticipantsTable)
 					.select("userId", "homeOrganizationId")
-					.where(($) => [$.conversationId.eq(mount.value.conversationId), $.deletedAt.isNull()]),
+					.where(($) => [
+						$.conversationId.eq(mount.value.conversationId),
+						$.homeOrganizationId.neq(organizationId),
+						$.deletedAt.isNull(),
+					]),
 			)
 	const roleOf = new Map(members.map((member) => [member.userId, member.role]))
 	const homeOf = new Map(participants.map((p) => [p.userId, p.homeOrganizationId]))
@@ -325,10 +329,36 @@ export const publishMembership = Effect.fn("OrgObject.publishMembership")(functi
 	yield* enqueueEffect(UserEffects.setOrganization, userTarget(userId), { organizationId, deletedAt })
 })
 
+/** This organization's shared channels that `userId` reads through another organization. */
+const readAsGuest = Effect.fn("OrgObject.readAsGuest")(function* (
+	userId: UserId,
+	organizationId: OrganizationId,
+) {
+	const db = yield* Database.Database
+	const rows = yield* db.run(
+		SQLite.from(schema.connectParticipantsTable, "cp")
+			.innerJoin(schema.connectConversationChannelsTable, "cc", (cp, cc) =>
+				SQLite.and(
+					cc.conversationId.eq(cp.conversationId),
+					cc.organizationId.eq(organizationId),
+					cc.deletedAt.isNull(),
+				),
+			)
+			.select(($) => ({ channelId: $.cc.channelId }))
+			.where(($) => [
+				$.userId.eq(userId),
+				$.homeOrganizationId.neq(organizationId),
+				$.deletedAt.isNull(),
+			]),
+	)
+	return new Set(rows.map((row) => row.channelId))
+})
+
 /**
  * After `userId`'s membership (org or channel) changed: recompute their `channel_access`, project
  * every channel whose readers changed (all of theirs with `republish`, e.g. a role change), and
- * their membership. Inside the handler's transaction.
+ * their membership. Someone who joins or leaves the org and reads a shared channel through another
+ * one all along keeps their access, but not their role there. Inside the handler's transaction.
  */
 export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function* (
 	userId: UserId,
@@ -340,8 +370,10 @@ export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function
 	const before = yield* accessOf(userId)
 	yield* channelAccess.syncUserInOrganization(userId, organizationId)
 	const after = yield* accessOf(userId)
+	const asGuest =
+		options?.membership === false ? new Set<ChannelId>() : yield* readAsGuest(userId, organizationId)
 	const changed = new Set<ChannelId>()
-	for (const id of before) if (!after.has(id) || options?.republish) changed.add(id)
+	for (const id of before) if (!after.has(id) || options?.republish || asGuest.has(id)) changed.add(id)
 	// Channels the user only gained: a grant, so the answer does not wait on their objects.
 	const granted = new Set<ChannelId>()
 	for (const id of after) {

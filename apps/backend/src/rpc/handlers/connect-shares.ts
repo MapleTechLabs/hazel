@@ -32,6 +32,7 @@ import type { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId,
 import { Effect, Option } from "effect"
 import { currentObject } from "../../lib/current-object"
 import { generateTransactionId } from "../../lib/create-transactionId"
+import { ChannelMemberPolicy } from "../../policies/channel-member-policy"
 import { Directory } from "../../services/directory"
 import { OrgResolver } from "../../services/org-resolver"
 import {
@@ -54,6 +55,7 @@ import {
 	participantIdFor,
 	publishConversation,
 	removeGuestOrg,
+	removeParticipant,
 	upsertParticipant,
 } from "../../worker/objects/org/connect"
 
@@ -226,6 +228,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 		const db = yield* Database.Database
 		const orgResolver = yield* OrgResolver
 		const channelMemberRepo = yield* ChannelMemberRepo
+		const channelMemberPolicy = yield* ChannelMemberPolicy
 
 		const requireAdminOrOwner = (organizationId: OrganizationId) =>
 			orgResolver.requireAdminOrOwner(organizationId, "organizations:write", "ConnectShare", "manage")
@@ -645,6 +648,8 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								"ConnectShare",
 								"member.add",
 							)
+							// As for any channel: a private one takes new people from an admin or owner.
+							yield* channelMemberPolicy.canCreate(channelId)
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isNone(mount)) {
 								return yield* new ConnectConversationNotFoundError({
@@ -675,7 +680,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 
 							const now = new Date()
 							const participant: schema.ConnectParticipant = {
-								id: yield* participantIdFor(conversationId, userId),
+								id: yield* participantIdFor(conversationId, userId, channel.organizationId),
 								conversationId,
 								channelId,
 								userId,
@@ -709,6 +714,16 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								"ConnectShare",
 								"member.remove",
 							)
+							// As `channelMember.delete`: oneself, or anyone as an admin or owner.
+							const actor = yield* CurrentUser.Context
+							if (actor.id !== userId) {
+								yield* orgResolver.requireAdminOrOwner(
+									channel.organizationId,
+									"channel-members:write",
+									"ConnectShare",
+									"member.remove",
+								)
+							}
 							if (!(yield* isMemberOf(channel.organizationId, userId))) {
 								return yield* new ConnectWorkspaceNotFoundError({
 									message: "Only members of the current workspace can be removed here",
@@ -723,11 +738,10 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							}
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isSome(mount) && mount.value.role === "host") {
-								const id = yield* participantIdFor(mount.value.conversationId, userId)
-								yield* db.run(
-									SQLite.update(schema.connectParticipantsTable)
-										.set({ deletedAt: new Date(), updatedAt: new Date() })
-										.where(($) => [$.id.eq(id), $.deletedAt.isNull()]),
+								yield* removeParticipant(
+									mount.value.conversationId,
+									userId,
+									channel.organizationId,
 								)
 							}
 							yield* syncChannelTree(channelId)
