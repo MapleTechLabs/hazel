@@ -118,15 +118,19 @@ export const setVoiceParticipants = Effect.fn("OrgObject.setVoiceParticipants")(
 	const sender = yield* Effect.serviceOption(CurrentEffectSender)
 	if (Option.isNone(sender) || sender.value.kind !== "channel") return
 	const channelId = ChannelId.make(sender.value.id)
-	const before = yield* replaceParticipants(channelId, payload.participants)
-	yield* forwardToGuests(channelId, payload.participants)
+	// A deleted channel has no call: a list sent before the deletion starts none, and rings nobody.
+	const channel = yield* localChannel(channelId)
+	const live = Option.isSome(channel) && channel.value.deletedAt === null
+	const participants = live ? payload.participants : []
+	const before = yield* replaceParticipants(channelId, participants)
+	yield* forwardToGuests(channelId, participants)
 	// A DM's call that just started rings its other members; one that ended or was answered while
 	// ringing stops those rings (`./call-ring.ts`).
-	const [caller] = payload.participants
-	if (caller !== undefined && startsCall(before.length, payload.participants)) {
+	const [caller] = participants
+	if (caller !== undefined && startsCall(before.length, participants)) {
 		return yield* ringDmCall(channelId, caller)
 	}
-	const end = callRingEndOf(before, payload.participants, yield* Clock.currentTimeMillis)
+	const end = callRingEndOf(before, participants, yield* Clock.currentTimeMillis)
 	if (end._tag !== "None") yield* endDmCallRing(channelId, end)
 })
 
@@ -170,7 +174,7 @@ const localChannel = (channelId: ChannelId) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.first(
 			SQLite.from(schema.channelsTable)
-				.select("id")
+				.select("id", "deletedAt")
 				.where(($) => [$.id.eq(channelId)])
 				.limit(1),
 		),

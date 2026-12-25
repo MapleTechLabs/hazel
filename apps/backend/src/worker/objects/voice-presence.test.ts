@@ -289,6 +289,34 @@ const joinAcme = (objects: TestObjects, org: Org, userId: UserId, firstName: str
 		ok(yield* call(org.object, org.id, "organization.joinViaPublicInvite", { slug: "acme" }, userId))
 	})
 
+/** `as` shares `channelId` with `beta`, whose `admin` accepts; returns Beta's mount of it. */
+const shareWithBeta = (org: Org, channelId: ChannelId, as: UserId, beta: Org, admin: UserId) =>
+	Effect.gen(function* () {
+		const invite = ok(
+			yield* call(
+				org.object,
+				org.id,
+				"connectShare.invite.create",
+				{ channelId, target: { kind: "slug", value: "beta" }, allowGuestMemberAdds: true },
+				as,
+			),
+		)
+		ok(
+			yield* call(
+				beta.object,
+				beta.id,
+				"connectShare.invite.accept",
+				{ inviteId: invite.data.id, guestOrganizationId: beta.id },
+				admin,
+			),
+		)
+		const [mount] = rows<{ id: ChannelId }>(
+			beta.object,
+			`SELECT channelId AS id FROM connect_conversation_channels WHERE role = 'guest'`,
+		)
+		return mount!.id
+	})
+
 /** `userId` leaves the channel, staying in `org`. */
 const leaveChannel = (org: Org, channelId: ChannelId, userId: UserId) =>
 	Effect.gen(function* () {
@@ -693,6 +721,77 @@ describe("DM call ringing on phones", () => {
 			}),
 		),
 	)
+
+	it("cancels the ring of a member removed from a shared DM; its guest organization rings nobody", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const [bea, bob] = [uuid(), uuid()] as [UserId, UserId]
+				yield* directoryUser(objects, bea, "Bea")
+				yield* directoryUser(objects, bob, "Bob")
+				const beta = yield* makeOrg(objects, "Beta", "beta", bea, bob)
+				const dm = yield* makeDm(objects, org, ada, abe)
+				const mountId = yield* shareWithBeta(org, dm.id, ada, beta, bea)
+				const member = { channelId: mountId, userId: bob }
+				ok(yield* call(beta.object, beta.id, "connectShare.member.add", member, bea))
+				const bobVoip = "d4".repeat(32)
+				yield* registerPhone(objects, abe, VOIP_TOKEN)
+				yield* registerPhone(objects, bob, bobVoip, "c3".repeat(32))
+
+				ok(yield* beat(dm, ada))
+				ok(
+					yield* call(
+						org.object,
+						org.id,
+						"connectShare.member.remove",
+						{ channelId: dm.id, userId: abe },
+						abe,
+					),
+				)
+				expect
+					.soft(phoneCalls(objects))
+					.toMatchObject([{ kind: "call" }, { kind: "callEnded", reason: "ended" }])
+
+				// Beta lists the call, and never rang Bob for it: nothing to stop, either way he goes.
+				expect(participantsOf(beta, mountId)).toEqual([{ userId: ada }])
+				ok(yield* call(beta.object, beta.id, "connectShare.member.remove", member, bob))
+				ok(yield* call(beta.object, beta.id, "connectShare.member.add", member, bea))
+				yield* leaveOrg(beta, bob)
+				expect(phoneCalls(objects, bobVoip)).toEqual([])
+			}),
+		))
+
+	it("cancels nothing when the DM was deleted before its call could ring", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				yield* registerPhone(objects, abe, VOIP_TOKEN)
+				ok(
+					yield* call(
+						org.object,
+						org.id,
+						"channel.delete",
+						{ id: dm.id, organizationId: org.id },
+						ada,
+					),
+				)
+				// The channel's lists, sent before it lost its readers, arrive only now.
+				for (const participants of [[{ userId: ada, joinedAt: Date.now() }], []]) {
+					const applied = yield* org.object.applyEffect({
+						objectId: org.id,
+						kind: "org.setVoiceParticipants",
+						payload: { participants },
+						key: uuid(),
+						sender: { kind: "channel", id: dm.id },
+					})
+					expect(applied._tag).toBe("Applied")
+				}
+				yield* org.object.alarm
+				expect(phoneCalls(objects)).toEqual([])
+				expect(participantsOf(org, dm.id)).toEqual([])
+			}),
+		))
 
 	it("cancels nothing for a member who was not rung, answered already, or only changed role", () =>
 		run(

@@ -250,7 +250,8 @@ const membershipsLeft = Effect.fn("OrgObject.membershipsLeft")(function* (
 /**
  * `userId` left a DM (`left`, their membership of it until now) or, without it, maybe the
  * organization: stop their ring for each call that still rings them there. Not for the caller,
- * someone in the call, or a member who muted the DM: none of them is ringing.
+ * someone in the call, or a member who muted the DM: none of them is ringing. Nor in a guest
+ * organization, which lists its host's call and rings nobody for it.
  */
 export const endFormerMemberRings = Effect.fn("OrgObject.endFormerMemberRings")(function* (
 	userId: UserId,
@@ -274,7 +275,17 @@ export const endFormerMemberRings = Effect.fn("OrgObject.endFormerMemberRings")(
 				userId: $.userId,
 				joinedAt: $.joinedAt,
 				callOrigin: $.callOrigin,
-			})),
+			}))
+			.where(($) => [
+				SQLite.not(
+					SQLite.inSubquery(
+						$.channelId,
+						SQLite.from(schema.connectConversationChannelsTable)
+							.select("channelId")
+							.where((mount) => [mount.role.eq("guest"), mount.deletedAt.isNull()]),
+					),
+				),
+			]),
 	)
 	if (inCalls.length === 0) return
 	const memberships = left === undefined ? yield* membershipsLeft(userId, organizationId) : [left]
