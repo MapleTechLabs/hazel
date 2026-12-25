@@ -1,4 +1,5 @@
 import { Cause, Effect, Exit } from "effect"
+import { SqlClient } from "effect/sql"
 import { describe, expect, it } from "vitest"
 import { Database, SQLite, schema } from "."
 import { layerMemory } from "./node"
@@ -18,6 +19,16 @@ const runContact = (where: (email: SQLite.Expr<string | null>) => SQLite.Conditi
 	)
 
 describe("the check that values are bound", () => {
+	it("leaves SQL a test writes itself alone", async () => {
+		const rows = await Effect.runPromise(
+			Effect.gen(function* () {
+				const sql = yield* SqlClient.SqlClient
+				return yield* sql.unsafe<{ id: string }>(`SELECT '${ID}' AS id`)
+			}).pipe(Effect.provide(layerMemory)),
+		)
+		expect(rows).toEqual([{ id: ID }])
+	})
+
 	it.each([
 		["an email address", "ada@example.com"],
 		["an id", ID],

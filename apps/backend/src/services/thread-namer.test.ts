@@ -1,4 +1,4 @@
-import { ConfigProvider, Effect, Exit, Layer, Option } from "effect"
+import { ConfigProvider, Effect, Exit, Layer, Option, Tracer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { describe, expect, it } from "vitest"
@@ -55,6 +55,24 @@ describe("ThreadNamer", () => {
 		if (body._tag !== "Uint8Array") return
 		// `anthropic/claude-3.5-haiku` was retired: every naming answered 404.
 		expect(JSON.parse(decoder.decode(body.body)).model).toBe("anthropic/claude-haiku-5.5")
+	})
+
+	it("puts neither the messages nor the name on its spans", async () => {
+		const spans: Array<Tracer.NativeSpan> = []
+		const tracer = Tracer.make({
+			span: (options) => {
+				const span = new Tracer.NativeSpan(options)
+				spans.push(span)
+				return span
+			},
+		})
+		const { layer } = namerWith(() =>
+			Response.json({ choices: [{ message: { content: "Friday ship plan" } }] }),
+		)
+		await name(layer.pipe(Layer.provideMerge(Layer.succeed(Tracer.Tracer, tracer))))
+		expect(spans.map((span) => span.name)).toContain("ThreadNamer.name")
+		const exported = JSON.stringify(spans.map((span) => [span.name, [...span.attributes], span.events]))
+		expect(exported).not.toMatch(/Friday|ship/)
 	})
 
 	it("gives up on a refused request, so the outbox does not retry it for good", async () => {
