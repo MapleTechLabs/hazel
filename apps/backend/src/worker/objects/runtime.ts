@@ -70,6 +70,7 @@ import { makeCustomersSource } from "./sources/customers-source"
 import { pollDueRssFeeds, rssDeadlines } from "./org/rss"
 import { assistantDeadlines, AssistantTickCall } from "./org/assistant"
 import { exportDeadlines, OrgExportTickCall } from "./org/exports"
+import { accessCheck } from "./org/access-check"
 import { fillChannelActivity } from "./org/channel-activity"
 import { fillDmLastMessages } from "./org/dm-last-message"
 import { prepareMessageSearch, SEARCH_MIGRATION_ID } from "./org/message-search"
@@ -98,8 +99,8 @@ export type ObjectPlatform =
 
 export interface ObjectRuntimeOptions {
 	readonly kind: ObjectKind
-	/** `ctx.storage`: its synchronous `sql` (the sync runtime) and alarm calls. */
-	readonly storage: AlarmStorageLike & { readonly sql: SqlStorageLike }
+	/** `ctx.storage`: its synchronous `sql` (the sync runtime), alarm calls, and the wait for its writes. */
+	readonly storage: AlarmStorageLike & { readonly sql: SqlStorageLike; sync?(): Promise<void> }
 	readonly state: SyncObjectState
 	/** The object's effect `SqlClient` over the same storage (`@effect/sql-sqlite-do`). */
 	readonly sql: Layer.Layer<SqlClient>
@@ -149,6 +150,7 @@ type AlarmTimer =
 	| "customers"
 	| "assistant"
 	| "exports"
+	| "accessCheck"
 
 /** How long a failing alarm timer waits before its next run: 5 s doubling, capped at 10 min. */
 export const timerBackoffMs = (failures: number) =>
@@ -307,6 +309,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				withTimerBackoff("presenceLeases", presenceLeaseDeadlines),
 				withTimerBackoff("assistant", assistantDeadlines),
 				withTimerBackoff("exports", exportDeadlines),
+				withTimerBackoff("accessCheck", accessCheck.deadlines),
 			]),
 			(lists) => lists.flat(),
 		)
@@ -342,6 +345,14 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 
 		// Rows queued before the outbox existed: no commit arms the alarm for them, so arm it here.
 		if (rehostBackfillQueued > 0) yield* run(synced.schedule)
+
+		// OrgObject: a check of the stored access rows, once, on the alarm (`./org/access-check.ts`).
+		if (kind === "org") {
+			const start = migrated.applied.includes("0001_initial") ? accessCheck.skip : synced.schedule
+			yield* run(start).pipe(
+				Effect.catch((error) => Effect.logError("Access check not started", error)),
+			)
+		}
 
 		const handlers = yield* Layer.build(options.handlers.pipe(Layer.provide(Layer.succeedContext(base))))
 		const dispatcher = yield* makeRpcDispatcher.pipe(Effect.provideContext(handlers))
@@ -652,6 +663,9 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 						Option.none(),
 					)
 					if (Option.isSome(exported) && exported.value.stepped) yield* afterCommit
+					// Last: the outbox and the timers above never wait for it (`synced.alarm` armed the next one).
+					const persisted = Effect.tryPromise(async () => options.storage.sync?.())
+					yield* runTimer("accessCheck", run(accessCheck.step(persisted)), undefined)
 					// A timer that failed after the rearm keeps the alarm `synced.alarm` armed (an
 					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
 				}
