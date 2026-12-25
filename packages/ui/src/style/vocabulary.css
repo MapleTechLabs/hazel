@@ -1588,8 +1588,11 @@
 	column-gap: var(--ts-space-1);
 }
 
+/* A large outline is a bordered box, not an inset ring: the border takes a pixel each side. */
 [data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])[data-size="large"]) {
 	color: var(--ts-color-fg);
+	border: 1px solid var(--ts-color-border);
+	box-shadow: none;
 }
 
 [data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])[data-severity="low"]) {

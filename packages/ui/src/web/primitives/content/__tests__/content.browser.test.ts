@@ -184,4 +184,10 @@ describe.runIf(inBrowser)("badge appearance", () => {
 		expect(fill({ appearance: "outline" })).toBe("rgba(0, 0, 0, 0)")
 		expect(fill({})).not.toBe("rgba(0, 0, 0, 0)")
 	})
+
+	it("draws a large outline as a bordered box", () => {
+		const { node } = mount("badge", { label: "Hazel", appearance: "outline", size: "large" })
+		expect(getComputedStyle(node).borderTopWidth).toBe("1px")
+		expect(getComputedStyle(node).boxShadow).toBe("none")
+	})
 })
