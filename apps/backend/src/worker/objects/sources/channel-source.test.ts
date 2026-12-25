@@ -2,12 +2,13 @@
  * The channel source's message window: the snapshot carries the newest messages (plus older pinned
  * ones) and only their dependents; `LoadOlder` pages the rest.
  */
+import type { SyncPageCursor } from "@hazel/domain/sync"
 import type { ChannelId } from "@hazel/schema"
 import { type FakeSocket, makeFakeSocket } from "@hazel/sync-do/testing"
 import { Effect, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { channelTarget } from "../kinds"
-import { makeTestObjects } from "../testing"
+import { makeTestObjects, type TestObject } from "../testing"
 import { MESSAGE_SNAPSHOT_LIMIT, PINNED_SNAPSHOT_LIMIT } from "./channel-source"
 
 const uuid = () => crypto.randomUUID()
@@ -177,4 +178,189 @@ describe("channel source paging", () => {
 				expect(rowsOf(socket, "pinned_messages").length).toBe(older)
 			}),
 		))
+})
+
+/** A channel object with ten viewers, one of them `viewer`. */
+const makeChannel = Effect.gen(function* () {
+	const objects = yield* makeTestObjects
+	const channelId = uuid() as ChannelId
+	const channel = yield* objects.get(channelTarget(channelId))
+	const viewer = uuid()
+	const orgId = uuid()
+	const insert = channel.storage.db.prepare(
+		`INSERT INTO channel_viewers (userId, organizationId, role) VALUES (?, ?, 'member')`,
+	)
+	for (const userId of [viewer, ...Array.from({ length: 9 }, uuid)]) insert.run(userId, orgId)
+	yield* channel.afterCommit
+	return { channel, channelId, viewer }
+})
+
+const open = (channel: TestObject, viewer: string) =>
+	Effect.gen(function* () {
+		const socket = makeFakeSocket()
+		yield* channel.adopt(socket, { userId: viewer, expiresAt: null } as never)
+		yield* channel.onMessage(socket, JSON.stringify({ _tag: "Hello", since: null, paging: true }))
+		return socket
+	})
+
+const loadOlder = (channel: TestObject, socket: FakeSocket, before: SyncPageCursor, limit: number) =>
+	Effect.suspend(() => {
+		socket.clear()
+		return channel.onMessage(
+			socket,
+			JSON.stringify({ _tag: "LoadOlder", requestId: 1, table: "messages", before, limit }),
+		)
+	})
+
+describe("channel source queries", () => {
+	for (const analyzed of [false, true]) {
+		it(`reads a page along the createdAt index ${analyzed ? "with" : "without"} ANALYZE statistics`, () =>
+			run(
+				Effect.gen(function* () {
+					const { channel, channelId, viewer } = yield* makeChannel
+					const { db, sql } = channel.storage
+					const message = db.prepare(
+						`INSERT INTO messages (id, channelId, authorId, content, createdAt) VALUES (?, ?, ?, 'm', ?)`,
+					)
+					const attach = db.prepare(
+						`INSERT INTO attachments (id, organizationId, channelId, messageId, fileName, fileSize, uploadedBy)
+						VALUES (?, ?, ?, ?, 'f.png', 1, ?)`,
+					)
+					const link = db.prepare(
+						`INSERT INTO chat_sync_message_links (id, channelLinkId, hazelMessageId, externalMessageId)
+						VALUES (?, ?, ?, ?)`,
+					)
+					const linkId = uuid()
+					const orgId = uuid()
+					for (let i = 0; i < 1000; i++) {
+						const id = uuid()
+						message.run(id, channelId, viewer, at(i))
+						attach.run(uuid(), orgId, channelId, id, viewer)
+						link.run(uuid(), linkId, id, `e${i}`)
+					}
+					yield* channel.afterCommit
+					if (analyzed) db.exec("ANALYZE")
+
+					const plans: Array<{ readonly query: string; readonly plan: string }> = []
+					const exec = sql.exec
+					sql.exec = ((query: string, ...bindings: Array<string>) => {
+						if (/^\s*SELECT/.test(query)) {
+							const steps = db.prepare(`EXPLAIN QUERY PLAN ${query}`).all(...bindings)
+							plans.push({ query, plan: steps.map((step) => String(step.detail)).join("\n") })
+						}
+						return exec(query, ...bindings)
+					}) as typeof exec
+					const expectPagePlans = () => {
+						const page = plans.filter(({ query }) => /FROM "messages"[^]*LIMIT 81/.test(query))
+						expect(page.length).toBe(1)
+						// In index order, so it stops at the limit; only messages of the same instant are sorted.
+						expect(page[0]!.plan).toMatch(/messages USING INDEX messages_created_at_idx/)
+						expect(page[0]!.plan).toMatch(/USE TEMP B-TREE FOR LAST TERM OF ORDER BY/)
+						expect(page[0]!.plan).not.toMatch(/MULTI-INDEX OR/)
+						// Nor do the page's attachments and links go through every row that is not deleted.
+						for (const { plan } of plans) expect(plan).not.toMatch(/deleted_at_idx/)
+						plans.splice(0)
+					}
+
+					const socket = yield* open(channel, viewer)
+					expectPagePlans()
+					const before = { createdAt: new Date(`${at(500)}Z`).toISOString(), id: uuid() }
+					yield* loadOlder(channel, socket, before, MESSAGE_SNAPSHOT_LIMIT)
+					expect(rowsOf(socket, "messages").length).toBe(MESSAGE_SNAPSHOT_LIMIT)
+					expectPagePlans()
+				}),
+			))
+	}
+
+	/** The page query as it was before it was written for the planner: the rows and order to keep. */
+	const reference = (channel: TestObject, before: SyncPageCursor | null, limit: number, pinned = false) => {
+		const text = before === null ? "" : before.createdAt.replace("T", " ").slice(0, 23)
+		return channel.storage.db
+			.prepare(
+				`SELECT id FROM messages WHERE deletedAt IS NULL
+				${pinned ? "AND id IN (SELECT messageId FROM pinned_messages)" : ""}
+				${before === null ? "" : "AND (createdAt < ? OR (createdAt = ? AND id < ?))"}
+				ORDER BY createdAt DESC, id DESC LIMIT ${limit}`,
+			)
+			.all(...(before === null ? [] : [text, text, before.id]))
+			.map((row) => String(row.id))
+	}
+
+	const channels = [
+		{ name: "empty", total: 0, perInstant: 1, deleted: 0 },
+		{ name: "only deleted messages", total: 50, perInstant: 1, deleted: 1 },
+		{ name: "exactly one snapshot", total: MESSAGE_SNAPSHOT_LIMIT, perInstant: 1, deleted: 0 },
+		{ name: "one more than a snapshot", total: MESSAGE_SNAPSHOT_LIMIT + 1, perInstant: 1, deleted: 0 },
+		{ name: "distinct times", total: 400, perInstant: 1, deleted: 0.1 },
+		{ name: "shared times", total: 400, perInstant: 7, deleted: 0.3 },
+		{ name: "one time for every message", total: 300, perInstant: 300, deleted: 0.1 },
+		{ name: "mostly deleted", total: 600, perInstant: 3, deleted: 0.8 },
+	]
+	for (const { name, total, perInstant, deleted } of channels) {
+		it(`pages the same messages in the same order as before: ${name}`, () =>
+			run(
+				Effect.gen(function* () {
+					const { channel, channelId, viewer } = yield* makeChannel
+					const { db } = channel.storage
+					// A fixed sequence, so a failure repeats.
+					let seed = total + perInstant
+					const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+					const insert = db.prepare(
+						`INSERT INTO messages (id, channelId, authorId, content, createdAt, deletedAt, threadChannelId, replyToMessageId)
+						VALUES (?, ?, ?, 'm', ?, ?, ?, ?)`,
+					)
+					const pin = db.prepare(
+						`INSERT INTO pinned_messages (id, channelId, messageId, pinnedBy) VALUES (?, ?, ?, ?)`,
+					)
+					let previous: string | null = null
+					for (let i = 0; i < total; i++) {
+						// Random leading digits: ids do not follow the order the messages were written in.
+						const id = `${Math.floor(random() * 0xffffffff)
+							.toString(16)
+							.padStart(8, "0")}-0000-4000-8000-${String(i).padStart(12, "0")}`
+						insert.run(
+							id,
+							channelId,
+							viewer,
+							at(Math.floor(i / perInstant)),
+							random() < deleted ? at(total) : null,
+							random() < 0.2 ? uuid() : null,
+							random() < 0.2 ? previous : null,
+						)
+						if (random() < 0.1) pin.run(uuid(), channelId, id, viewer)
+						previous = id
+					}
+					yield* channel.afterCommit
+
+					const socket = yield* open(channel, viewer)
+					const all = reference(channel, null, total)
+					const window = (socket.frames()[0] as Frame).windows[0]
+					const newest = reference(channel, null, MESSAGE_SNAPSHOT_LIMIT)
+					const hasMore = all.length > MESSAGE_SNAPSHOT_LIMIT
+					const pinned = hasMore
+						? reference(channel, window.oldest, PINNED_SNAPSHOT_LIMIT, true)
+						: []
+					expect(rowsOf(socket, "messages").map((row) => row.id)).toEqual([...newest, ...pinned])
+					expect(window.hasMore).toBe(hasMore)
+
+					for (const limit of [37, 200]) {
+						// A socket per walk: each may only send so many requests.
+						const socket = yield* open(channel, viewer)
+						const seen = [...newest]
+						let cursor: SyncPageCursor | null = window.oldest
+						let more: boolean = window.hasMore
+						while (more && cursor !== null) {
+							yield* loadOlder(channel, socket, cursor, limit)
+							const page = rowsOf(socket, "messages").map((row) => row.id)
+							expect(page).toEqual(reference(channel, cursor, limit))
+							seen.push(...page)
+							const next: Frame = (socket.frames()[0] as Frame).windows[0]
+							cursor = next.oldest
+							more = next.hasMore
+						}
+						expect(seen).toEqual(all)
+					}
+				}),
+			))
+	}
 })
