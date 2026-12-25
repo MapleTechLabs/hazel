@@ -28,6 +28,7 @@ bun scripts/fixture-backend.ts               # the fixture API (port 4320); laun
                                              #   -HazelApiUrl http://127.0.0.1:4320 -HazelToken fixture
 bun scripts/fixture-backend.ts 4337 --voice  # real calls on LiveKit, with LIVEKIT_URL, _API_KEY and
                                              #   _API_SECRET in the environment (the api's own keys)
+bun run test:hazelui --tags item,button      # only these components' snapshots, while working on them
 bun run test:hazelui S1                      # HazelUI's snapshot lanes (S0 to S5)
 BUILD=<n> bash scripts/release.sh            # TestFlight (HazelChat, `hazel.app`); BUILD above the latest
 ```
