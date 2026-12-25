@@ -432,6 +432,12 @@ export const makeOutbox = <R>(
 export const INBOX_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
+ * How long expired keys may wait for each other: the prune's alarm comes this long after the oldest
+ * key expires, so one wake forgets a day of them instead of one wake per key.
+ */
+export const INBOX_PRUNE_BATCH_MS = 24 * 60 * 60 * 1000
+
+/**
  * Run `effect` once per `key`: inside a transaction (joining the caller's), skip if `key` was seen,
  * otherwise run it and record `key`. `None` means a duplicate.
  */
@@ -464,12 +470,16 @@ export const pruneInbox = (maxAgeMs = INBOX_RETENTION_MS): Effect.Effect<void, S
 		yield* run(SQLite.deleteFrom(inboxTable).where(($) => [$.at.lte(now - maxAgeMs)]))
 	})
 
-/** When the oldest inbox key ages out, or `undefined` when the inbox is empty. */
+/**
+ * When to prune the inbox: `batchMs` after its oldest key ages out, or `undefined` when it is empty.
+ * Any earlier alarm prunes what has expired by then too.
+ */
 export const nextInboxPruneAt = (
 	maxAgeMs = INBOX_RETENTION_MS,
+	batchMs = INBOX_PRUNE_BATCH_MS,
 ): Effect.Effect<number | undefined, StoreError, SqlClient> =>
 	Effect.gen(function* () {
 		const rows = yield* run(SQLite.from(inboxTable).select(($) => ({ at: SQLite.min($.at) })))
 		const at = rows[0]?.at
-		return at === null || at === undefined ? undefined : at + maxAgeMs
+		return at === null || at === undefined ? undefined : at + maxAgeMs + batchMs
 	})

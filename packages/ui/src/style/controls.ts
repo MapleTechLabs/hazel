@@ -178,13 +178,21 @@ const PortableSheet = screen(SheetLogic).make({
 			.children(
 				!!h.props.title &&
 					h.box
-						.style(hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }))
+						.style(
+							hazelStyles.stack({ axis: "horizontal", justify: "between", density: "compact" }),
+						)
 						.children(
 							h.text.style(hazelStyles.text({ role: "title" })).children(h.props.title),
 							!h.props.persistent &&
 								h.pressable
 									.label("Close")
-									.style(hazelStyles.button({ variant: "ghost", size: "xsmall", iconOnly: true }))
+									.style(
+										hazelStyles.button({
+											variant: "ghost",
+											size: "xsmall",
+											iconOnly: true,
+										}),
+									)
 									.on("press", SheetMsg.Dismiss())
 									.children(h.text("×")),
 						),

@@ -41,6 +41,7 @@ import {
 	COMPUTE_DEBOUNCE_MS,
 	COMPUTE_INTERVAL_MS,
 	computeProgress,
+	EMPTY_COMPUTE_INTERVAL_MS,
 	historyRebuildPending,
 	resetComputeFailures,
 	saveComputeProgress,
@@ -1336,9 +1337,24 @@ export const runCompute = Effect.fn("Customers.compute")(function* (
 	// Before the failure count is reset: a refresh that stalls the turn keeps the backoff.
 	yield* refreshSuggestionsAfterCompute
 	yield* resetComputeFailures
-	// Hourly; sooner after a person's change during a compute spread over turns.
+	// Hourly, or daily with nothing to compute; sooner after a person's change during a compute
+	// spread over turns.
 	const again = yield* takeComputeAgain
-	yield* scheduleComputeAt(now.getTime() + (again ? COMPUTE_DEBOUNCE_MS : COMPUTE_INTERVAL_MS))
+	const idle = base.accountIds.length === 0 && !(yield* hasConnection)
+	const interval = idle ? EMPTY_COMPUTE_INTERVAL_MS : COMPUTE_INTERVAL_MS
+	yield* scheduleComputeAt(now.getTime() + (again ? COMPUTE_DEBOUNCE_MS : interval))
+})
+
+/** Whether any source is connected, one in error included. */
+const hasConnection = Effect.gen(function* () {
+	const db = yield* Database.Database
+	const connection = yield* db.first(
+		SQLite.from(schema.customerConnectionsTable)
+			.select("id")
+			.where(($) => [$.status.neq("disconnected")])
+			.limit(1),
+	)
+	return Option.isSome(connection)
 })
 
 /** Needs attention mutes whose time ended: the accounts' signals show in the queue again. */
