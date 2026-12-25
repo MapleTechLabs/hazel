@@ -32,8 +32,8 @@ const LOGO = `<svg viewBox="0 0 266 219" fill="none" xmlns="http://www.w3.org/20
 const ROOT = '[data-ts="ext"][data-ext="BrandPanel"]'
 // Base layout, underlay pin, card surface, tagline typography, and focus ring live in
 // `hazelAppStyles.brandPanel*` (`src/style/hazel.ts`). Only the `CENTERED_ASIDE_FROM` (64rem)
-// breakpoint (wider than Tessera's 48rem `regular` size class) and inner logo SVG/wordmark sizing
-// stay here.
+// breakpoint (wider than Tessera's 48rem `regular` size class), inner logo SVG/wordmark sizing, and
+// what the vocabulary has no option for (the pixel art's hard edges, the card's blur) stay here.
 // HAZEL-GAP(p4-brand-panel-ink): the panel lies on a fixed picture in both themes, so its ink is
 // the picture's (white, a black glass card, an 18/28 line) and no theme token holds it.
 const css = `
@@ -41,8 +41,10 @@ ${ROOT} [data-ts-part="home"] > svg { width: var(--ts-space-8); height: var(--ts
 ${ROOT} [data-ts-part="home"] > strong { font-weight: var(--ts-weight-semibold); }
 @media (width >= ${CENTERED_ASIDE_FROM}) {
 	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] { padding: var(--ts-space-10); color: var(--ts-color-brand-panel-fg); }
-	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] > [data-ts-part="picture"] { display: block; }
-	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] > [data-ts-part="card"] { display: block; }
+	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] > [data-ts-part="picture"] { display: block; image-rendering: pixelated; }
+	${ROOT} > [data-ts-part="surface"] > [data-ts-part="panel"] > [data-ts-part="card"]:not([hidden]) {
+		display: block; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+	}
 }
 `
 
@@ -52,6 +54,7 @@ export const extension = webExtension(BrandPanel, (container, props) => {
 	if (container.parentElement instanceof HTMLElement) {
 		applyWebStyle(container.parentElement, hazelAppStyles.brandPanelRoot)
 	}
+	applyWebStyle(container, hazelAppStyles.brandPanelSurface)
 	const panel = part(document, "div", "panel")
 	applyWebStyle(panel, hazelAppStyles.brandPanel)
 	const picture = part(document, "img", "picture") as HTMLImageElement

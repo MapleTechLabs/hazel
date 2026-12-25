@@ -114,6 +114,11 @@ export interface DrainOptions {
 	readonly concurrency?: number
 	/** Rows another deliverer of the same outbox is attempting; skipped here (see `OutboxClaims`). */
 	readonly claims?: OutboxClaims
+	/**
+	 * Asked before each delivery of a drain: while true it starts none, and the rows stay as they are
+	 * (no attempt counted) for the alarm. `deliverKindsNow` does not ask.
+	 */
+	readonly paused?: () => boolean
 }
 
 /** The columns a delivery reads. */
@@ -294,7 +299,12 @@ export const drainOutbox = <R>(
 				Effect.gen(function* () {
 					let row: RawOutboxRow | undefined = head
 					// Walk this target's queue while rows are due and deliveries succeed (or go dead).
-					while (row !== undefined && row.nextAt <= now && budget > 0) {
+					while (
+						row !== undefined &&
+						row.nextAt <= now &&
+						budget > 0 &&
+						options?.paused?.() !== true
+					) {
 						budget--
 						const outcome: Option.Option<AttemptOutcome> = yield* claimed(
 							options?.claims,

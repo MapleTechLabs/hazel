@@ -20,6 +20,7 @@ import {
 	OrganizationUsersCall,
 	RedeemBotInstallGrantCall,
 } from "./org/bot-install-grants"
+import { ListChannelsCall } from "./org/api-v1"
 import { ObjectStubs } from "./protocol"
 import { encodeInvokePrincipal } from "./principal"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
@@ -553,6 +554,54 @@ describe("directory path", () => {
 					.prepare(`UPDATE organizations SET deletedAt = '2026-10-31 00:00:00.000' WHERE id = ?`)
 					.run(s.orgId)
 				expect(errorTag(yield* list(s.orgId))).toBe("BotNotInstalledError")
+			}),
+		))
+
+	it("org.listChannels lists the channels the app shows", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { seed: s, org } = yield* seed(objects)
+				const general = yield* createChannel(org, s, "general")
+				const leadership = yield* createChannel(org, s, "leadership", "private")
+
+				const list = (userId: UserId) =>
+					callObject(ListChannelsCall, orgTarget(s.orgId), { userId }).pipe(
+						Effect.provideService(ObjectStubs, objects.stubs),
+						Effect.provideContext(objects.directory),
+						Effect.exit,
+					)
+				const idsFor = (userId: UserId) =>
+					Effect.map(list(userId), (exit) =>
+						ok<ReadonlyArray<{ id: ChannelId }>>(exit)
+							.map((channel) => channel.id)
+							.sort(),
+					)
+				expect(yield* idsFor(s.owner)).toEqual([general, leadership].sort())
+				expect(yield* idsFor(s.member)).toEqual([general])
+
+				// Added to the channel they see it, removed again they do not; the update recomputes access.
+				const recompute = call(
+					org,
+					s.orgId,
+					"channel.update",
+					{ id: leadership, name: "leadership" },
+					s.owner,
+				)
+				org.storage.db
+					.prepare(`INSERT INTO channel_members (channelId, userId) VALUES (?, ?)`)
+					.run(leadership, s.member)
+				ok(yield* recompute)
+				expect(yield* idsFor(s.member)).toEqual([general, leadership].sort())
+				org.storage.db
+					.prepare(
+						`UPDATE channel_members SET deletedAt = '2026-10-31 00:00:00.000' WHERE channelId = ? AND userId = ?`,
+					)
+					.run(leadership, s.member)
+				ok(yield* recompute)
+				expect(yield* idsFor(s.member)).toEqual([general])
+
+				expect(errorTag(yield* list(uuid() as UserId))).toBe("UnauthorizedError")
 			}),
 		))
 

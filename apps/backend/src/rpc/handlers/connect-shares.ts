@@ -42,7 +42,7 @@ import {
 } from "../../worker/objects/connect-wire"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
 import { orgTarget } from "../../worker/objects/kinds"
-import { syncChannelAccess } from "../../worker/objects/org/channel-access"
+import { syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { dropMountedSearch } from "../../worker/objects/org/message-search"
 import {
 	activeMountOf,
@@ -669,8 +669,9 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 									addedBy: currentUser.id,
 								})
 							}
-							// Host: the channel's viewers; guest: its readers, reported to the host.
-							yield* syncChannelAccess(channelId)
+							// Host: the channel's viewers; guest: its readers, reported to the host. Its
+							// threads' readers follow.
+							yield* syncChannelTree(channelId)
 
 							const now = new Date()
 							const participant: schema.ConnectParticipant = {
@@ -729,7 +730,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 										.where(($) => [$.id.eq(id), $.deletedAt.isNull()]),
 								)
 							}
-							yield* syncChannelAccess(channelId)
+							yield* syncChannelTree(channelId)
 							return { transactionId: yield* generateTransactionId() }
 						}),
 					)

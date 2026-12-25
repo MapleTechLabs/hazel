@@ -95,6 +95,7 @@ const modelOf = (count: number): MessageListModel => {
 			reactions: reactionsOf(messages, false),
 			users: usersOf(0),
 			bots: [],
+			customerAuthors: [],
 			attachments: messages.flatMap((message, index) =>
 				index % 20 === 0
 					? [

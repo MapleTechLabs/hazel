@@ -33,7 +33,8 @@ import {
 import { byIdBatch } from "../../../lib/sql-limits"
 import { type EffectSender, enqueueEffect, isOrgSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
-import { syncChannelAccess } from "./channel-access"
+// `./channel-access.ts` imports this module back.
+import { syncChannelAccess, syncSharedChannel } from "./channel-access"
 import { dropMountedSearch, exportToGuest } from "./message-search"
 import { dropMountedVoice } from "./voice"
 import { removeUserProjection, upsertUserProjection } from "./projections"
@@ -95,7 +96,11 @@ const upsertConversation = (row: schema.ConnectConversation) =>
 		)
 	})
 
-/** Insert or reactivate a participant row (keyed by `participantIdFor`). */
+/**
+ * Insert or reactivate a participant row (keyed by `participantIdFor`: one per person). Someone in
+ * both orgs who reads through the guest's mount keeps that entry: the host's own (`isExternal`
+ * false) never replaces a live one of another org, since only that one grants access.
+ */
 export const upsertParticipant = Effect.fn("OrgObject.connectUpsertParticipant")(function* (row: {
 	readonly conversationId: ConnectConversationId
 	readonly channelId: ChannelId
@@ -106,6 +111,19 @@ export const upsertParticipant = Effect.fn("OrgObject.connectUpsertParticipant")
 }) {
 	const db = yield* Database.Database
 	const id = yield* participantIdFor(row.conversationId, row.userId)
+	if (!row.isExternal) {
+		const guest = yield* db.first(
+			SQLite.from(schema.connectParticipantsTable)
+				.select("id")
+				.where(($) => [
+					$.id.eq(id),
+					$.homeOrganizationId.neq(row.homeOrganizationId),
+					$.deletedAt.isNull(),
+				])
+				.limit(1),
+		)
+		if (Option.isSome(guest)) return id
+	}
 	const now = new Date()
 	yield* db.run(
 		SQLite.insertInto(schema.connectParticipantsTable)
@@ -141,6 +159,43 @@ const removeParticipants = Effect.fn("OrgObject.connectRemoveParticipants")(func
 			),
 	)
 	yield* Effect.forEach(rows, (row) => removeUserProjection({ userId: row.userId }), { discard: true })
+})
+
+/**
+ * Host: `userId`'s membership here changed. Drops their own-org participant rows for channels they
+ * are no longer in, or all of them once they left the org. Their user copy stays: messages here
+ * still name them.
+ */
+export const dropFormerHostParticipant = Effect.fn("OrgObject.connectDropFormerHostParticipant")(function* (
+	userId: UserId,
+	organizationId: OrganizationId,
+) {
+	const db = yield* Database.Database
+	const now = new Date()
+	yield* db.run(
+		SQLite.update(schema.connectParticipantsTable)
+			.set({ deletedAt: now, updatedAt: now })
+			.where(($) => [
+				$.userId.eq(userId),
+				$.homeOrganizationId.eq(organizationId),
+				$.deletedAt.isNull(),
+				SQLite.not(
+					SQLite.inSubquery(
+						$.channelId,
+						SQLite.from(schema.channelMembersTable, "cm")
+							.innerJoin(schema.organizationMembersTable, "om", (cm, om) =>
+								SQLite.and(
+									om.organizationId.eq(organizationId),
+									om.userId.eq(cm.userId),
+									om.deletedAt.isNull(),
+								),
+							)
+							.select(($) => ({ channelId: $.channelId }))
+							.where(($) => [$.userId.eq(userId), $.deletedAt.isNull()]),
+					),
+				),
+			]),
+	)
 })
 
 /** Host: the live conversation of `hostChannelId`, created (with the host mount) on first share. */
@@ -214,9 +269,6 @@ export const publishConversation = Effect.fn("OrgObject.connectPublishConversati
 	yield* Effect.annotateCurrentSpan({ "connect.guests": guests.size })
 })
 
-/** Recompute and project a channel's access (`./channel-access.ts` imports this module back). */
-const syncHostChannel = (channelId: ChannelId) => syncChannelAccess(channelId)
-
 /** Host: a guest org mounted the conversation. Adds the host channel's members as participants. */
 export const mountAdded = Effect.fn("OrgObject.connectMountAdded")(function* (payload: {
 	readonly mount: MountWire
@@ -232,9 +284,17 @@ export const mountAdded = Effect.fn("OrgObject.connectMountAdded")(function* (pa
 			.set({ status: "active", updatedAt: new Date() })
 			.where(($) => [$.id.eq(conversation.value.id)]),
 	)
+	// A channel membership outlives leaving the org, so the org's is checked too.
 	const hostMembers = yield* db.run(
-		SQLite.from(schema.channelMembersTable)
-			.select("userId")
+		SQLite.from(schema.channelMembersTable, "cm")
+			.innerJoin(schema.organizationMembersTable, "om", (cm, om) =>
+				SQLite.and(
+					om.organizationId.eq(hostOrganizationId),
+					om.userId.eq(cm.userId),
+					om.deletedAt.isNull(),
+				),
+			)
+			.select(($) => ({ userId: $.userId }))
 			.where(($) => [$.channelId.eq(hostChannelId), $.deletedAt.isNull()]),
 	)
 	yield* Effect.forEach(
@@ -250,7 +310,7 @@ export const mountAdded = Effect.fn("OrgObject.connectMountAdded")(function* (pa
 			}),
 		{ discard: true },
 	)
-	yield* syncHostChannel(hostChannelId)
+	yield* syncSharedChannel(hostChannelId)
 	yield* publishConversation(conversation.value.id)
 	// After the snapshot (same target, FIFO): the guest's search gets the history before the share.
 	yield* exportToGuest(hostChannelId, {
@@ -311,7 +371,7 @@ export const setParticipants = Effect.fn("OrgObject.connectSetParticipants")(fun
 		"connect.participants": next.size,
 		"connect.participants_removed": removed.length,
 	})
-	yield* syncHostChannel(conversation.value.hostChannelId)
+	yield* syncSharedChannel(conversation.value.hostChannelId)
 })
 
 /** Host: take `organizationId` out of the conversation (its mount and its participants). */
@@ -343,7 +403,7 @@ export const removeGuestOrg = Effect.fn("OrgObject.connectRemoveGuestOrg")(funct
 			]),
 	)
 	yield* removeParticipants(participants)
-	yield* syncHostChannel(conversation.value.hostChannelId)
+	yield* syncSharedChannel(conversation.value.hostChannelId)
 	yield* publishConversation(conversationId)
 })
 
@@ -428,7 +488,7 @@ export const endConversation = Effect.fn("OrgObject.connectEndConversation")(fun
 			.set({ status: "disconnected", deletedAt: now, updatedAt: now })
 			.where(($) => [$.id.eq(conversationId)]),
 	)
-	yield* syncHostChannel(conversation.value.hostChannelId)
+	yield* syncSharedChannel(conversation.value.hostChannelId)
 	yield* publishConversation(conversationId)
 })
 
@@ -470,7 +530,7 @@ export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnap
 		)
 	}
 	const activeNow = own.isActive && own.deletedAt === null && payload.conversation.deletedAt === null
-	if (retyped || Option.isSome(before) !== activeNow) yield* syncHostChannel(own.channelId)
+	if (retyped || Option.isSome(before) !== activeNow) yield* syncSharedChannel(own.channelId)
 	// Removed by the host (or the conversation ended): the host channel's messages leave search.
 	if (Option.isSome(before) && !activeNow) {
 		yield* dropMountedSearch(own.channelId)
