@@ -125,6 +125,13 @@ The project uses OXC for consistent formatting:
 
 Run `bun run format:fix` to apply formatting and fix linting issues automatically.
 
+### Before You Finish
+
+After any change under a `src/` folder, one small file included, run `bun run lint` and `bun run ratchet` from the repo root and fix what they report about your files. Never raise a baseline. Two patterns they reject:
+
+- `switch`. On a literal union write `Match.value(x).pipe(Match.when("a", () => ...), Match.exhaustive)`, on a `_tag` `Match.tagsExhaustive({ ... })`. For a plain lookup use `{ ... } as const`, or `new Map([...])` when the key can be any string; a table annotated `Record<string, ...>` fails lint.
+- `...(x ? { x } : {})` for an optional key. Start from the required keys in a `const body: Body` (a named type, not an inline one), then `if (x !== undefined) body.x = x`.
+
 ### UI: build from the kit
 
 Pages are `hazel` components (`docs/hazel-ui.md`): views say what a thing is and its state, never how it looks; a pattern the vocabulary lacks becomes a primitive or a closed option in `packages/ui`, never page styling (`apps/web/DESIGN-RULES.md`). The web app's own class strings (the frame, the core styles) use tokens, by lint (`scripts/oxlint-plugins/hazel-ui.mjs`: no unknown or palette colours, arbitrary text sizes, radii or shadows, or `transition-all`). Existing violations are ratcheted per file in `scripts/oxlint-plugins/ui-kit-baseline.json`; after fixing some, run `bun run lint:ui-baseline`.
