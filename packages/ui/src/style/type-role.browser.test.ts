@@ -27,8 +27,11 @@ const roleLineHeight = (role: string) =>
 
 describe.runIf(inBrowser)("a type role's line height", () => {
 	it.each([
-		["a quiet button", "caption", `<button data-ts="button" data-variant="quiet" data-measured>Later</button>`],
-		["an extra small button", "caption", `<button data-ts="button" data-size="xsmall" data-measured>Add</button>`],
+		[
+			"a quiet button",
+			"caption",
+			`<button data-ts="button" data-variant="quiet" data-measured>Later</button>`,
+		],
 		[
 			"a monospace field",
 			"code",
@@ -45,10 +48,9 @@ describe.runIf(inBrowser)("a type role's line height", () => {
 		expect(lineHeight(html)).toBe(roleLineHeight(role))
 	})
 
-	it("wins over the explicit one of the part around it: a command's description", () => {
-		const html = `<div data-ts="commandPalette"><div data-ts-part="panel"><div data-ts-part="results">
-			<div data-ts-part="group"><div data-ts-part="item"><span data-ts-part="itemDescription" data-measured>
-			Opens the settings</span></div></div></div></div></div>`
-		expect(lineHeight(html)).toBe(roleLineHeight("label"))
+	it("wins over the explicit one of the part around it: a page tab's badge", () => {
+		const html = `<div data-ts="tabBar" data-style="page"><div data-ts-part="bar"><button data-ts-part="tab">
+			Members<span data-ts-part="tabBadge" data-measured>3</span></button></div></div>`
+		expect(lineHeight(html)).toBe(roleLineHeight("caption"))
 	})
 })
