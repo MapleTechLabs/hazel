@@ -2,7 +2,8 @@ import { Effect } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 
 import { type AuthProviders, authProviders, SignInProvider } from "./contract.ts"
-import { devSignInGitHubClient, type HazelAuthConfig } from "./server.ts"
+import type { HazelAuthConfig } from "./server.ts"
+import { devSignInGitHubClient } from "./settings.ts"
 
 /**
  * The sign-in methods `config` offers: its configured OAuth apps, in the contract's order (never

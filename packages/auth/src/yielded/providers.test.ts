@@ -13,7 +13,8 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest"
 
 import { authProviders } from "./contract.ts"
 import { enabledProviders, makeProvidersRoute } from "./providers.ts"
-import { devSignInGitHubClient, type HazelAuthConfig, makeHazelAuthLive } from "./server.ts"
+import { type HazelAuthConfig, makeHazelAuthLive } from "./server.ts"
+import { devSignInGitHubClient } from "./settings.ts"
 
 const origin = "http://localhost:3003"
 const webOrigin = "http://localhost:3000"
