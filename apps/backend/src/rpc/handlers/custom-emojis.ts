@@ -78,7 +78,7 @@ export const CustomEmojiRpcLive = CustomEmojiRpcs.toLayer(
 						Effect.gen(function* () {
 							// Check if emoji exists
 							const existing = yield* customEmojiRepo.findById(id)
-							if (Option.isNone(existing)) {
+							if (Option.isNone(existing) || existing.value.deletedAt !== null) {
 								return yield* new CustomEmojiNotFoundError({ customEmojiId: id })
 							}
 

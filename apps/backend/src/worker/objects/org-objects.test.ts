@@ -800,6 +800,34 @@ describe("OrgObject: org-local resources", () => {
 			}),
 		))
 
+	it("a deleted custom emoji cannot be updated", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, owner } = yield* makeWorld
+				const created = ok(
+					yield* call(
+						org,
+						orgId,
+						"customEmoji.create",
+						{
+							organizationId: orgId,
+							name: "party",
+							imageUrl: "https://cdn.example.com/party.png",
+						},
+						owner,
+					),
+				)
+				const target = { id: created.data.id, organizationId: orgId }
+				const rename = (name: string) =>
+					call(org, orgId, "customEmoji.update", { ...target, name }, owner)
+				expect(ok(yield* rename("parade")).data.name).toBe("parade")
+
+				ok(yield* call(org, orgId, "customEmoji.delete", target, owner))
+				expect(failsWith(yield* rename("ghost"), "CustomEmojiNotFoundError")).toBe(true)
+				expect(rows(org, `SELECT name FROM custom_emojis`)).toEqual([{ name: "parade" }])
+			}),
+		))
+
 	it("a deleted GitHub subscription cannot be updated", () =>
 		run(
 			Effect.gen(function* () {
