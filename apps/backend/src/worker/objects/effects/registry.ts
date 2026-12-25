@@ -168,6 +168,8 @@ export interface ApplyEffectRequest {
 	readonly key: string
 	/** Set by the delivering side from its own identity (`deliverOutboxRow`, `applyNow`). */
 	readonly sender: EffectSender
+	/** How deep in a chain of calls it arrives (`../call-depth.ts`); absent: from the api Worker. */
+	readonly depth?: number
 }
 
 export type ApplyEffectResult =

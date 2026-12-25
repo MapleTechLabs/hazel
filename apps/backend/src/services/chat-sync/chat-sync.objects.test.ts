@@ -22,7 +22,7 @@ import { callObject } from "../../worker/objects/calls"
 import { channelTarget, orgTarget } from "../../worker/objects/kinds"
 import { ConnectIntegrationCall, DisconnectIntegrationCall } from "../../worker/objects/org/integrations"
 import { ObjectStubs } from "../../worker/objects/protocol"
-import type { TestObject } from "../../worker/objects/testing"
+import { makeTestObjectsWith, type TestObject } from "../../worker/objects/testing"
 import { Directory } from "../directory"
 import {
 	claimReceipt,
@@ -33,7 +33,7 @@ import {
 } from "./chat-sync-channel"
 import type { ChatSyncInbound } from "./chat-sync-inbound"
 import { createDiscordGatewayDispatchHandlers } from "./providers/discord/gateway-dispatch"
-import { callRpc, makeChatSyncWorld, ok, rows, runScoped } from "./testing-world"
+import { callRpc, makeChatSyncOrg, makeChatSyncWorld, ok, rows, runScoped } from "./testing-world"
 
 const uuid = () => crypto.randomUUID()
 const GUILD = "111111111111111111"
@@ -197,6 +197,49 @@ describe("chat sync on the objects", () => {
 				expect(
 					rows(world.channel, `SELECT id FROM chat_sync_event_receipts WHERE source = 'external'`),
 				).toHaveLength(1)
+			}),
+		))
+
+	it("imports a page of history within workerd's subrequest depth limit", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjectsWith({ subrequestDepthLimit: 16 })
+				const world = yield* makeChatSyncOrg(objects, { provider: "discord", workspaceId: GUILD })
+				const start = Date.UTC(2026, 0, 1)
+				const past = Array.from({ length: 100 }, (_, index) => {
+					const message = discordCreate(
+						`61000000000000${String(index).padStart(4, "0")}`,
+						`old ${index}`,
+					)
+					return {
+						...message,
+						event: { ...message.event, sentAt: start + index * 60_000 },
+					} as ChatSyncInbound
+				})
+				objects.chatSyncHistory.set(DISCORD_CHANNEL, past)
+				yield* ok(yield* world.linkChannel(DISCORD_CHANNEL, 100))
+
+				// Each object's alarm until nothing is pending. The org delivers a page's messages to the
+				// channel while the channel delivers each one's search entry back to the org.
+				const pending = (object: TestObject) =>
+					rows<{ n: number }>(
+						object,
+						`SELECT count(*) AS n FROM _outbox WHERE status = 'pending'`,
+					)[0]!.n
+				for (let round = 0; round < 100; round++) {
+					if (pending(world.org) + pending(world.channel) === 0) break
+					yield* Effect.sleep("2 millis")
+					yield* Effect.all([world.org.alarm, world.channel.alarm], { concurrency: 2 })
+				}
+
+				expect(objects.depthRefused).toEqual([])
+				expect(pending(world.org) + pending(world.channel)).toBe(0)
+				expect(
+					rows<{ content: string }>(
+						world.channel,
+						`SELECT content FROM messages ORDER BY createdAt, id`,
+					).map((message) => message.content),
+				).toEqual(past.map((_, index) => `old ${index}`))
 			}),
 		))
 

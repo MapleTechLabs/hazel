@@ -52,6 +52,7 @@ import { ChannelEffects } from "./effects/channel-effects"
 import { CustomersEffects } from "./effects/customers-effects"
 import { applyReceivedEffect, deliverOutboxRowFrom } from "./effects/deliver"
 import type { ApplyEffectRequest, ApplyEffectResult } from "./effects/registry"
+import { EVENT_DEPTH, makeCallDepth, MAX_DELIVERY_DEPTH, WORKER_CALL_DEPTH } from "./call-depth"
 import type { ObjectKind } from "./kinds"
 import { deleteObjectMeta, installObjectMeta, makeObjectIdentity, writeObjectMeta } from "./meta"
 import {
@@ -313,6 +314,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 		// UserObject presence: one session per sync socket, expiry on the alarm.
 		const presence = kind === "user" ? makePresenceHooks(options.state, identity.current) : undefined
 
+		const callDepth = makeCallDepth()
 		const synced = makeSyncedObject({
 			storage: options.storage,
 			state: options.state,
@@ -323,7 +325,9 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					(userId) => run(directoryUserActive(userId)),
 				),
 			},
-			deliver: deliverOutboxRowFrom(kind, identity.current),
+			deliver: deliverOutboxRowFrom(kind, identity.current, callDepth.current),
+			// Deep in a chain of calls, leave the rest to the alarm rather than have it refused.
+			drain: { paused: () => callDepth.current() >= MAX_DELIVERY_DEPTH },
 			...(kind === "channel" ? { deadlines: withTimerBackoff("channelTimers", channelDeadlines) } : {}),
 			...(kind === "org" ? { deadlines: orgDeadlines } : {}),
 			...(presence === undefined
@@ -449,6 +453,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				yield* Effect.annotateCurrentSpan({ "sync.seq": seq, "rpc.success": Exit.isSuccess(exit) })
 				return { exit: yield* encodeExit(rpc, exit) }
 			}).pipe(
+				callDepth.during(WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectRpc.invoke", {
 					kind: "server",
 					attributes: {
@@ -472,6 +477,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				yield* Effect.annotateCurrentSpan({ "sync.seq": yield* answer })
 				return response
 			}).pipe(
+				callDepth.during(WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectCall.invoke", {
 					kind: "server",
 					attributes: {
@@ -491,6 +497,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				if (result._tag === "Duplicate") return { ...result, seq: synced.sync.flushedSeq() }
 				return result
 			}).pipe(
+				callDepth.during(request.depth ?? WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectEffects.receive", {
 					attributes: {
 						"effect.kind": request.kind,
@@ -547,7 +554,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					Effect.succeed(new Response("Principal too large", { status: 400 })),
 				),
 			)
-		})
+		}, callDepth.during(WORKER_CALL_DEPTH))
 
 		/** A wake-up (`POST /sync/warm`): the instance being built is all it asks for. */
 		const warm = markEntry.pipe(Effect.withSpan("SyncDO.warm", { attributes: { "object.kind": kind } }))
@@ -564,6 +571,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 								changed ? Effect.asVoid(afterCommit) : Effect.void,
 							),
 				),
+				callDepth.during(EVENT_DEPTH),
 			)
 		const onClose = (socket: SyncSocket) =>
 			markEntry.pipe(
@@ -575,6 +583,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 								changed ? Effect.asVoid(afterCommit) : Effect.void,
 							),
 				),
+				callDepth.during(EVENT_DEPTH),
 			)
 
 		/** A tick call's failed exit fails the timer too (so it is logged and backed off). */
@@ -647,7 +656,10 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
 				}
 			}).pipe(Effect.ensuring(Effect.suspend(() => (rearmed ? Effect.void : run(synced.schedule)))))
-		}).pipe(Effect.withSpan("ObjectRpc.alarm", { attributes: { "object.kind": kind } }))
+		}).pipe(
+			callDepth.during(EVENT_DEPTH),
+			Effect.withSpan("ObjectRpc.alarm", { attributes: { "object.kind": kind } }),
+		)
 
 		return {
 			kind,

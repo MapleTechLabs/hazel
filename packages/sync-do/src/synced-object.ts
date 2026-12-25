@@ -23,6 +23,9 @@ import { makeSyncRuntime, type SyncObjectState, type SyncRuntimeOptions } from "
 import type { SyncSource } from "./source.ts"
 import type { SqlStorageLike } from "./sql-storage.ts"
 
+/** How soon the alarm goes on with a drain that paused (`DrainOptions.paused`). */
+const RESUME_DELAY_MS = 100
+
 export interface SyncedObjectOptions<P, E, R, RD, RX> {
 	/** `ctx.storage`: its `sql` and alarm calls. */
 	readonly storage: AlarmStorageLike & { readonly sql: SqlStorageLike }
@@ -116,13 +119,14 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 			const head = sync.headSeq()
 			// A commit nobody flushed yet (the instance died first, or a flush failed): flush soon.
 			const unflushed = head > sync.flushedSeq() ? now : undefined
-			return yield* scheduleAlarm(options.storage, [
-				...sync.deadlines(head),
-				outboxAt,
-				inboxAt,
-				unflushed,
-				...own,
-			])
+			const deadlines = [...sync.deadlines(head), outboxAt, inboxAt, unflushed, ...own]
+			// The drain stopped at rows that are due: only the alarm can go on with them.
+			const paused = outboxAt !== undefined && outboxAt <= now && options.drain?.paused?.() === true
+			return yield* scheduleAlarm(
+				options.storage,
+				deadlines,
+				...(paused ? ([RESUME_DELAY_MS] as const) : []),
+			)
 		}).pipe(
 			Effect.catchTag([...STORE_ERROR_TAGS, "SyncAlarmError"], (error) =>
 				Effect.logError("Sync alarm scheduling failed", { error: error.message }),
