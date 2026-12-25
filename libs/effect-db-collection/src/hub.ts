@@ -149,6 +149,11 @@ export class SyncHub {
 	private readonly unsubscribeOnline: () => void
 	private readonly unsubscribeActive: () => void
 
+	/** `SyncHubConfig.resumeTimeoutMs`. */
+	get resumeTimeoutMs(): number {
+		return this.config.resumeTimeoutMs ?? 3000
+	}
+
 	constructor(config: SyncHubConfig) {
 		this.config = config
 		this.runtime = makeSyncRuntime(config.services)
@@ -512,7 +517,7 @@ export class SyncHub {
 		return Effect.tryPromise(() => Promise.all(points)).pipe(
 			Effect.map(lowest),
 			Effect.timeoutOrElse({
-				duration: this.config.resumeTimeoutMs ?? 3000,
+				duration: this.resumeTimeoutMs,
 				orElse: () => Effect.succeed(null),
 			}),
 			Effect.catchTag("UnknownError", (error) =>
