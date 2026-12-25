@@ -270,8 +270,9 @@ export const join = async (peers: ReadonlyArray<VoicePeer>) => {
 	await until("the session to start", () => script.sessions > 0)
 	script.emit({ _tag: "Connected", peers })
 	script.emit({ _tag: "ChangedQuality", quality: "excellent" })
-	await until("the call's panel", () =>
-		document.querySelector("[data-slot=sidebar-voice] [data-ts=button]"),
+	// Both events reached the call: its panel says so, and who is in it is known.
+	await until("the call's panel, connected", () =>
+		document.querySelector("[data-slot=sidebar-voice]")?.textContent?.includes("Connected ·"),
 	)
 	// Its own call now: the row has nothing to join.
 	await until("the row to be the user's own", () =>
