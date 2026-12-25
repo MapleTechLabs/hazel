@@ -1,6 +1,36 @@
 import { it, expect } from "vitest"
 import { hostGaps } from "./check-host-probes"
 
+/** A test case as `xcresulttool get test-results tests` prints it. */
+const testCase = (name: string) => ({
+	duration: "0,52s",
+	durationInSeconds: 0.5179060697555542,
+	name: `${name}()`,
+	nodeIdentifier: `HostContractTests/${name}()`,
+	nodeIdentifierURL: `test://com.apple.xcode/HazelUI/HazelUITests/HostContractTests/${name}`,
+	nodeType: "Test Case",
+	result: "Passed",
+})
+const results = (cases: ReadonlyArray<object>) =>
+	JSON.stringify({
+		devices: [],
+		testPlanConfigurations: [],
+		testNodes: [
+			{
+				name: "HazelUI",
+				nodeType: "Test Plan",
+				result: "Passed",
+				children: [
+					{
+						name: "HazelUITests",
+						nodeType: "Unit test bundle",
+						children: [{ name: "HostContractTests", nodeType: "Test Suite", children: cases }],
+					},
+				],
+			},
+		],
+	})
+
 it("rejects a missing binding and missing, duplicated or skipped host interactions", () => {
 	const report = [
 		"GeneratedBindingsMatchInstalledViews",
@@ -32,11 +62,15 @@ it("rejects a missing binding and missing, duplicated or skipped host interactio
 		"ReorderUsesCurrentNeighbors",
 		"MediaOverflowOnlyWhilePresent",
 		"MixedSelectionActivatesOnce",
-	].map((test) => "Test Case '-[HazelUITests.HostContractTests test" + test + "]' passed (1 seconds).")
-	expect(hostGaps(report.join("\n"))).toEqual([])
+	].map((test) => testCase(`test${test}`))
+	expect(hostGaps(results(report))).toEqual([])
 	for (const row of report) {
-		expect(hostGaps(report.filter((t) => t !== row).join("\n"))).not.toEqual([])
-		expect(hostGaps([...report, row].join("\n"))).not.toEqual([])
-		expect(hostGaps(report.join("\n").replace(row, row.replace("passed", "skipped")))).not.toEqual([])
+		const others = report.filter((test) => test !== row)
+		expect(hostGaps(results(others))).not.toEqual([])
+		expect(hostGaps(results([...report, row]))).not.toEqual([])
+		for (const result of ["Skipped", "Failed", "Expected Failure", "unknown"])
+			expect(hostGaps(results([...others, { ...row, result }]))).not.toEqual([])
+		const run = { nodeType: "Repetition", nodeIdentifier: "1", result: "Passed" }
+		expect(hostGaps(results([...others, { ...row, children: [run, run] }]))).not.toEqual([])
 	}
 })

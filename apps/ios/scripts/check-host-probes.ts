@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { Schema } from "effect"
 import {
 	conformanceGaps,
 	obligations,
@@ -43,15 +44,36 @@ const requiredTests = [
 	"testRevisionCannotSplitAComposedCharacter",
 	"testComposerPartState",
 ]
-export function hostGaps(log: string) {
-	const results = [
-		...log.matchAll(
-			/^Test Case '-\[HazelUITests\.HostContractTests (\w+)\]' (passed|failed|skipped)\b/gm,
-		),
-	]
+
+/** A node of `xcresulttool get test-results tests`: a plan, a bundle, a suite, a case or a repetition. */
+interface TestNode {
+	readonly nodeType: string
+	readonly nodeIdentifier?: string | undefined
+	readonly result?: string | undefined
+	readonly children?: ReadonlyArray<TestNode> | undefined
+}
+const TestNode: Schema.Codec<TestNode> = Schema.Struct({
+	nodeType: Schema.String,
+	nodeIdentifier: Schema.optional(Schema.String),
+	result: Schema.optional(Schema.String),
+	children: Schema.optional(Schema.Array(Schema.suspend(() => TestNode))),
+})
+const decodeResults = Schema.decodeUnknownSync(
+	Schema.fromJsonString(Schema.Struct({ testNodes: Schema.Array(TestNode) })),
+)
+const casesOf = (node: TestNode): ReadonlyArray<TestNode> =>
+	node.nodeType === "Test Case" ? [node] : (node.children ?? []).flatMap(casesOf)
+
+/**
+ * What the run did not prove, from its result bundle's test results (JSON). Not from the log: the
+ * simulator's own messages can land in the middle of a "Test Case ... passed" line there.
+ */
+export function hostGaps(results: string) {
+	const cases = decodeResults(results).testNodes.flatMap(casesOf)
 	const passed = (name: string) => {
-		const matches = results.filter(([, test]) => test === name)
-		return matches.length === 1 && matches[0]?.[2] === "passed"
+		const matches = cases.filter((test) => test.nodeIdentifier === `HostContractTests/${name}()`)
+		const repetitions = matches[0]?.children?.filter((child) => child.nodeType === "Repetition") ?? []
+		return matches.length === 1 && matches[0]?.result === "Passed" && repetitions.length <= 1
 	}
 	const observed: Observation[] = Object.entries(probes).flatMap(([name, scenarios]) =>
 		passed(name) ? scenarios.map((scenario) => ({ scenario, outcome: "passed" as const })) : [],
@@ -63,8 +85,17 @@ export function hostGaps(log: string) {
 	]
 }
 if (import.meta.main) {
-	const log = process.argv[2]
-	if (!log) throw new Error("Provide an Xcode test log")
-	const gaps = hostGaps(readFileSync(log, "utf8"))
+	const bundle = process.argv[2]
+	if (!bundle) throw new Error("Provide an Xcode result bundle")
+	const gaps = hostGaps(
+		execFileSync(
+			"xcrun",
+			["xcresulttool", "get", "test-results", "tests", "--path", bundle, "--compact"],
+			{
+				encoding: "utf8",
+				maxBuffer: 256 * 1024 * 1024,
+			},
+		),
+	)
 	if (gaps.length > 0) throw new Error(gaps.join("\n"))
 }

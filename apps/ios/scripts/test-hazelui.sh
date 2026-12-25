@@ -39,19 +39,21 @@ bash "$here/HazelUI/Bench/build-js.sh" >/dev/null
 cd "$here/HazelUI"
 mkdir -p .build
 log=".build/test-hazelui.log"
+results=".build/test-hazelui.xcresult"
+rm -rf "$results"
 action=test
 
 status=0
 TEST_RUNNER_HAZELUI_CAPTURE="${HAZELUI_CAPTURE:-}" \
 TEST_RUNNER_HAZELUI_LANES="${lane#F}" TEST_RUNNER_HAZELUI_RECORD="${HAZELUI_RECORD:-}" \
 	xcodebuild "$action" -scheme HazelUI -destination "platform=iOS Simulator,id=$udid" \
-	-derivedDataPath .build/xcode "${only[@]+"${only[@]}"}" >"$log" 2>&1 || status=$?
+	-derivedDataPath .build/xcode -resultBundlePath "$results" "${only[@]+"${only[@]}"}" >"$log" 2>&1 || status=$?
 grep -E "HAZELUI_SNAPSHOT|error:|failed|Executed|passed after|\*\* (TEST|BUILD)" "$log" | grep -v "^\s*$" | tail -60 || true
 [ "$status" -eq 0 ] || echo "xcodebuild exited $status; full log: apps/ios/HazelUI/$log"
 # Still diagnose missing interactions if a separate image comparison failed.
 case "$lane" in
 	""|S1|S2|S5|F)
-		if ! bun "$here/scripts/check-host-probes.ts" "$log"; then
+		if ! bun "$here/scripts/check-host-probes.ts" "$results"; then
 			if [ "$status" -eq 0 ]; then status=1; fi
 		fi ;;
 esac
