@@ -109,10 +109,17 @@ export const hazelAppStyles = hazelApp.createStyles({
 		shrink: true,
 		layout: "column",
 	},
+	brandPanelSurface: {
+		grow: true,
+		shrink: true,
+		layout: "column",
+	},
 	brandPanel: {
 		grow: true,
 		shrink: true,
 		layout: "column",
+		// The logo at the top, the card at the bottom.
+		justify: "between",
 		color: t.color.fg,
 	},
 	brandPanelPicture: {
@@ -121,6 +128,7 @@ export const hazelAppStyles = hazelApp.createStyles({
 		width: "full",
 		height: "full",
 		objectFit: "cover",
+		objectPosition: "left top",
 	},
 	brandPanelHome: {
 		zIndex: z.overlay,
