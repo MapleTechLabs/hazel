@@ -1,11 +1,10 @@
 import * as AccessToken from "@hazel/auth/access-token"
-import { HazelAuth } from "@hazel/auth/server"
 import { UserRepo } from "@hazel/backend-core"
 import { CurrentUser, InvalidBearerTokenError, SessionLoadError } from "@hazel/domain"
 import { UserId } from "@hazel/schema"
 import { Cause, Context, DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { Cookies, Headers } from "effect/http"
-import { HazelAuthInstance } from "./hazel-auth"
+import { HazelAuthSettings, SessionVerifier } from "./hazel-auth-settings"
 
 /**
  * Whether a bearer is shaped like the API's access token (a JWT: three dot-separated parts). Session
@@ -27,8 +26,8 @@ export interface VerifiedUser {
  */
 export class HazelSession extends Context.Service<HazelSession>()("@hazel/backend/HazelSession", {
 	make: Effect.gen(function* () {
-		const instance = yield* HazelAuthInstance
-		const auth = yield* Effect.serviceOption(HazelAuth)
+		const instance = yield* HazelAuthSettings
+		const auth = yield* Effect.serviceOption(SessionVerifier)
 		const userRepo = yield* UserRepo
 
 		const enabled = Option.isSome(instance) && Option.isSome(auth)

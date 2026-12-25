@@ -1,8 +1,9 @@
 /**
  * The api's CORS policy, in one place: the router applies it to every route (`app.ts`), and the
- * Worker answers a preflight from it before the route graph exists (`worker/http.ts`).
+ * Worker answers a preflight from it before the route graph exists (`worker/fetch.ts`).
  */
-import { Config, Effect, Option } from "effect"
+import { Config, Effect, Layer, Option } from "effect"
+import { HttpRouter } from "effect/http"
 
 export const corsPolicy = Effect.map(Config.option(Config.String("FRONTEND_URL")), (frontendUrl) => ({
 	allowedOrigins: [
@@ -23,3 +24,6 @@ export const corsPolicy = Effect.map(Config.option(Config.String("FRONTEND_URL")
 	// token exchange and RPC waited a round trip on `OPTIONS`. Chrome caps this at 2h.
 	maxAge: 7200,
 }))
+
+/** The policy on every route of the router it is provided to. */
+export const CorsLive = Layer.unwrap(Effect.map(corsPolicy, HttpRouter.cors))

@@ -7,10 +7,10 @@
 import { HttpApiScalar } from "effect/http-api"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { RpcSerialization } from "effect/rpc"
-import { Effect, Layer } from "effect"
+import { Layer } from "effect"
 import { HazelApi } from "./api"
 import { HttpApiRoutes } from "./http"
-import { corsPolicy } from "./lib/cors"
+import { CorsLive } from "./lib/cors"
 import { ServerFailureReporterLive } from "./lib/error-reporter"
 import { layerRpcHttpPerRequest } from "./rpc/per-request"
 import { AuthMiddlewareLive } from "./rpc/middleware/auth"
@@ -61,7 +61,7 @@ export const makeRoutes = <E, R, EX = never, RX = never>(
 		CustomersWebhookRoutes,
 		extra,
 	).pipe(
-		Layer.provide(Layer.unwrap(Effect.map(corsPolicy, HttpRouter.cors))),
+		Layer.provide(CorsLive),
 		// RpcServer and HttpApiBuilder report failed requests here; server failures get logged.
 		Layer.provide(ServerFailureReporterLive),
 	)

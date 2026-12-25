@@ -13,6 +13,7 @@ import { HazelAuth } from "./auth.ts"
 import { HazelAuthApi } from "./contract.ts"
 import { ormOf, QUERY_ERROR_TAGS } from "./identities.ts"
 import { type InstanceAccess, parseInstanceAccess } from "./instance-access.ts"
+import { type OAuthClient, sessionCookieName } from "./settings.ts"
 import { ActionPoliciesLive } from "./policy.ts"
 import { makeOAuthStorageLive, Persistence, storage } from "./storage.ts"
 
@@ -21,21 +22,6 @@ import { makeOAuthStorageLive, Persistence, storage } from "./storage.ts"
  * Bun and Workers. There are no passwords, so there is no KDF.
  */
 export const CryptoLive = WebCrypto.layer
-
-export interface OAuthClient {
-	readonly clientId: string
-	readonly clientSecret: Redacted.Redacted<string>
-}
-
-/**
- * The GitHub app of a stage signed into only through the dev sign-in (`dev-sign-in.ts`): the
- * routes need at least one provider, and only the simulated GitHub ever sees this one (GitHub
- * itself rejects it). `enabledProviders` never offers it.
- */
-export const devSignInGitHubClient: OAuthClient = {
-	clientId: "hazel-dev-sign-in-only",
-	clientSecret: Redacted.make("hazel-dev-sign-in-only"),
-}
 
 export interface Keyring {
 	readonly activeKeyId: string
@@ -91,10 +77,6 @@ const linkedProvider = (sql: SqlClient.SqlClient, reference: string) =>
 			Effect.as(Effect.logWarning("[auth] could not check for a linked account", error), undefined),
 		),
 	)
-
-/** The browser session cookie: `__Host-` prefixed whenever the API is served over HTTPS. */
-export const sessionCookieName = (origin: string) =>
-	new URL(origin).protocol === "https:" ? "__Host-effect-auth-session" : "effect-auth-session"
 
 /**
  * The auth services' own SQL client, held for the OAuth callback's redirect hook. The

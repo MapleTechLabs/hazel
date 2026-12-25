@@ -56,11 +56,9 @@ export {
 } from "./dev-sign-in.ts"
 export {
 	CryptoLive,
-	devSignInGitHubClient,
 	type HazelAuthConfig,
 	type Keyring,
 	makeHazelAuthHttp,
 	makeHazelAuthLive,
-	type OAuthClient,
-	sessionCookieName,
 } from "./server.ts"
+export { devSignInGitHubClient, type OAuthClient, sessionCookieName } from "./settings.ts"
