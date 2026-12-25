@@ -1,7 +1,17 @@
 import { Subscription } from "@effect/ui"
 import { toHex, type Rgba } from "@mapletechlabs/tessera/style/color"
-import { createTheme, type BrandedTheme, type TokenSystem } from "@mapletechlabs/tessera/style"
-import { resolveColors, type ColorOverrides, type ThemedRgba, type ResolvedTheme } from "@mapletechlabs/tessera/theme"
+import {
+	createTheme,
+	type BrandedTheme,
+	type ThemeOverrides,
+	type TokenSystem,
+} from "@mapletechlabs/tessera/style"
+import {
+	resolveColors,
+	type ColorOverrides,
+	type ThemedRgba,
+	type ResolvedTheme,
+} from "@mapletechlabs/tessera/theme"
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
 export * from "@mapletechlabs/tessera/theme"
 import { hazelTokens } from "./style/tokens.ts"
@@ -469,6 +479,8 @@ const BRAND_COLOR_ROLES = [
 	"chip-selected-border",
 ] as const
 
+type HazelTokenSchema = typeof hazelTokens extends TokenSystem<infer S> ? S : never
+
 /**
  * Create a first-class scoped `Theme` from a Hazel `ThemeCustomization` (`primary` brand color,
  * `grayPalette`, `radius` preset) for direct use with `.theme(...)`, `WebHost`, `NativeHost`,
@@ -477,7 +489,7 @@ const BRAND_COLOR_ROLES = [
 export const createHazelTheme = (
 	customization: Partial<ThemeCustomization> = {},
 	options?: { readonly name?: string | undefined; readonly colorScheme?: "light" | "dark" | undefined },
-): BrandedTheme<"hazel", typeof hazelTokens extends TokenSystem<infer S> ? S : never> => {
+): BrandedTheme<"hazel", HazelTokenSchema> => {
 	const full: ThemeCustomization = { ...DEFAULT_THEME_CUSTOMIZATION, ...customization }
 	const resolved = resolveTheme(full, hazelTokens)
 	const color: Record<string, { readonly light: `#${string}`; readonly dark: `#${string}` }> = {}
@@ -491,7 +503,10 @@ export const createHazelTheme = (
 		for (const role of BRAND_COLOR_ROLES) {
 			const pair = themedAll[role]
 			if (pair && !color[role]) {
-				color[role] = { light: toHex(pair.light) as `#${string}`, dark: toHex(pair.dark) as `#${string}` }
+				color[role] = {
+					light: toHex(pair.light) as `#${string}`,
+					dark: toHex(pair.dark) as `#${string}`,
+				}
 			}
 		}
 	}
@@ -506,9 +521,10 @@ export const createHazelTheme = (
 	if (options?.colorScheme) overrides.colorScheme = options.colorScheme
 	if (Object.keys(color).length > 0) overrides.color = color
 	if (Object.keys(radius).length > 0) overrides.radius = radius
-	return createTheme(hazelTokens, overrides as any) as BrandedTheme<
+	// SAFETY: `overrides` holds only the keys set above, whose names come from `hazelTokens`.
+	return createTheme(hazelTokens, overrides as ThemeOverrides<HazelTokenSchema>) as BrandedTheme<
 		"hazel",
-		typeof hazelTokens extends TokenSystem<infer S> ? S : never
+		HazelTokenSchema
 	>
 }
 
