@@ -7614,6 +7614,7 @@
 	--ts-role-letter-spacing: var(--ts-text-ls-label);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
 	--ts-role-font-weight: var(--ts-text-weight-label);
+	--ts-explicit-font-weight: var(--ts-weight-semibold);
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-label);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
