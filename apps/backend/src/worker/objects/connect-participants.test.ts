@@ -343,6 +343,8 @@ describe("someone in both organizations", () => {
 				expect(entry?.homeOrganizationId).toBe(world.beta.id)
 				// Out of the host organization, the guest organization still reads the channel.
 				yield* leaveOrg(world.org, world.follower, world.follower)
+				yield* expectAccess(world, [world.follower])
+				expect(accessOf(world.org.object, world.threadId)).not.toContain(world.follower)
 				yield* editChannel(world)
 				yield* expectAccess(world, [world.follower])
 				expect(yield* adopt(world.org.object, world.follower)).toBe("accepted")
