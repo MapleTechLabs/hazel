@@ -3,7 +3,7 @@
  * `worker/objects/org/channel-access.ts` (`syncChannelAccess`, `syncChannelTree`, `syncMemberAccess`),
  * which also projects the result. TODO(do-sync): fold into that module and delete this service once
  * bots and chat-sync have moved to those helpers. A Connect host channel's access includes the
- * conversation's participants (`worker/objects/org/connect.ts`).
+ * conversation's participants from other orgs (`worker/objects/org/connect.ts`).
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
@@ -156,7 +156,8 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 					userIds = parentAccess.map((row) => row.userId)
 				}
 
-				// If channel is part of a connect conversation, add cross-org participants
+				// A shared channel is also read by the other orgs' participants. This org's own read it by
+				// membership, above: their participant row only lists them, and grants nothing.
 				const connectMount = yield* db.first(
 					SQLite.from(schema.connectConversationChannelsTable)
 						.select("conversationId")
@@ -169,7 +170,11 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 					const participants = yield* db.run(
 						SQLite.from(schema.connectParticipantsTable)
 							.select("userId")
-							.where(($) => [$.conversationId.eq(conversationId), $.deletedAt.isNull()]),
+							.where(($) => [
+								$.conversationId.eq(conversationId),
+								$.homeOrganizationId.neq(channel.organizationId),
+								$.deletedAt.isNull(),
+							]),
 					)
 					userIds = [...userIds, ...participants.map((p) => p.userId)]
 				}

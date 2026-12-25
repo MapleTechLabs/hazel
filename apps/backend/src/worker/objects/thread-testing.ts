@@ -10,7 +10,7 @@ import { channelTarget, orgTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
 
-const uuid = () => crypto.randomUUID()
+export const uuid = () => crypto.randomUUID()
 
 export const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
 	Effect.runPromise(Effect.scoped(effect) as Effect.Effect<A, E>)
@@ -47,13 +47,13 @@ export const rows = <T>(object: TestObject, query: string, ...params: Array<stri
 	object.storage.db.prepare(query).all(...params) as Array<T>
 
 /** The first row, which the test needs to be there. */
-const firstRow = <T>(object: TestObject, query: string, ...params: Array<string>) => {
+export const firstRow = <T>(object: TestObject, query: string, ...params: Array<string>) => {
 	const [row] = rows<T>(object, query, ...params)
 	if (row === undefined) throw new Error(`No row: ${query}`)
 	return row
 }
 
-const directoryUser = (objects: TestObjects, id: UserId) =>
+export const directoryUser = (objects: TestObjects, id: UserId) =>
 	Effect.flatMap(Directory, (directory) =>
 		directory.db.run(
 			SQLite.insertInto(schema.usersTable).values({
@@ -67,7 +67,7 @@ const directoryUser = (objects: TestObjects, id: UserId) =>
 	).pipe(Effect.provideContext(objects.directory))
 
 /** An org of `owner` and the others, joined by its public link. */
-const makeOrg = (objects: TestObjects, slug: string, owner: UserId, others: ReadonlyArray<UserId>) =>
+export const makeOrg = (objects: TestObjects, slug: string, owner: UserId, others: ReadonlyArray<UserId>) =>
 	Effect.gen(function* () {
 		const id = uuid() as OrganizationId
 		const object = yield* objects.get(orgTarget(id))
