@@ -2998,7 +2998,8 @@
 	white-space: var(--ts-clamp-whitespace, var(--ts-whitespace, inherit));
 }
 
-/* badge */
+/* badge: its renderer writes the `appearance` prop as `data-appearance`, where every other one writes
+   `data-style`. */
 [data-ts="badge"] {
 	--ts-layout: inline-flex;
 	display: var(--ts-visibility, var(--ts-clamp-display, var(--ts-layout, revert)));
@@ -3066,20 +3067,20 @@
 	color: var(--ts-color-info-subtle-fg);
 }
 
-[data-ts="badge"]:where([data-style="outline"]) {
+[data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])) {
 	--ts-bg-solid: transparent;
 	background-color: var(--ts-glass-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)));
 	--ts-ring-shadow: inset 0 0 0 1px var(--ts-color-border);
 	box-shadow: var(--ts-ring-shadow), var(--ts-drop-shadow);
 }
 
-[data-ts="badge"]:where([data-style="quiet"]) {
+[data-ts="badge"]:where(:is([data-style="quiet"], [data-appearance="quiet"])) {
 	--ts-bg-solid: var(--ts-color-secondary);
 	background-color: var(--ts-glass-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)));
 	color: var(--ts-color-muted-fg);
 }
 
-[data-ts="badge"]:where([data-style="quietOutline"]) {
+[data-ts="badge"]:where(:is([data-style="quietOutline"], [data-appearance="quietOutline"])) {
 	--ts-bg-solid: transparent;
 	background-color: var(--ts-glass-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)));
 	color: var(--ts-color-muted-fg);
@@ -3087,7 +3088,7 @@
 	box-shadow: var(--ts-ring-shadow), var(--ts-drop-shadow);
 }
 
-[data-ts="badge"]:where([data-style="plain"]) {
+[data-ts="badge"]:where(:is([data-style="plain"], [data-appearance="plain"])) {
 	--ts-bg-solid: transparent;
 	background-color: var(--ts-glass-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)));
 	color: var(--ts-color-fg);
@@ -3242,7 +3243,7 @@
 	padding-inline: var(--ts-space-1-5);
 }
 
-[data-ts="badge"]:where([data-style="plain"]) {
+[data-ts="badge"]:where(:is([data-style="plain"], [data-appearance="plain"])) {
 	border-radius: var(--ts-radius-none);
 	padding-inline: var(--ts-space-0);
 	padding-block: var(--ts-space-0);
@@ -3273,29 +3274,29 @@
 	text-transform: var(--ts-explicit-text-transform, var(--ts-role-text-transform, inherit));
 }
 
-[data-ts="badge"]:where([data-style="plain"][data-tone="info"]) {
+[data-ts="badge"]:where(:is([data-style="plain"], [data-appearance="plain"])[data-tone="info"]) {
 	color: var(--ts-color-info-subtle-fg);
 }
 
 [data-ts="badge"]:where(
-	:is([data-style="solid"], :not([data-style])):is([data-size="regular"], :not([data-size]))
+	:is(:is([data-style="solid"], [data-appearance="solid"]), :not([data-style], [data-appearance])):is([data-size="regular"], :not([data-size]))
 ) {
 	column-gap: var(--ts-space-1);
 }
 
-[data-ts="badge"]:where([data-style="outline"][data-size="large"]) {
+[data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])[data-size="large"]) {
 	color: var(--ts-color-fg);
 }
 
-[data-ts="badge"]:where([data-style="outline"][data-severity="low"]) {
+[data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])[data-severity="low"]) {
 	color: var(--ts-color-fg);
 }
 
-[data-ts="badge"]:where([data-style="outline"][data-severity="medium"]) {
+[data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])[data-severity="medium"]) {
 	color: var(--ts-color-fg);
 }
 
-[data-ts="badge"]:where([data-style="outline"][data-severity="high"]) {
+[data-ts="badge"]:where(:is([data-style="outline"], [data-appearance="outline"])[data-severity="high"]) {
 	color: var(--ts-color-fg);
 }
 
