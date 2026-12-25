@@ -12,7 +12,7 @@ import { createLiveQueryCollection } from "@tanstack/db"
 import { Context, Logger, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createEffectCollection, type DoCollectionConfig, sourceSet } from "./collection"
-import { SyncHub } from "./hub"
+import { SyncHub, type SyncHubConfig } from "./hub"
 import { silentServices } from "./runtime"
 import type { SourceSnapshotStore } from "./snapshot"
 import { fakeSockets } from "./testing/fake-websocket"
@@ -58,7 +58,7 @@ const nodeDatabase = (
  * One page load: a hub, and a persisted `users` collection over `sources` on the file at `path`;
  * `unpersisted` adds a `channels` collection over the same sources that keeps nothing. `open` wraps
  * the file's handle, `resumeTimeoutMs` is how long a source waits for the restore before it opens,
- * and `config` adds to the `users` collection's. `snapshots` keeps the sources' last states.
+ * and `config` adds to the `users` collection's. `hubConfig` to the hub's.
  * `errors` are the errors logged.
  */
 const session = (
@@ -69,7 +69,7 @@ const session = (
 		database,
 	resumeTimeoutMs = 3000,
 	config: Partial<DoCollectionConfig<typeof User.Type>> = {},
-	snapshots?: SourceSnapshotStore,
+	hubConfig: Partial<SyncHubConfig> = {},
 ) => {
 	const sockets = fakeSockets()
 	const errors: Array<string> = []
@@ -84,7 +84,7 @@ const session = (
 		releaseGraceMs: 0,
 		services: Context.make(Logger.CurrentLoggers, new Set([logger])),
 		resumeTimeoutMs,
-		...(snapshots === undefined ? {} : { snapshots }),
+		...hubConfig,
 	})
 	const database = open(nodeDatabase(path))
 	const collection = createEffectCollection(
@@ -375,7 +375,7 @@ describe("persisted collections", () => {
 		}
 
 		it("keeps the storage of a slow restore while a source only shows its kept state", async () => {
-			const { load, path, letGo } = await slowLoad(sourceSet(["org:a"]), 50, keptState)
+			const { load, path, letGo } = await slowLoad(sourceSet(["org:a"]), 50, { snapshots: keptState })
 			const ready = load.collection.preload()
 			const { socket } = await helloOf(load, "org:a")
 			await new Promise((resolve) => setTimeout(resolve, 300))
@@ -397,7 +397,7 @@ describe("persisted collections", () => {
 		it("shows a source's kept state when the restore failed and the source does not answer", async () => {
 			const path = await stored()
 			const failing = statementsAfter(isScan, () => Promise.reject(new Error("disk I/O error")))
-			const load = session(path, ["org:a"], false, failing, 20, {}, keptState)
+			const load = session(path, ["org:a"], false, failing, 20, {}, { snapshots: keptState })
 			await load.collection.preload()
 			expect(load.collection.status).toBe("ready")
 			expect(names(load.collection)).toEqual({ u2: "Bo" })
@@ -424,7 +424,7 @@ describe("persisted collections", () => {
 		const slowLoad = async (
 			sources: ReturnType<typeof sourceSet>,
 			restoreGraceMs = 50,
-			snapshots?: SourceSnapshotStore,
+			hubConfig?: Partial<SyncHubConfig>,
 		) => {
 			const path = await stored()
 			let letGo = () => {}
@@ -432,7 +432,7 @@ describe("persisted collections", () => {
 				letGo = resolve
 			})
 			const slow = statementsAfter(isScan, () => held)
-			const load = session(path, [], false, slow, 20, { restoreGraceMs, sources }, snapshots)
+			const load = session(path, [], false, slow, 20, { restoreGraceMs, sources }, hubConfig)
 			return { load, path, letGo: () => letGo() }
 		}
 
