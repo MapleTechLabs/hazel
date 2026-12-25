@@ -388,12 +388,13 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 
 		/**
 		 * CustomersObject: before its first request, install its defaults and pull its members from
-		 * the org (once per instance; retried while the org is unreachable).
+		 * the org (once per instance; retried while the org is unreachable). Answers whether it ran:
+		 * what it wrote is the caller's to commit.
 		 */
 		let customersReady = kind !== "customers"
-		const prepare = Effect.suspend(() =>
+		const bootstrap = Effect.suspend(() =>
 			customersReady
-				? Effect.void
+				? Effect.succeed(false)
 				: Effect.gen(function* () {
 						const exit = yield* ownCall(CustomersBootstrapCall, {
 							organizationId: identity.current() as never,
@@ -401,9 +402,10 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 						if (Option.isSome(exit) && Exit.isSuccess(exit.value) && exit.value.value.ready) {
 							customersReady = true
 						}
-						yield* afterCommit
+						return true
 					}),
 		)
+		const prepare = Effect.flatMap(bootstrap, (ran) => (ran ? Effect.asVoid(afterCommit) : Effect.void))
 
 		/**
 		 * A reader the org just granted may reach a channel before the grant does
@@ -610,11 +612,15 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				if (kind === "org" && (yield* runTimer("presenceLeases", run(expirePresenceLeases), 0)) > 0) {
 					yield* afterCommit
 				}
-				// CustomersObject: compute, snooze wake-ups and pulls that are due.
+				// CustomersObject: compute, snooze wake-ups and pulls that are due. The bootstrap only
+				// flushes: rearming before the tick, with its work still overdue, would arm an alarm a
+				// second away that the tick leaves nothing for (an earlier alarm is never pushed back).
 				if (kind === "customers") {
 					yield* runTimer(
 						"customers",
-						Effect.andThen(prepare, tickExit(ownCall(CustomersTickCall, {}))),
+						Effect.flatMap(bootstrap, (ran) => (ran ? run(synced.sync.flush) : Effect.void)).pipe(
+							Effect.andThen(tickExit(ownCall(CustomersTickCall, {}))),
+						),
 						Option.none(),
 					)
 					yield* afterCommit

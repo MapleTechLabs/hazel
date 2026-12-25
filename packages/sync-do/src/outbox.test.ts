@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Deferred, Effect, Fiber, Option } from "effect"
+import { Clock, Deferred, Effect, Fiber, Option } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { TestClock } from "effect/testing"
 import { earliest, scheduleAlarm } from "./alarm.ts"
@@ -17,6 +17,7 @@ import {
 	pruneInbox,
 	withInbox,
 } from "./outbox.ts"
+import type { SqlStorageLike } from "./sql-storage.ts"
 import { makeSyncedObject } from "./synced-object.ts"
 import { makeToyControls, makeToySource, TOY_DDL } from "./test/toy-source.ts"
 import { makeFakeSocket, makeFakeState, makeFakeStorage, sqliteClientLayer } from "./testing.ts"
@@ -98,7 +99,6 @@ describe("outbox", () => {
 			expect(a1!.next_at).toBeGreaterThanOrEqual(3_750)
 			expect(a1!.next_at).toBeLessThanOrEqual(6_250)
 			// The alarm follows the head, not the (overdue) row behind it.
-			expect(first.nextAt).toBe(a1!.next_at)
 			expect(yield* nextOutboxAlarm).toBe(a1!.next_at)
 
 			// Not due yet: nothing is attempted, a2 still waits.
@@ -113,7 +113,8 @@ describe("outbox", () => {
 			const last = yield* drainOutbox(r.deliver)
 			// The target's queue continues in order within one drain.
 			expect(r.delivered).toEqual(["b1", "a1", "a2"])
-			expect(last.nextAt).toBeUndefined()
+			expect(last).toMatchObject({ delivered: 2 })
+			expect(yield* nextOutboxAlarm).toBeUndefined()
 		}).pipe(Effect.provide(t.layer))
 	})
 
@@ -149,7 +150,7 @@ describe("outbox", () => {
 			expect(r.delivered).toEqual(["b1", "c1"])
 			expect(result.retried).toBe(0)
 			const head = (outboxRows(t.storage)[0] as { next_at: number }).next_at
-			expect(result.nextAt).toBe(head)
+			expect(yield* nextOutboxAlarm).toBe(head)
 			expect(head).toBeGreaterThan(0)
 		}).pipe(Effect.provide(t.layer))
 	})
@@ -191,9 +192,9 @@ describe("outbox", () => {
 			const r = recorder()
 			yield* enqueue({ id: "later", target: "A", kind: "k", payload: null, notBefore: 60_000 })
 			yield* enqueue({ id: "after", target: "A", kind: "k", payload: null })
-			const result = yield* drainOutbox(r.deliver)
+			yield* drainOutbox(r.deliver)
 			expect(r.delivered).toEqual([])
-			expect(result.nextAt).toBe(60_000)
+			expect(yield* nextOutboxAlarm).toBe(60_000)
 			yield* TestClock.adjust(60_000)
 			yield* drainOutbox(r.deliver)
 			expect(r.delivered).toEqual(["later", "after"])
@@ -357,7 +358,8 @@ describe("outbox", () => {
 					return Effect.fail(new OutboxDeliveryError({ message: "gone", retryable: false }))
 				})
 			yield* enqueue({ id: "x1", target: "X", kind: "k", payload: null })
-			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 1, nextAt: undefined })
+			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 1 })
+			expect(yield* nextOutboxAlarm).toBeUndefined()
 			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 0 })
 			expect(calls).toBe(1)
 			expect(outboxRows(t.storage)).toMatchObject([{ id: "x1", status: "dead", last_error: "gone" }])
@@ -407,7 +409,7 @@ describe("inbox", () => {
 		const t = setup()
 		return Effect.gen(function* () {
 			yield* withInbox("old", Effect.void)
-			expect(yield* nextInboxPruneAt(1_000)).toBe(1_000)
+			expect(yield* nextInboxPruneAt(1_000, 500)).toBe(1_500)
 			yield* TestClock.adjust(1_000)
 			yield* withInbox("new", Effect.void)
 			yield* pruneInbox(1_000)
@@ -435,6 +437,35 @@ describe("alarm", () => {
 })
 
 describe("synced object", () => {
+	it.effect("forgets a day of inbox keys in one alarm, not one alarm per key", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		const object = makeSyncedObject({
+			storage,
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: recorder().deliver,
+		})
+		const keysLeft = () => storage.db.prepare(`SELECT key FROM _inbox`).all().length
+		return Effect.gen(function* () {
+			// A delivery every two minutes for a day, as presence renewals come.
+			for (let i = 0; i < 720; i++) {
+				yield* withInbox(`key-${i}`, Effect.void)
+				yield* TestClock.adjust(120_000)
+			}
+			yield* object.schedule
+			let alarms = 0
+			while (keysLeft() > 0 && alarms < 1_000) {
+				const now = yield* Clock.currentTimeMillis
+				yield* TestClock.adjust((storage.alarm() ?? now) - now)
+				yield* object.alarm
+				alarms++
+			}
+			expect(keysLeft()).toBe(0)
+			expect(alarms).toBe(1)
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
 	it.effect("afterCommit flushes, delivers, and arms the alarm", () => {
 		const storage = makeFakeStorage()
 		storage.db.exec(TOY_DDL)
@@ -479,6 +510,33 @@ describe("synced object", () => {
 			yield* TestClock.adjust(10_000)
 			yield* object.alarm
 			expect(r.delivered).toEqual(["evt-1", "evt-2"])
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
+	it.effect("an alarm with nothing to do reads the change log's bookkeeping sparingly", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		const reads = { _changes: 0, _sync_meta: 0 }
+		const counting: SqlStorageLike = {
+			exec: (query, ...bindings) => {
+				if (/^\s*select\b.*\bfrom\s+"?_changes\b/is.test(query)) reads._changes++
+				if (/^\s*select\b.*\bfrom\s+"?_sync_meta\b/is.test(query)) reads._sync_meta++
+				return storage.sql.exec(query, ...bindings)
+			},
+		}
+		const object = makeSyncedObject({
+			storage: { ...storage, sql: counting },
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: recorder().deliver,
+		})
+		return Effect.gen(function* () {
+			storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p1', 'One')`)
+			yield* object.afterCommit
+			reads._changes = 0
+			reads._sync_meta = 0
+			yield* object.alarm
+			expect(reads).toEqual({ _changes: 4, _sync_meta: 4 })
 		}).pipe(Effect.provide(sqliteClientLayer(storage)))
 	})
 
@@ -575,6 +633,44 @@ describe("synced object", () => {
 				yield* object.deliverSoon
 				expect(r.delivered).toEqual(["u", "n"])
 				expect(outboxRows(storage)).toEqual([])
+			}).pipe(Effect.provide(sqliteClientLayer(storage)))
+		},
+	)
+
+	it.effect(
+		"deliverSoon with nothing queued does no work; a row queued after commit still goes out",
+		() => {
+			const storage = makeFakeStorage()
+			storage.db.exec(TOY_DDL)
+			const r = recorder()
+			let schedules = 0
+			const object = makeSyncedObject({
+				storage,
+				state: makeFakeState(),
+				source: makeToySource(makeToyControls()),
+				deliver: r.deliver,
+				deadlines: Effect.sync(() => {
+					schedules++
+					return []
+				}),
+			})
+			return Effect.gen(function* () {
+				storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p1', 'One')`)
+				yield* object.commit
+				expect(schedules).toBe(1)
+				yield* object.deliverSoon
+				expect(schedules).toBe(1)
+
+				// Another write's row, queued between this caller's commit and its delivery.
+				yield* object.commit
+				yield* enqueue({ id: "late", target: "A", kind: "k", payload: null })
+				yield* object.deliverSoon
+				expect(r.delivered).toEqual(["late"])
+
+				// A write nobody flushed is flushed here too.
+				storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p2', 'Two')`)
+				yield* object.deliverSoon
+				expect(object.sync.flushedSeq()).toBe(object.sync.headSeq())
 			}).pipe(Effect.provide(sqliteClientLayer(storage)))
 		},
 	)

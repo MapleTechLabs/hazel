@@ -2,7 +2,7 @@
  * When a `CustomersObject` works on its own (`docs/customers/tech-design.md` §4.1). Its one alarm
  * (`runtime.ts`) folds these deadlines:
  *
- * - `computeDueAt` (meta): hourly,
+ * - `computeDueAt` (meta): hourly (`EMPTY_COMPUTE_INTERVAL_MS` while there is nothing to compute),
  *   ≤ 2 minutes after a person's change (rule, settings, a signal's status: `requestCompute`, a
  *   debounce that only moves the deadline earlier; during a compute spread over several turns, ≤ 2
  *   minutes after it ends), right away while such a compute continues (`computeProgress`), and
@@ -25,6 +25,11 @@ import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
 import { enrichmentDeadline } from "./enrichment/job"
 
 export const COMPUTE_INTERVAL_MS = 60 * 60_000
+/**
+ * With no accounts and nothing connected: under a day, so each day still gets its row. Whatever
+ * brings the first account asks for a compute itself, which moves this earlier.
+ */
+export const EMPTY_COMPUTE_INTERVAL_MS = 23 * 60 * 60_000
 export const COMPUTE_DEBOUNCE_MS = 2 * 60_000
 /** Ingest never brings a compute closer than this after the last one. */
 const MIN_COMPUTE_GAP_MS = 15 * 60_000
