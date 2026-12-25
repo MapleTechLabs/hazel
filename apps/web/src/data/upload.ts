@@ -1,8 +1,9 @@
-import { Effect, Match, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { type UploadErrorType, uploadToStorage } from "~/lib/upload-to-storage"
 import type { CommonError } from "@hazel/shared-screens/lib/failure-message"
 import {
 	kindOf,
+	presignPayload,
 	UploadProblem,
 	type UploadTarget,
 	validateUploadFile,
@@ -31,20 +32,6 @@ const storageProblem: { readonly [T in UploadErrorType]: UploadProblem } = {
 	server: "StorageError",
 	aborted: "StorageCancelled",
 }
-
-const presignPayload = (target: UploadTarget) =>
-	Match.valueTags(target, {
-		UserAvatar: () => ({ type: "user-avatar" as const }),
-		BotAvatar: ({ botId }) => ({ type: "bot-avatar" as const, botId }),
-		OrganizationAvatar: ({ organizationId }) => ({
-			type: "organization-avatar" as const,
-			organizationId,
-		}),
-		CustomEmoji: ({ organizationId }) => ({
-			type: "custom-emoji" as const,
-			organizationId,
-		}),
-	})
 
 const fail = (problem: UploadProblem) => Effect.fail(new UploadFailedError({ problem }))
 

@@ -1,7 +1,7 @@
 /**
- * Why a sign-in step did not finish, as the auth pages show it. The literals are the web app's
- * (`web/src/auth/flows.ts`, `desktop-handoff.ts`, `lib/failure-message.ts`), so its
- * classified failures pass through `AuthFlows` unchanged.
+ * Why a sign-in step did not finish, as the auth pages show it. The web app's flows
+ * (`web/src/auth/flows.ts`, `desktop-handoff.ts`) fail with these same reasons, so they pass
+ * through `AuthFlows` unchanged.
  */
 import { Match, Schema } from "effect"
 import { CommonReason, type FailureMessage, toFailureMessage } from "../../lib/failure-message"
@@ -30,7 +30,8 @@ export type SignInFailure = typeof SignInFailure.Type
 
 /**
  * The desktop handoff's failures. `Expired`: the attempt is gone or used. `NeedsSignIn`: this browser
- * has no session. `SignInAgain`: the session predates the attempt, so a fresh sign-in here fixes it.
+ * has no session. `SignInAgain`: the session predates the attempt, so a fresh sign-in here fixes it
+ * (the apps ask for one with `browserSession: "reauthenticate"`).
  */
 export const HandoffFailure = Schema.Union([
 	Schema.Literals(["Expired", "NeedsSignIn", "SignInAgain"]),

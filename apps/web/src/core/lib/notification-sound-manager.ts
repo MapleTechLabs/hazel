@@ -83,10 +83,6 @@ export class NotificationSoundManager {
 		}
 	}
 
-	getIsPrimed(): boolean {
-		return this.isPrimed
-	}
-
 	async playSound(params: PlaySoundParams): Promise<NotificationSoundResult> {
 		if (!this.audioElement || !this.isPrimed || !this.dependencies) {
 			return {
