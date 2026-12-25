@@ -10,6 +10,7 @@ import {
 	serverFromEnv,
 } from "./src/core/config/discovery.ts"
 import { configDefaults, defineConfig } from "vitest/config"
+import { maxWorkers } from "../../scripts/vitest-workers.ts"
 
 /** The desktop app's version (apps/desktop's tauri.conf.json is the single source of truth). */
 const appVersion: string = JSON.parse(
@@ -234,5 +235,5 @@ export default defineConfig({
 		__APP_VERSION__: JSON.stringify(appVersion),
 	},
 	// `*.browser.test.ts` need a real browser's editing: `vitest.browser.config.ts`.
-	test: { exclude: [...configDefaults.exclude, "**/*.browser.test.ts"] },
+	test: { maxWorkers, exclude: [...configDefaults.exclude, "**/*.browser.test.ts"] },
 })

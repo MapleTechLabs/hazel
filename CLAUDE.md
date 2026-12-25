@@ -64,7 +64,7 @@ Local dev is `bun run alchemy:dev` (alias `bun run dev`): it runs every Worker i
 - `bun run typecheck` - Run TypeScript typechecking across all packages. Every `typecheck` script runs `effect-tsgo tsrs` (`@effect/tsgo`'s Effect-patched build of tsrs, the Rust port of the TypeScript 7 compiler; the root `tsrs` devDependency pins its version, which must be one the installed `@effect/tsgo` lists as supported), so Effect diagnostics at error or warning severity fail it, in CI too; they are configured in the root `tsconfig.base.json`, which every package tsconfig extends. Silence a false positive with `// @effect-diagnostics-next-line <rule>:off` and a comment saying why
 - `bun run format` - Format code using Oxc (includes linting and auto-fixes)
 - `bun run test` - Run tests in watch mode using Vitest
-- `bun run test:once` - Run all tests once
+- `bun run test:once` - Run all tests once. Local runs use a quarter of the cores (`scripts/vitest-workers.ts`); `--maxWorkers=<n>` overrides it
 - `bun run test:coverage` - Run tests with coverage report
 
 ### Web App (apps/web)
