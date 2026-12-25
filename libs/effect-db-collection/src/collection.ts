@@ -858,7 +858,10 @@ const sourceSetOf = (sources: ReadonlyArray<SourceKey> | SourceSet): SourceSet =
  * its sources' rows at hand. Then it is stopped, and the collection syncs without storage until the
  * next load: its rows show, and neither they nor their seq are stored.
  *
- * Nothing is given up before the sources answered: until then storage has the only rows there are.
+ * A restore still running is not given up before the sources answered themselves: rows kept from an
+ * earlier load can show for them by then, but storage may hold more. One that failed has nothing
+ * more to give, so the kept rows are enough to go on with: waiting for the sources would leave the
+ * collection loading for as long as the user is offline.
  */
 function syncPersisted<T extends object, TKey extends string | number>(
 	params: SyncParams<T, TKey>,
@@ -889,10 +892,14 @@ function syncPersisted<T extends object, TKey extends string | number>(
 		mirror.onStorage = undefined
 		held?.release()
 	}
-	/** The sources are known, and each of them answered. */
+	/** The sources are known, and each of them answered: its own snapshot is in, or it stopped. */
 	const haveAnswered = () => {
 		const current = set.get()
-		return current !== undefined && hub.isSettled(current)
+		return current !== undefined && hub.isDelivered(current)
+	}
+	const stopGrace = () => {
+		cancel(grace)
+		grace = undefined
 	}
 	const goOnWithoutStorage = () => {
 		if (!watching) return
@@ -926,24 +933,23 @@ function syncPersisted<T extends object, TKey extends string | number>(
 				check()
 			})
 		}
-		if (!haveAnswered()) {
-			// The set changed (an org joined, a sign-out): storage has the only rows of what is new in it.
-			cancel(grace)
-			grace = undefined
+		if (mirror.storage === "failed") {
+			const current = set.get()
+			if (current !== undefined && hub.isSettled(current)) goOnWithoutStorage()
 			return
 		}
-		if (mirror.storage === "failed") goOnWithoutStorage()
-		else {
-			grace ??= after(hub.runtime, graceMs, () => {
-				grace = undefined
-				if (haveAnswered()) goOnWithoutStorage()
-			})
-		}
+		if (!haveAnswered()) return stopGrace()
+		grace ??= after(hub.runtime, graceMs, () => {
+			grace = undefined
+			if (haveAnswered()) goOnWithoutStorage()
+		})
 	}
 
 	mirror.storage = "restoring"
 	const unsubscribeSet = set.subscribe(() => {
 		if (held !== undefined && watching) hold()
+		// Another set (an org joined or left, a sign-out) gets the whole grace.
+		stopGrace()
 		check()
 	})
 	const unsubscribeStatus = hub.subscribeStatus(check)

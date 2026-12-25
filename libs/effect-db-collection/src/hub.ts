@@ -248,6 +248,18 @@ export class SyncHub {
 		return true
 	}
 
+	/**
+	 * Like {@link isSettled}, but every one of `sources` answered itself
+	 * ({@link SyncConnection.isDelivered}): rows kept from an earlier load do not count.
+	 */
+	isDelivered(sources: Iterable<SourceKey>): boolean {
+		if (this.closed) return true
+		for (const source of sources) {
+			if (this.entries.get(source)?.connection.isDelivered !== true) return false
+		}
+		return true
+	}
+
 	connectionOf(source: SourceKey): SyncConnection | undefined {
 		return this.entries.get(source)?.connection
 	}

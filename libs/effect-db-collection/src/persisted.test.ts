@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync, type SQLInputValue } from "node:sqlite"
+import { SyncSeq } from "@hazel/domain/sync"
 import {
 	type BrowserWASQLiteDatabase,
 	createBrowserWASQLitePersistence,
@@ -13,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { createEffectCollection, type DoCollectionConfig, sourceSet } from "./collection"
 import { SyncHub } from "./hub"
 import { silentServices } from "./runtime"
+import type { SourceSnapshotStore } from "./snapshot"
 import { fakeSockets } from "./testing/fake-websocket"
 import type { SourceKey } from "./types"
 
@@ -56,7 +58,8 @@ const nodeDatabase = (
  * One page load: a hub, and a persisted `users` collection over `sources` on the file at `path`;
  * `unpersisted` adds a `channels` collection over the same sources that keeps nothing. `open` wraps
  * the file's handle, `resumeTimeoutMs` is how long a source waits for the restore before it opens,
- * and `config` adds to the `users` collection's. `errors` are the errors logged.
+ * and `config` adds to the `users` collection's. `snapshots` keeps the sources' last states.
+ * `errors` are the errors logged.
  */
 const session = (
 	path: string,
@@ -66,6 +69,7 @@ const session = (
 		database,
 	resumeTimeoutMs = 3000,
 	config: Partial<DoCollectionConfig<typeof User.Type>> = {},
+	snapshots?: SourceSnapshotStore,
 ) => {
 	const sockets = fakeSockets()
 	const errors: Array<string> = []
@@ -80,6 +84,7 @@ const session = (
 		releaseGraceMs: 0,
 		services: Context.make(Logger.CurrentLoggers, new Set([logger])),
 		resumeTimeoutMs,
+		...(snapshots === undefined ? {} : { snapshots }),
 	})
 	const database = open(nodeDatabase(path))
 	const collection = createEffectCollection(
@@ -356,16 +361,79 @@ describe("persisted collections", () => {
 			expect(load.errors).toEqual([])
 		})
 
-		/** A load over `sources` whose restore waits for `letGo`, with a grace of 50 ms. */
-		const slowLoad = async (sources: ReturnType<typeof sourceSet>) => {
+		/** Keeps u2 of every source from an earlier load, which shows before the source answers. */
+		const keptState: SourceSnapshotStore = {
+			keeps: () => true,
+			keepsTable: () => true,
+			read: async () => ({
+				seq: SyncSeq.make(5),
+				tables: { users: [{ id: "u2", name: "Bo" }] },
+				windows: [],
+			}),
+			write: async () => {},
+			remove: async () => {},
+		}
+
+		it("keeps the storage of a slow restore while a source only shows its kept state", async () => {
+			const { load, path, letGo } = await slowLoad(sourceSet(["org:a"]), 50, keptState)
+			const ready = load.collection.preload()
+			const { socket } = await helloOf(load, "org:a")
+			await new Promise((resolve) => setTimeout(resolve, 300))
+			expect(load.errors).toEqual([])
+			letGo()
+			await ready
+			expect(names(load.collection)).toEqual({ u1: "Ada", u2: "Bo" })
+			// The source answers at last, and storage is still there to keep it.
+			socket.snapshot(9, { users: [{ id: "u3", name: "Cy" }] })
+			await vi.waitFor(() => expect(names(load.collection)).toEqual({ u3: "Cy" }))
+			await seqsStored()
+			await load.unload()
+			const next = session(path, ["org:a"])
+			await next.collection.preload()
+			expect(names(next.collection)).toEqual({ u3: "Cy" })
+			expect((await helloOf(next, "org:a")).hello).toMatchObject({ since: 9 })
+		})
+
+		it("shows a source's kept state when the restore failed and the source does not answer", async () => {
+			const path = await stored()
+			const failing = statementsAfter(isScan, () => Promise.reject(new Error("disk I/O error")))
+			const load = session(path, ["org:a"], false, failing, 20, {}, keptState)
+			await load.collection.preload()
+			expect(load.collection.status).toBe("ready")
+			expect(names(load.collection)).toEqual({ u2: "Bo" })
+		})
+
+		it("gives another set of answered sources the whole grace", async () => {
+			const sources = sourceSet(["org:a", "org:b"])
+			const { load, letGo } = await slowLoad(sources, 1000)
+			const ready = load.collection.preload()
+			;(await load.socket("org:a")).snapshot(9, { users: [{ id: "u2", name: "Bo" }] })
+			;(await load.socket("org:b")).snapshot(9, { users: [{ id: "u3", name: "Cy" }] })
+			await new Promise((resolve) => setTimeout(resolve, 700))
+			sources.set(["org:a"])
+			// Past the first set's grace, within the second's.
+			await new Promise((resolve) => setTimeout(resolve, 600))
+			expect(load.errors).toEqual([])
+			letGo()
+			await ready
+			await vi.waitFor(() => expect(names(load.collection)).toEqual({ u2: "Bo" }))
+			expect(load.errors).toEqual([])
+		})
+
+		/** A load over `sources` whose restore waits for `letGo`, with a grace of `restoreGraceMs`. */
+		const slowLoad = async (
+			sources: ReturnType<typeof sourceSet>,
+			restoreGraceMs = 50,
+			snapshots?: SourceSnapshotStore,
+		) => {
 			const path = await stored()
 			let letGo = () => {}
 			const held = new Promise<void>((resolve) => {
 				letGo = resolve
 			})
 			const slow = statementsAfter(isScan, () => held)
-			const load = session(path, [], false, slow, 20, { restoreGraceMs: 50, sources })
-			return { load, letGo: () => letGo() }
+			const load = session(path, [], false, slow, 20, { restoreGraceMs, sources }, snapshots)
+			return { load, path, letGo: () => letGo() }
 		}
 
 		it("keeps last session's rows when a source that has not answered joins during the grace", async () => {
