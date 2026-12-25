@@ -580,6 +580,44 @@ describe("synced object", () => {
 	)
 
 	it.effect(
+		"deliverSoon with nothing queued does no work; a row queued after commit still goes out",
+		() => {
+			const storage = makeFakeStorage()
+			storage.db.exec(TOY_DDL)
+			const r = recorder()
+			let schedules = 0
+			const object = makeSyncedObject({
+				storage,
+				state: makeFakeState(),
+				source: makeToySource(makeToyControls()),
+				deliver: r.deliver,
+				deadlines: Effect.sync(() => {
+					schedules++
+					return []
+				}),
+			})
+			return Effect.gen(function* () {
+				storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p1', 'One')`)
+				yield* object.commit
+				expect(schedules).toBe(1)
+				yield* object.deliverSoon
+				expect(schedules).toBe(1)
+
+				// Another write's row, queued between this caller's commit and its delivery.
+				yield* object.commit
+				yield* enqueue({ id: "late", target: "A", kind: "k", payload: null })
+				yield* object.deliverSoon
+				expect(r.delivered).toEqual(["late"])
+
+				// A write nobody flushed is flushed here too.
+				storage.db.exec(`INSERT INTO projects (id, name) VALUES ('p2', 'Two')`)
+				yield* object.deliverSoon
+				expect(object.sync.flushedSeq()).toBe(object.sync.headSeq())
+			}).pipe(Effect.provide(sqliteClientLayer(storage)))
+		},
+	)
+
+	it.effect(
 		"drainUntilQuiet: rows added while a drain runs go out in that drain, never waiting on it",
 		() => {
 			const t = setup()
