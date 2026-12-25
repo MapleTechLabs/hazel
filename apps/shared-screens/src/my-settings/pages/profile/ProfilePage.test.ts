@@ -137,4 +137,20 @@ describe("crop geometry", () => {
 			size: 500,
 		})
 	})
+
+	test("a picture under 50px keeps its square inside it", () => {
+		const image = { width: 40, height: 30 }
+		const start = calculateInitialCrop(image.width, image.height)
+		expect(start).toEqual({ x: 5, y: 0, size: 30 })
+		expect(dragTo(image, { mode: "move", startX: 0, startY: 0, startCrop: start }, 100, 0)).toEqual({
+			x: 10,
+			y: 0,
+			size: 30,
+		})
+		for (const mode of ["resize-nw", "resize-ne", "resize-sw", "resize-se"] as const)
+			for (const travel of [-20, 20])
+				expect(
+					dragTo(image, { mode, startX: 0, startY: 0, startCrop: start }, travel, travel).size,
+				).toBe(30)
+	})
 })

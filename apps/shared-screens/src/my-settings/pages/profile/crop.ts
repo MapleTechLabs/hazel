@@ -35,9 +35,9 @@ export const calculateInitialCrop = (imageWidth: number, imageHeight: number): C
 	}
 }
 
-/** Keeps the square within the image, at least 50px and at most the image's shorter side. */
+/** Keeps the square within the image: at least 50px, but never more than the image's shorter side. */
 const clampCropRect = (rect: CropRect, imageWidth: number, imageHeight: number): CropRect => {
-	const size = Math.max(MIN_SIZE, Math.min(rect.size, Math.min(imageWidth, imageHeight)))
+	const size = Math.min(Math.max(MIN_SIZE, rect.size), imageWidth, imageHeight)
 	return {
 		x: Math.max(0, Math.min(rect.x, imageWidth - size)),
 		y: Math.max(0, Math.min(rect.y, imageHeight - size)),
