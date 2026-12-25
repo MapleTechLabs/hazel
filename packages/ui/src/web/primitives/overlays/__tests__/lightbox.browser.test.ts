@@ -174,7 +174,8 @@ describe.runIf(inBrowser)("ts:lightbox in a real browser", () => {
 		expect(Math.abs(at.top + at.height / 2 - (from.top + from.height / 2))).toBeLessThan(2)
 		expect(getComputedStyle(activeMedia()!).clipPath).toMatch(/^inset\(/)
 		grow.play()
-		await sleep(450)
+		// It runs from its first drawn frame, which a busy machine draws late.
+		await waitFor(() => grow.playState === "finished", 10_000)
 		expect(activeMedia()!.getAnimations()).toHaveLength(0)
 		expect(counter()).toBe("2 of 3")
 		expect(stage().hasAttribute("data-shown")).toBe(true)

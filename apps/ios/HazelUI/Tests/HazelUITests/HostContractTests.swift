@@ -369,7 +369,7 @@ final class HostContractTests: XCTestCase {
         let direct = try XCTUnwrap(items.first as? UIAction)
         // The menu does nothing until the viewer has opened, which takes as long as the machine needs.
         for _ in 0..<1000 where controller.phase != .open { try await Task.sleep(for: .milliseconds(10)) }
-        XCTAssertEqual(controller.phase, .open)
+        XCTAssertEqual(controller.phase, .open, "The viewer did not finish opening")
         button.sendAction(direct)
         XCTAssertEqual(actions, ["copy"])
         XCTAssertTrue(changes.isEmpty, "an action must not change the page")
