@@ -31,7 +31,12 @@ export const Embed = Schema.Struct({
 export type Embed = typeof Embed.Type
 
 /** A small label after the author (`APP`, `Customer`, `via Maple`). */
-export const AuthorBadge = Schema.Struct({ label: Schema.String, tone: BadgeTone })
+export const AuthorBadge = Schema.Struct({
+	label: Schema.String,
+	tone: BadgeTone,
+	/** Why the author has it, as the web's tooltip. */
+	hint: Schema.optional(Schema.String),
+})
 export type AuthorBadge = typeof AuthorBadge.Type
 
 export const ThreadSummary = Schema.Struct({
