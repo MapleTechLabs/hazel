@@ -609,17 +609,38 @@ enum Snapshot {
         return drawn ? (width, height, bytes) : nil
     }
 
+    /// Pixels with a channel past the tolerance, and the largest channel delta. The tests build without
+    /// optimization, where reading every channel through `Array` costs more than drawing the case, so
+    /// equal images are settled by `memcmp` and equal pixels by one 32-bit comparison.
+    static func difference(_ a: [UInt8], _ b: [UInt8]) -> (differing: Int, maxDelta: Int) {
+        a.withUnsafeBytes { a in
+            b.withUnsafeBytes { b in
+                guard let left = a.baseAddress, let right = b.baseAddress,
+                      memcmp(left, right, a.count) != 0 else { return (0, 0) }
+                let leftPixels = left.assumingMemoryBound(to: UInt32.self)
+                let rightPixels = right.assumingMemoryBound(to: UInt32.self)
+                var differing = 0, maxDelta = 0
+                var pixel = 0
+                let count = a.count / 4
+                while pixel < count {
+                    if leftPixels[pixel] != rightPixels[pixel] {
+                        var delta = 0
+                        for c in 0..<4 { delta = max(delta, abs(Int(a[pixel * 4 + c]) - Int(b[pixel * 4 + c]))) }
+                        maxDelta = max(maxDelta, delta)
+                        if delta > SnapshotTests.channelTolerance { differing += 1 }
+                    }
+                    pixel += 1
+                }
+                return (differing, maxDelta)
+            }
+        }
+    }
+
     /// Nil when within tolerance, else what differs.
     static func compare(_ expected: Data, _ actual: Data) -> String? {
         guard let a = pixels(expected), let b = pixels(actual) else { return "could not decode a PNG" }
         guard a.width == b.width, a.height == b.height else { return "size \(b.width)x\(b.height), expected \(a.width)x\(a.height)" }
-        var differing = 0, maxDelta = 0
-        for i in stride(from: 0, to: a.bytes.count, by: 4) {
-            var delta = 0
-            for c in 0..<4 { delta = max(delta, abs(Int(a.bytes[i + c]) - Int(b.bytes[i + c]))) }
-            maxDelta = max(maxDelta, delta)
-            if delta > SnapshotTests.channelTolerance { differing += 1 }
-        }
+        let (differing, maxDelta) = difference(a.bytes, b.bytes)
         let ratio = Double(differing) / Double(a.width * a.height)
         return ratio <= SnapshotTests.pixelTolerance ? nil : String(format: "%.3f%% of pixels differ (max delta %d)", ratio * 100, maxDelta)
     }
