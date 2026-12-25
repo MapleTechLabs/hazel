@@ -5,7 +5,7 @@
  * does. Runs in Vitest's browser mode only; `vitest run` under Node skips it.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
-import type { Primitive } from "../../define.ts"
+import type { Plain, Primitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
@@ -84,12 +84,13 @@ describe.runIf(inBrowser)("item badge on hover", () => {
 		expect(getComputedStyle(badge).translate).toBe("none")
 		expect(getComputedStyle(badge).transitionProperty).toContain("translate")
 		expect(getComputedStyle(badge).transitionDuration).toBe("0.15s")
+		// Heard, not looked up afterwards: on a slow machine the slide is over before `hover` returns.
+		const ran: Array<string> = []
+		badge.addEventListener("transitionrun", (event) => ran.push(event.propertyName))
 		await hover(badge.closest('[data-ts="item"]')!)
-		// Running: the badge's own transition, not a jump.
-		expect(badge.getAnimations().map((a) => (a as CSSTransition).transitionProperty)).toContain(
-			"translate",
-		)
 		await new Promise((resolve) => setTimeout(resolve, 250))
+		// The badge's own transition, not a jump.
+		expect(ran).toContain("translate")
 		expect(getComputedStyle(badge).translate).toBe("-24px")
 	})
 
@@ -126,6 +127,39 @@ describe.runIf(inBrowser)("item trailing on hover", () => {
 	})
 })
 
+describe.runIf(inBrowser)("a row in two states at once", () => {
+	const row = (props: Readonly<Record<string, Plain>>) => {
+		const made = create()
+		made.set("title", "Grace Hopper")
+		for (const [name, value] of Object.entries(props)) made.set(name, value)
+		inList(made)
+		return made.outer
+	}
+	/** The colour a theme token has here, as computed styles write it. */
+	const color = (token: string) => {
+		const node = document.createElement("span")
+		node.style.color = `var(--ts-color-${token})`
+		document.body.append(node)
+		return getComputedStyle(node).color
+	}
+
+	it("names an unread conversation in semibold, heavier than a read one or an unread channel", () => {
+		const weight = (props: Readonly<Record<string, Plain>>) =>
+			getComputedStyle(row(props).querySelector('[data-ts-part="title"]')!).fontWeight
+		expect(weight({ leadingSize: "conversation", emphasized: true })).toBe("600")
+		expect(weight({ leadingSize: "conversation" })).toBe("500")
+		expect(weight({ emphasized: true })).toBe("500")
+	})
+
+	it("draws the selected navigation row in the sidebar's accent, not the plain selection", () => {
+		const fill = (props: Readonly<Record<string, Plain>>) =>
+			getComputedStyle(row(props).querySelector('[data-ts-part="control"]')!).backgroundColor
+		expect(color("sidebar-accent")).not.toBe(color("wash-strong"))
+		expect(fill({ appearance: "nav", selected: true })).toBe(color("sidebar-accent"))
+		expect(fill({ selected: true })).toBe(color("wash-strong"))
+	})
+})
+
 describe.runIf(inBrowser)("a nested item", () => {
 	it("is indented and ends where its list does, so nothing at its end is cut off", () => {
 		const made = create()
@@ -142,5 +176,41 @@ describe.runIf(inBrowser)("a nested item", () => {
 		const row = control.getBoundingClientRect()
 		expect(row.left - list.left).toBe(26)
 		expect(row.right).toBe(list.right)
+	})
+})
+
+describe.runIf(inBrowser)("a row's leading slot", () => {
+	it("keeps its icon at the icon size, not the row's width", () => {
+		const made = create()
+		made.set("title", "general")
+		const icon = document.createElement("span")
+		icon.style.cssText = "display: block; width: 100%; height: 100%"
+		const slot = addSlot(made, "leading", icon)
+		// As the host makes it: the slot primitive's own node, which Tessera's base sheet styles too.
+		slot.dataset.ts = "slot"
+		inList(made)
+		const size = matchMedia("(width >= 48rem)").matches ? 16 : 20
+		const box = icon.getBoundingClientRect()
+		expect([box.width, box.height]).toEqual([size, size])
+	})
+})
+
+describe.runIf(inBrowser)("a root's typeface", () => {
+	const typeface = (role: string) => {
+		const node = document.createElement("span")
+		node.dataset.ts = "text"
+		node.dataset.role = role
+		document.body.append(node)
+		return getComputedStyle(node).fontFamily
+	}
+
+	it("is the theme's, not the page's, and a role that names one keeps its own", () => {
+		document.body.style.fontFamily = "serif"
+		try {
+			expect(typeface("body")).toContain("Inter")
+			expect(typeface("code")).toContain("monospace")
+		} finally {
+			document.body.style.fontFamily = ""
+		}
 	})
 })

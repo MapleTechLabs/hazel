@@ -367,7 +367,9 @@ final class HostContractTests: XCTestCase {
         let button = try XCTUnwrap(find(controller.view))
         let items = try XCTUnwrap(button.menu?.children)
         let direct = try XCTUnwrap(items.first as? UIAction)
-        try await Task.sleep(for: .milliseconds(700))
+        // The menu does nothing until the viewer has opened, which takes as long as the machine needs.
+        for _ in 0..<1000 where controller.phase != .open { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(controller.phase, .open)
         button.sendAction(direct)
         XCTAssertEqual(actions, ["copy"])
         XCTAssertTrue(changes.isEmpty, "an action must not change the page")
@@ -736,6 +738,18 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(replies,[false])
     }
 
+    /// Waits until ten short waits in a row end on time, for at most a minute.
+    private func mainThreadKeepsUp() async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(60)
+        var onTime = 0
+        while onTime < 10, clock.now < deadline {
+            let started = clock.now
+            try await Task.sleep(for: .milliseconds(20))
+            onTime = clock.now - started < .milliseconds(100) ? onTime + 1 : 0
+        }
+    }
+
     func testSelectionReceiptNamesTheActualResponder() async throws {
         let tree = Tree()
         try tree.apply(Batch(seq: 1, ops: [
@@ -752,13 +766,20 @@ final class HostContractTests: XCTestCase {
         }
         try await Task.sleep(for: .milliseconds(150))
         let editor = try XCTUnwrap(field(controller.view))
+        // The simulator's first keyboard can hold the main thread for longer than a command may take
+        // (`Tree.commandTimeout`), so it comes up once before the commands. They still start unfocused.
+        XCTAssertTrue(editor.becomeFirstResponder())
+        try await mainThreadKeepsUp()
+        XCTAssertTrue(editor.resignFirstResponder())
+        try await mainThreadKeepsUp()
+        XCTAssertFalse(editor.isFirstResponder)
         var reports = [Bool]()
         tree.outbound = { message in
-            if case let .reply(request, success, _) = message {
+            if case let .reply(request, success, result) = message {
                 reports.append(success)
                 if request == 7 {
                     XCTAssertTrue(editor.isFirstResponder)
-                    XCTAssertTrue(success, "Responder should confirm a valid UTF-16 range")
+                    XCTAssertTrue(success, "Responder should confirm a valid UTF-16 range: \(result)")
                 }
                 if request == 7 && success {
                     XCTAssertTrue(editor.isFirstResponder)

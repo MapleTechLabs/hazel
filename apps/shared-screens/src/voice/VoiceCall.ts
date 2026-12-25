@@ -167,6 +167,8 @@ export const VoiceCallProps = Schema.Struct({
 	/** The app's sound settings: off plays no cue, the volume scales them. */
 	soundEnabled: Schema.Boolean,
 	soundVolume: Schema.Finite,
+	/** Where the app is, as the full view's `routeKey`: the page the view opens over. */
+	routeKey: Schema.String,
 })
 export type VoiceCallProps = typeof VoiceCallProps.Type
 
@@ -188,6 +190,7 @@ export const initialModel: VoiceCallModel = {
 	isMuted: false,
 	isDeafened: false,
 	isStageOpen: false,
+	stageRoute: null,
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
@@ -230,6 +233,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			enabled || next.call === null ? next : { ...next, call: { ...next.call, stats: null } }
 		return { model: cleared, commands: send(VoiceControl.cases.SetSampling.make({ enabled })) }
 	}
+	const opened = (): Next => sampled({ ...model, isStageOpen: true, stageRoute: props.routeKey })
 	const join = (target: { channelId: ChannelId; name: string }): Next => {
 		const next = model.sessions + 1
 		return {
@@ -294,9 +298,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		}),
 		RequestedJoin: (target) =>
 			// Asked for the call it is already in: show it.
-			call !== null && call.channelId === target.channelId
-				? sampled({ ...model, isStageOpen: true })
-				: join(target),
+			call !== null && call.channelId === target.channelId ? opened() : join(target),
 		SucceededCredentials: ({ session: id, credentials }) =>
 			call?.session !== id
 				? unchanged
@@ -483,12 +485,15 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 						),
 					},
 		RequestedStage: ({ channelId }) =>
-			call === null || call.channelId !== channelId
-				? unchanged
-				: sampled({ ...model, isStageOpen: true }),
-		OpenedStage: () => (call === null ? unchanged : sampled({ ...model, isStageOpen: true })),
+			call === null || call.channelId !== channelId ? unchanged : opened(),
+		OpenedStage: () => (call === null ? unchanged : opened()),
 		// Asked of a view that is not open (Escape with the call minimised): nothing changes.
 		ClosedStage: () => (model.isStageOpen ? sampled({ ...model, isStageOpen: false }) : unchanged),
+		// Told a moment after the page changed: a view opened on the new page since then stays.
+		LeftPage: () =>
+			model.isStageOpen && model.stageRoute !== props.routeKey
+				? sampled({ ...model, isStageOpen: false })
+				: unchanged,
 		ChangedDemand: ({ statsFor }) => sampled({ ...model, statsFor }),
 		ChangedPeerVolume: ({ peerId, volume }) =>
 			// Moving the slider is asking to hear them: it lifts a mute.
@@ -590,6 +595,7 @@ export const VoiceCall = Tessera.component({
 			"PressedScreenShare",
 			"OpenedStage",
 			"ClosedStage",
+			"LeftPage",
 			"ChangedPeerVolume",
 			"ToggledPeerMute",
 			"PickedInput",

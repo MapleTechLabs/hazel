@@ -229,7 +229,7 @@ const Fixture = Html.component({
 	view: (h, model) =>
 		VoiceCall(h, {
 			key: "voice",
-			props: { orgSlug: "hazel", soundEnabled: false, soundVolume: 0 },
+			props: { orgSlug: "hazel", soundEnabled: false, soundVolume: 0, routeKey: model.route },
 			view: (() =>
 				h.props.phone
 					? // A phone's shell: its column, and the call's full view over the whole screen

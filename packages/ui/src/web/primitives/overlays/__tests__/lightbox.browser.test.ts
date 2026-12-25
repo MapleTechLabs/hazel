@@ -189,11 +189,17 @@ describe.runIf(inBrowser)("ts:lightbox in a real browser", () => {
 	it("zooms with the buttons and the keys", async () => {
 		expect(tool("Zoom out").getAttribute("aria-disabled")).toBe("true")
 		tool("Zoom in").click()
-		await sleep(400)
+		await waitFor(
+			() => Math.abs(scaleOf(activeZoom()) - 2) < 0.05 && stage().hasAttribute("data-zoomed"),
+			10_000,
+		)
 		expect(scaleOf(activeZoom())).toBeCloseTo(2, 1)
 		expect(stage().hasAttribute("data-zoomed")).toBe(true)
 		press("0")
-		await sleep(400)
+		await waitFor(
+			() => Math.abs(scaleOf(activeZoom()) - 1) < 0.005 && !stage().hasAttribute("data-zoomed"),
+			10_000,
+		)
 		expect(scaleOf(activeZoom())).toBeCloseTo(1, 2)
 		expect(stage().hasAttribute("data-zoomed")).toBe(false)
 	})

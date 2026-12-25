@@ -602,10 +602,11 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			return h.screen.surface("page").children(h.progress.appearance("spinner"))
 		const { install } = h.props
 		// The call's full view, over everything; it steps aside when the app goes somewhere else.
+		const routeKey = `${model.tab}:${model.stacks[model.tab].at(-1) ?? ""}`
 		const callSheet = PhoneCallSheet(h, {
 			key: "call",
 			props: {
-				routeKey: `${model.tab}:${model.stacks[model.tab].at(-1) ?? ""}`,
+				routeKey,
 				nowMs: model.nowMs,
 				cdnUrl: install.cdnUrl,
 				linkPreviewUrl: install.linkPreviewUrl,
@@ -757,6 +758,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				orgSlug: session.orgSlug ?? "",
 				soundEnabled: soundSettings.enabled,
 				soundVolume: soundSettings.volume,
+				routeKey,
 			},
 			view: shell,
 		})

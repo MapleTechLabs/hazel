@@ -176,3 +176,18 @@ describe.runIf(inBrowser)("statTile", () => {
 		expect(getComputedStyle(arrow).rotate).toBe("180deg")
 	})
 })
+
+describe.runIf(inBrowser)("badge appearance", () => {
+	it("draws an outline without a fill, unlike the default", () => {
+		const fill = (props: Readonly<Record<string, Plain>>) =>
+			getComputedStyle(mount("badge", { label: "Beta", ...props }).node).backgroundColor
+		expect(fill({ appearance: "outline" })).toBe("rgba(0, 0, 0, 0)")
+		expect(fill({})).not.toBe("rgba(0, 0, 0, 0)")
+	})
+
+	it("draws a large outline as a bordered box", () => {
+		const { node } = mount("badge", { label: "Hazel", appearance: "outline", size: "large" })
+		expect(getComputedStyle(node).borderTopWidth).toBe("1px")
+		expect(getComputedStyle(node).boxShadow).toBe("none")
+	})
+})
