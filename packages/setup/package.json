@@ -15,6 +15,7 @@
 		"effect": "catalog:effect"
 	},
 	"devDependencies": {
+		"@alchemy.run/cloudflare": "catalog:alchemy",
 		"@types/bun": "1.4.5",
 		"typescript": "catalog:tooling"
 	}

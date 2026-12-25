@@ -46,6 +46,9 @@ Compatibility a release must keep (the same rules as for prd):
 - A deploy must keep accepting the previous build's RPCs and sync frames: open clients keep the
   build they loaded.
 - Installs may skip releases, so any release must upgrade from any earlier one.
+- An Alchemy upgrade that raises `STATE_STORE_VERSION` ends downgrades past it: older releases cannot
+  use the account's state store. Add the version to `packages/setup/src/customer/state-store.ts`
+  (its test fails until then) and to the guide's table (`upgrades.mdx`), in the same PR.
 
 ## Smoke test
 
