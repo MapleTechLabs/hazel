@@ -5,7 +5,7 @@
  */
 import { GitHub, Slack } from "@hazel/integrations"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { ConfigProvider, Effect, Exit, Layer, Option, Redacted, Schema } from "effect"
+import { ConfigProvider, Effect, Exit, Layer, Option, Redacted, Schema, Tracer } from "effect"
 import { HttpClient, HttpClientResponse, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatSyncInstallations } from "../services/chat-sync/chat-sync-installations"
@@ -594,6 +594,34 @@ describe("webhook relay", () => {
 				Layer.mergeAll(makeDirectory(new Map([["slack:T123", "acme"]])), http, config({})),
 			),
 		).toEqual(Option.none())
+	})
+
+	it("opens spans for a delivery only when the broker is on", async () => {
+		const spansWith = async (env: Record<string, string>) => {
+			const names: Array<string> = []
+			const tracer = Tracer.make({
+				span: (span) => {
+					names.push(span.name)
+					return new Tracer.NativeSpan(span)
+				},
+			})
+			await run(
+				relayToInstance({ provider: "slack", externalId: "T999", rawBody: slackEvent }).pipe(
+					Effect.provideService(Tracer.Tracer, tracer),
+				),
+				Layer.mergeAll(
+					makeDirectory(),
+					Layer.succeed(
+						HttpClient.HttpClient,
+						HttpClient.make(() => Effect.die("must not send")),
+					),
+					config(env),
+				),
+			)
+			return names
+		}
+		expect(await spansWith({})).toEqual([])
+		expect(await spansWith(brokerEnv)).toEqual(["OAuthBroker.loadConfig", "OAuthBroker.relay"])
 	})
 
 	describe("on the instance", () => {

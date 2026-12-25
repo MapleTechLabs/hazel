@@ -230,7 +230,7 @@ const decodeInstallationRef = Schema.decodeUnknownOption(InstallationRef)
  * A verified GitHub delivery for an installation brokered to a customer instance, relayed there
  * (`services/oauth-broker/broker.ts`); `none` when the install handles it itself.
  */
-const relayGitHubDelivery = Effect.fn("GitHubWebhook.relay")(function* (input: {
+const relayGitHubDelivery = Effect.fnUntraced(function* (input: {
 	readonly eventType: string
 	readonly deliveryId: string
 	readonly payload: unknown
