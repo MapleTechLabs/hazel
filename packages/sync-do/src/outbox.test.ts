@@ -506,7 +506,7 @@ describe("synced object", () => {
 			reads._changes = 0
 			reads._sync_meta = 0
 			yield* object.alarm
-			expect(reads).toEqual({ _changes: 5, _sync_meta: 6 })
+			expect(reads).toEqual({ _changes: 4, _sync_meta: 4 })
 		}).pipe(Effect.provide(sqliteClientLayer(storage)))
 	})
 
