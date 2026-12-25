@@ -137,6 +137,10 @@ export const GitHubSubscriptionRpcLive = GitHubSubscriptionRpcs.toLayer(
 								branchFilter: payload.branchFilter,
 								isEnabled: payload.isEnabled,
 							})
+							// Deleted since the caller loaded it.
+							if (updatedSubscription === undefined) {
+								return yield* new GitHubSubscriptionNotFoundError({ subscriptionId: id })
+							}
 
 							const txid = yield* generateTransactionId()
 
