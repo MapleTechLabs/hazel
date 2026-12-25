@@ -69,10 +69,16 @@ export interface BrokerConfig {
  */
 const wholeBytesOf = (key: string) => (key.length % 4 === 1 ? key.slice(0, -1) : key)
 
+/** Whether this install is the broker, for callers that ask on every webhook: no span. */
+export const brokerEnabled = Config.Boolean("OAUTH_BROKER_ENABLED").pipe(
+	Config.withDefault(false),
+	// Invariant: a malformed setting is a misconfigured deploy, so a defect.
+	Effect.orDie,
+)
+
 /** The broker's configuration on Hazel's own install, or none when it is off. */
 export const loadBrokerConfig = Effect.gen(function* () {
-	const enabled = yield* Config.Boolean("OAUTH_BROKER_ENABLED").pipe(Config.withDefault(false))
-	if (!enabled) return Option.none<BrokerConfig>()
+	if (!(yield* brokerEnabled)) return Option.none<BrokerConfig>()
 	const raw = yield* Config.all({
 		instances: Config.Redacted("OAUTH_BROKER_INSTANCES").pipe(Config.option),
 		stateKey: Config.Redacted("OAUTH_BROKER_STATE_KEY").pipe(Config.option),

@@ -24,7 +24,13 @@ import { OAuthHttpClient } from "../oauth/oauth-http-client"
 import { OAuthProviderRegistry } from "../oauth/oauth-provider-registry"
 import { loadProviderConfig, type OAuthTokens } from "../oauth/provider-config"
 import { BROKER_HEADERS, type BrokeredTokens, type ConnectData } from "./protocol"
-import { type BrokerConfig, type BrokeredProvider, type BrokerInstance, loadBrokerConfig } from "./config"
+import {
+	type BrokerConfig,
+	type BrokeredProvider,
+	brokerEnabled,
+	type BrokerInstance,
+	loadBrokerConfig,
+} from "./config"
 import {
 	currentTimestamp,
 	isFresh,
@@ -422,19 +428,16 @@ export const handleBrokerRefresh = Effect.fn("OAuthBroker.refresh")(
 
 const RELAY_TIMEOUT = Duration.seconds(10)
 
-/**
- * Forwards a verified provider delivery to the instance its installation is routed to, signed
- * with the broker's key. `none` when the broker is off or the installation is not brokered (the
- * install handles it itself); otherwise whether the instance took it.
- */
-export const relayToInstance = Effect.fn("OAuthBroker.relay")(
-	function* (input: {
-		readonly provider: "slack" | "github"
-		readonly externalId: string
-		readonly rawBody: string
-		readonly event?: string
-		readonly delivery?: string
-	}) {
+interface RelayInput {
+	readonly provider: "slack" | "github"
+	readonly externalId: string
+	readonly rawBody: string
+	readonly event?: string
+	readonly delivery?: string
+}
+
+const relay = Effect.fn("OAuthBroker.relay")(
+	function* (input: RelayInput) {
 		const config = yield* loadBrokerConfig
 		if (Option.isNone(config)) return Option.none<boolean>()
 		const route = yield* (yield* Directory).brokerRoute(input.provider, input.externalId)
@@ -493,3 +496,14 @@ export const relayToInstance = Effect.fn("OAuthBroker.relay")(
 		),
 	),
 )
+
+/**
+ * Forwards a verified provider delivery to the instance its installation is routed to, signed
+ * with the broker's key. `none` when the broker is off (every delivery asks, so that opens no span)
+ * or the installation is not brokered (the install handles it itself); otherwise whether the
+ * instance took it.
+ */
+export const relayToInstance = (input: RelayInput) =>
+	Effect.flatMap(brokerEnabled, (enabled) =>
+		enabled ? relay(input) : Effect.succeed(Option.none<boolean>()),
+	)
