@@ -99,7 +99,6 @@ describe("outbox", () => {
 			expect(a1!.next_at).toBeGreaterThanOrEqual(3_750)
 			expect(a1!.next_at).toBeLessThanOrEqual(6_250)
 			// The alarm follows the head, not the (overdue) row behind it.
-			expect(first.nextAt).toBe(a1!.next_at)
 			expect(yield* nextOutboxAlarm).toBe(a1!.next_at)
 
 			// Not due yet: nothing is attempted, a2 still waits.
@@ -114,7 +113,8 @@ describe("outbox", () => {
 			const last = yield* drainOutbox(r.deliver)
 			// The target's queue continues in order within one drain.
 			expect(r.delivered).toEqual(["b1", "a1", "a2"])
-			expect(last.nextAt).toBeUndefined()
+			expect(last).toMatchObject({ delivered: 2 })
+			expect(yield* nextOutboxAlarm).toBeUndefined()
 		}).pipe(Effect.provide(t.layer))
 	})
 
@@ -150,7 +150,7 @@ describe("outbox", () => {
 			expect(r.delivered).toEqual(["b1", "c1"])
 			expect(result.retried).toBe(0)
 			const head = (outboxRows(t.storage)[0] as { next_at: number }).next_at
-			expect(result.nextAt).toBe(head)
+			expect(yield* nextOutboxAlarm).toBe(head)
 			expect(head).toBeGreaterThan(0)
 		}).pipe(Effect.provide(t.layer))
 	})
@@ -192,9 +192,9 @@ describe("outbox", () => {
 			const r = recorder()
 			yield* enqueue({ id: "later", target: "A", kind: "k", payload: null, notBefore: 60_000 })
 			yield* enqueue({ id: "after", target: "A", kind: "k", payload: null })
-			const result = yield* drainOutbox(r.deliver)
+			yield* drainOutbox(r.deliver)
 			expect(r.delivered).toEqual([])
-			expect(result.nextAt).toBe(60_000)
+			expect(yield* nextOutboxAlarm).toBe(60_000)
 			yield* TestClock.adjust(60_000)
 			yield* drainOutbox(r.deliver)
 			expect(r.delivered).toEqual(["later", "after"])
@@ -358,7 +358,8 @@ describe("outbox", () => {
 					return Effect.fail(new OutboxDeliveryError({ message: "gone", retryable: false }))
 				})
 			yield* enqueue({ id: "x1", target: "X", kind: "k", payload: null })
-			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 1, nextAt: undefined })
+			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 1 })
+			expect(yield* nextOutboxAlarm).toBeUndefined()
 			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 0 })
 			expect(calls).toBe(1)
 			expect(outboxRows(t.storage)).toMatchObject([{ id: "x1", status: "dead", last_error: "gone" }])
