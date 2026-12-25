@@ -542,17 +542,23 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 			.finally(() => Deferred.doneUnsafe(this.restored, Effect.void))
 	}
 
-	/** Restores the stored rows' sources (values from `valueOf`); whether it kept every row as stored. */
+	/**
+	 * Restores the stored rows' sources (values from `valueOf`); whether it kept every row as stored.
+	 * Every row is revived before the first is restored: one that throws must leave the mirror as it
+	 * was, or `forgetStorage` would drop what a source showed meanwhile along with the restored rows.
+	 */
 	private restore(
 		rows: ReadonlyArray<SyncPersistenceScannedRow<TKey>>,
 		valueOf: (key: TKey) => T | undefined,
 	): boolean {
 		let keptAll = true
-		for (const { key, metadata } of rows) {
-			const stored = sourcesOfMetadata(metadata)
-			const sources = stored.filter((source) => this.sources.get(source)?.origin !== "delivered")
+		const revived = rows.map(({ key, metadata }) => {
 			const kept = valueOf(key)
 			const value = kept === undefined ? undefined : this.reviveStored(kept)
+			return { key, stored: sourcesOfMetadata(metadata), kept, value }
+		})
+		for (const { key, stored, kept, value } of revived) {
+			const sources = stored.filter((source) => this.sources.get(source)?.origin !== "delivered")
 			// A revived row replaces the one TanStack hydrated, as a changed one would.
 			if (sources.length < stored.length || value === undefined || value !== kept) keptAll = false
 			if (sources.length === 0 || value === undefined) continue

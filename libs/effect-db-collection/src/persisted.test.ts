@@ -258,13 +258,13 @@ describe("persisted collections", () => {
 	})
 
 	describe("storage that cannot be used", () => {
-		/** A load that stored u1 at seq 1, which later loads find. */
-		const stored = async () => {
+		/** A load that stored u1 (and `others`) at seq 1, which later loads find. */
+		const stored = async (others: ReadonlyArray<typeof User.Type> = []) => {
 			const path = tempDatabase()
 			const first = session(path, ["org:a"])
 			first.collection.preload()
-			;(await first.socket("org:a")).snapshot(1, { users: [{ id: "u1", name: "Ada" }] })
-			await vi.waitFor(() => expect(names(first.collection)).toEqual({ u1: "Ada" }))
+			;(await first.socket("org:a")).snapshot(1, { users: [{ id: "u1", name: "Ada" }, ...others] })
+			await vi.waitFor(() => expect(first.collection.size).toBe(1 + others.length))
 			await seqsStored()
 			await first.unload()
 			return path
@@ -400,6 +400,36 @@ describe("persisted collections", () => {
 			const load = session(path, ["org:a"], false, failing, 20, {}, { snapshots: keptState })
 			await load.collection.preload()
 			expect(load.collection.status).toBe("ready")
+			expect(names(load.collection)).toEqual({ u2: "Bo" })
+		})
+
+		it("shows a source's kept state when the restore fails on a later row", async () => {
+			const path = await stored([{ id: "u4", name: "Di" }])
+			let letGo = () => {}
+			const held = new Promise<void>((resolve) => {
+				letGo = resolve
+			})
+			let revived = 0
+			const load = session(
+				path,
+				["org:a"],
+				false,
+				statementsAfter(isScan, () => held),
+				20,
+				{
+					reviveStored: (row) => {
+						if (++revived > 1) throw new Error("not a row of this version")
+						return row
+					},
+				},
+				{ snapshots: keptState },
+			)
+			const ready = load.collection.preload()
+			await load.socket("org:a")
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			letGo()
+			await ready
+			expect(revived).toBe(2)
 			expect(names(load.collection)).toEqual({ u2: "Bo" })
 		})
 
