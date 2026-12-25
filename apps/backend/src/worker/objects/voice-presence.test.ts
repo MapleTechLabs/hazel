@@ -176,8 +176,8 @@ const publishedTo = (objects: TestObjects, org: Org) =>
 	objects.deliveries.filter((delivery) => delivery.startsWith(`org:${org.id} org.setVoiceParticipants`))
 		.length
 
-/** `userId` leaves `org`: every channel they read there loses them. */
-const leaveOrg = (org: Org, userId: UserId) =>
+/** `userId` leaves `org`, or `by` removes them: every channel they read there loses them. */
+const leaveOrg = (org: Org, userId: UserId, by: UserId = userId) =>
 	Effect.gen(function* () {
 		const [membership] = rows<{ id: string }>(
 			org.object,
@@ -190,7 +190,7 @@ const leaveOrg = (org: Org, userId: UserId) =>
 				org.id,
 				"organizationMember.delete",
 				{ id: membership!.id, organizationId: org.id },
-				userId,
+				by,
 			),
 		)
 	})
@@ -263,6 +263,76 @@ const makeDm = (objects: TestObjects, org: Org, as: UserId, with_: UserId) =>
 		return { id, object: yield* objects.get(channelTarget(id)) }
 	})
 
+/** A group DM of `as` and `others`. */
+const makeGroupDm = (objects: TestObjects, org: Org, as: UserId, others: ReadonlyArray<UserId>) =>
+	Effect.gen(function* () {
+		const id = ok(
+			yield* call(
+				org.object,
+				org.id,
+				"channel.createDm",
+				new CreateDmChannelRequest({
+					participantIds: [...others],
+					type: "direct",
+					organizationId: org.id,
+				}),
+				as,
+			),
+		).data.id as ChannelId
+		return { id, object: yield* objects.get(channelTarget(id)) }
+	})
+
+/** `userId`, new to the directory, joins Acme. */
+const joinAcme = (objects: TestObjects, org: Org, userId: UserId, firstName: string) =>
+	Effect.gen(function* () {
+		yield* directoryUser(objects, userId, firstName)
+		ok(yield* call(org.object, org.id, "organization.joinViaPublicInvite", { slug: "acme" }, userId))
+	})
+
+/** `userId` leaves the channel, staying in `org`. */
+const leaveChannel = (org: Org, channelId: ChannelId, userId: UserId) =>
+	Effect.gen(function* () {
+		const [membership] = rows<{ id: string }>(
+			org.object,
+			`SELECT id FROM channel_members WHERE channelId = ? AND userId = ? AND deletedAt IS NULL`,
+			channelId,
+			userId,
+		)
+		ok(
+			yield* call(
+				org.object,
+				org.id,
+				"channelMember.delete",
+				{ id: membership!.id, organizationId: org.id },
+				userId,
+			),
+		)
+	})
+
+const setRole = (org: Org, userId: UserId, role: "admin" | "member", by: UserId) =>
+	Effect.gen(function* () {
+		const [member] = rows<{ id: string }>(
+			org.object,
+			`SELECT id FROM organization_members WHERE userId = ? AND deletedAt IS NULL`,
+			userId,
+		)
+		ok(
+			yield* call(
+				org.object,
+				org.id,
+				"organizationMember.update",
+				{ id: member!.id, organizationId: org.id, role },
+				by,
+			),
+		)
+	})
+
+/** The calls the phone with `token` was told of, in order. */
+const phoneCalls = (objects: TestObjects, token: string = VOIP_TOKEN) =>
+	objects.pushes
+		.filter((push) => push.token === token)
+		.map((push) => push.payload.hazel as { kind: string; startedAt: number; reason?: string })
+
 describe("DM call ringing", () => {
 	it("a DM's call that starts rings the other member once; a channel's never does", () =>
 		run(
@@ -287,6 +357,115 @@ describe("DM call ringing", () => {
 				// A channel's call is joined, not answered.
 				ok(yield* beat(channel, ada))
 				expect(ringsTo(objects, abe)).toBe(1)
+			}),
+		))
+
+	it("rings only those who are still in the DM and the organization", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe, outsider: amy } = yield* makeWorld
+				yield* joinAcme(objects, org, amy, "Amy")
+				const single = yield* makeDm(objects, org, ada, abe)
+				const group = yield* makeGroupDm(objects, org, ada, [abe, amy])
+
+				yield* leaveChannel(org, group.id, amy)
+				ok(yield* beat(group, ada))
+				expect([ringsTo(objects, abe), ringsTo(objects, amy)]).toEqual([1, 0])
+				ok(yield* leave(group, ada))
+
+				yield* leaveOrg(org, abe)
+				ok(yield* beat(single, ada))
+				ok(yield* beat(group, ada))
+				expect([ringsTo(objects, abe), ringsTo(objects, amy)]).toEqual([1, 0])
+
+				// Back in the organization, and rung again.
+				ok(yield* leave(single, ada))
+				ok(yield* call(org.object, org.id, "organization.joinViaPublicInvite", { slug: "acme" }, abe))
+				ok(yield* beat(single, ada))
+				expect(ringsTo(objects, abe)).toBe(2)
+			}),
+		))
+
+	it("someone who left the DM or the organization cannot join its call", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe, outsider: amy } = yield* makeWorld
+				yield* joinAcme(objects, org, amy, "Amy")
+				const dm = yield* makeGroupDm(objects, org, ada, [abe, amy])
+				const join = (as: UserId) => call(dm.object, dm.id, "voice.join", { channelId: dm.id }, as)
+				ok(yield* beat(dm, ada))
+				for (const user of [abe, amy]) {
+					ok(yield* join(user))
+					ok(yield* beat(dm, user, { clientId: user }))
+				}
+				yield* leaveChannel(org, dm.id, amy)
+				yield* leaveOrg(org, abe)
+				for (const user of [abe, amy]) {
+					expect(unauthorized(yield* join(user))).toBe(true)
+					expect(unauthorized(yield* beat(dm, user))).toBe(true)
+				}
+				expect(participantsOf(org, dm.id)).toEqual([{ userId: ada }])
+				// Out of the room, the tokens they hold refused.
+				expect(removedFrom(objects, dm.id)).toEqual([amy, abe])
+			}),
+		))
+
+	it("a guest organization's people are not rung, nor can they join once its access ended", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const [bea, bob] = [uuid(), uuid()] as [UserId, UserId]
+				yield* directoryUser(objects, bea, "Bea")
+				yield* directoryUser(objects, bob, "Bob")
+				const beta = yield* makeOrg(objects, "Beta", "beta", bea, bob)
+				// Bea is in Acme's DM herself, and reads it for Beta too.
+				ok(yield* call(org.object, org.id, "organization.joinViaPublicInvite", { slug: "acme" }, bea))
+				const dm = yield* makeGroupDm(objects, org, ada, [abe, bea])
+				const invite = ok(
+					yield* call(
+						org.object,
+						org.id,
+						"connectShare.invite.create",
+						{
+							channelId: dm.id,
+							target: { kind: "slug", value: "beta" },
+							allowGuestMemberAdds: true,
+						},
+						ada,
+					),
+				)
+				ok(
+					yield* call(
+						beta.object,
+						beta.id,
+						"connectShare.invite.accept",
+						{ inviteId: invite.data.id, guestOrganizationId: beta.id },
+						bea,
+					),
+				)
+				const [conversation] = rows<{ id: string }>(
+					org.object,
+					`SELECT id FROM connect_conversations`,
+				)
+				const joins = () => call(dm.object, dm.id, "voice.join", { channelId: dm.id }, bea)
+				yield* leaveOrg(org, bea)
+				ok(yield* joins())
+				ok(yield* beat(dm, ada))
+				expect([ringsTo(objects, abe), ringsTo(objects, bea)]).toEqual([1, 0])
+				ok(yield* leave(dm, ada))
+
+				ok(
+					yield* call(
+						beta.object,
+						beta.id,
+						"connectShare.organization.disconnect",
+						{ conversationId: conversation!.id, organizationId: beta.id },
+						bea,
+					),
+				)
+				expect(unauthorized(yield* joins())).toBe(true)
+				ok(yield* beat(dm, ada))
+				expect([ringsTo(objects, abe), ringsTo(objects, bea)]).toEqual([2, 0])
 			}),
 		))
 
@@ -471,6 +650,101 @@ describe("DM call ringing on phones", () => {
 				ok(yield* leave(dm, abe))
 				ok(yield* leave(dm, ada))
 				expect(objects.pushes.length).toBe(2)
+			}),
+		))
+
+	it.each([
+		["leaves the DM", (org: Org, dm: ChannelId, user: UserId) => leaveChannel(org, dm, user)],
+		["leaves the organization", (org: Org, _dm: ChannelId, user: UserId) => leaveOrg(org, user)],
+		[
+			"is removed from the organization",
+			(org: Org, _dm: ChannelId, user: UserId, admin: UserId) => leaveOrg(org, user, admin),
+		],
+	])("cancels the ring of a member who %s while it rings, once and theirs alone", (_, goes) =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, channel, ada, abe, outsider: amy } = yield* makeWorld
+				yield* joinAcme(objects, org, amy, "Amy")
+				const dm = yield* makeGroupDm(objects, org, ada, [abe, amy])
+				const amyVoip = "d4".repeat(32)
+				yield* registerPhone(objects, abe, VOIP_TOKEN)
+				yield* registerPhone(objects, amy, amyVoip, "c3".repeat(32))
+				// A channel's call rings nobody, and stops nothing.
+				ok(yield* beat(channel, ada))
+
+				yield* setRole(org, amy, "admin", ada)
+				ok(yield* beat(dm, ada))
+				yield* goes(org, dm.id, abe, amy)
+				const [ring, end, ...more] = phoneCalls(objects)
+				expect(ring).toMatchObject({ kind: "call" })
+				expect(end).toMatchObject({
+					kind: "callEnded",
+					channelId: dm.id,
+					startedAt: ring!.startedAt,
+					reason: "ended",
+				})
+				expect(more).toEqual([])
+				expect(phoneCalls(objects, amyVoip)).toMatchObject([{ kind: "call" }])
+
+				// The call ends: Amy's ring stops, Abe's did already.
+				ok(yield* leave(dm, ada))
+				expect(phoneCalls(objects)).toHaveLength(2)
+				expect(phoneCalls(objects, amyVoip)).toMatchObject([{ kind: "call" }, { kind: "callEnded" }])
+			}),
+		),
+	)
+
+	it("cancels nothing for a member who was not rung, answered already, or only changed role", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe, outsider: amy } = yield* makeWorld
+				yield* joinAcme(objects, org, amy, "Amy")
+				const dm = yield* makeGroupDm(objects, org, ada, [abe, amy])
+				const amyVoip = "d4".repeat(32)
+				yield* registerPhone(objects, abe, VOIP_TOKEN)
+				yield* registerPhone(objects, amy, amyVoip, "c3".repeat(32))
+				org.object.storage.db
+					.prepare(`UPDATE channel_members SET isMuted = 1 WHERE channelId = ? AND userId = ?`)
+					.run(dm.id, amy)
+				ok(yield* beat(dm, ada))
+
+				yield* setRole(org, abe, "admin", ada)
+				expect(phoneCalls(objects)).toMatchObject([{ kind: "call" }])
+
+				ok(yield* beat(dm, abe))
+				yield* leaveOrg(org, abe)
+				yield* leaveChannel(org, dm.id, amy)
+				yield* leaveOrg(org, amy)
+				expect(phoneCalls(objects)).toMatchObject([
+					{ kind: "call" },
+					{ kind: "callEnded", reason: "answered" },
+				])
+				expect(phoneCalls(objects, amyVoip)).toEqual([])
+			}),
+		))
+
+	it("cancels the ring of everyone when the caller leaves, or the DM or the organization is deleted", () =>
+		run(
+			Effect.gen(function* () {
+				for (const how of ["caller", "dm", "organization"] as const) {
+					const { objects, org, ada, abe } = yield* makeWorld
+					const dm = yield* makeDm(objects, org, ada, abe)
+					yield* registerPhone(objects, abe, VOIP_TOKEN)
+					ok(yield* beat(dm, ada))
+					if (how === "caller") yield* leaveChannel(org, dm.id, ada)
+					else if (how === "dm")
+						ok(
+							yield* call(
+								org.object,
+								org.id,
+								"channel.delete",
+								{ id: dm.id, organizationId: org.id },
+								ada,
+							),
+						)
+					else ok(yield* call(org.object, org.id, "organization.delete", { id: org.id }, ada))
+					expect(phoneCalls(objects), how).toMatchObject([{ kind: "call" }, { kind: "callEnded" }])
+				}
 			}),
 		))
 

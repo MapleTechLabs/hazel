@@ -76,6 +76,8 @@ export const ChannelMemberRpcLive = ChannelMemberRpcs.toLayer(
 		const memberEvent = (
 			eventType: "channel_member.add" | "channel_member.remove",
 			member: Parameters<typeof channelMemberRepo.update>[0] & ChannelMemberResponse["data"],
+			/** The membership that ended, on a removal. */
+			left?: schema.ChannelMember,
 		) =>
 			Effect.gen(function* () {
 				const channel = yield* channelRepo.findById(member.channelId)
@@ -85,7 +87,10 @@ export const ChannelMemberRpcLive = ChannelMemberRpcs.toLayer(
 					{ kind: "bot-gateway" },
 					{ organizationId: channel.value.organizationId, eventType, member },
 				)
-				yield* syncMemberAccess(member.userId, channel.value.organizationId, { membership: false })
+				yield* syncMemberAccess(member.userId, channel.value.organizationId, {
+					membership: false,
+					left,
+				})
 			})
 
 		return {
@@ -170,7 +175,7 @@ export const ChannelMemberRpcLive = ChannelMemberRpcs.toLayer(
 							const deleted = yield* channelMemberRepo.findById(id)
 							yield* channelMemberRepo.deleteById(id)
 							if (Option.isSome(deleted)) {
-								yield* memberEvent("channel_member.remove", deleted.value)
+								yield* memberEvent("channel_member.remove", deleted.value, deleted.value)
 							}
 
 							const txid = yield* generateTransactionId()
