@@ -9,6 +9,7 @@
 import { Database, SQLite } from "@hazel/db"
 import type { Change, SyncRow, SyncTable } from "@hazel/sync-do"
 import { Effect } from "effect"
+import { inList } from "../customers/sql"
 
 type AnyTable = SQLite.Table<string, any, any, any>
 
@@ -99,13 +100,17 @@ export const selectVisible = <P>(
 		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
 
-/** `key IN (keys)`; a composite key matches `col1 || ':' || col2`. */
+/**
+ * `key IN (keys)`; a composite key matches `col1 || ':' || col2`, an expression, so its keys are
+ * bound as one parameter (`inList`): `in_` would write them into the statement's text.
+ */
 const byKeys = (key: ReadonlyArray<string>, $: ColumnAccessors, keys: ReadonlyArray<string>) => {
 	if (key.length === 1) return $[key[0]!]!.in_(...keys)
 	const [first, ...rest] = key.map((column): SQLite.Expr<any> => $[column]!)
-	return rest
-		.reduce<SQLite.Expr<any>>((joined, column) => SQLite.concat(joined, ":", column), first!)
-		.in_(...keys)
+	return inList(
+		rest.reduce<SQLite.Expr<any>>((joined, column) => SQLite.concat(joined, ":", column), first!),
+		keys,
+	)
 }
 
 /** The user ids in `channel_access` (or `channel_viewers`) changes: the key's first column. */
