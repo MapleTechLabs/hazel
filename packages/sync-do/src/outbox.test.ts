@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Deferred, Effect, Fiber, Option } from "effect"
+import { Clock, Deferred, Effect, Fiber, Option } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { TestClock } from "effect/testing"
 import { earliest, scheduleAlarm } from "./alarm.ts"
@@ -408,7 +408,7 @@ describe("inbox", () => {
 		const t = setup()
 		return Effect.gen(function* () {
 			yield* withInbox("old", Effect.void)
-			expect(yield* nextInboxPruneAt(1_000)).toBe(1_000)
+			expect(yield* nextInboxPruneAt(1_000, 500)).toBe(1_500)
 			yield* TestClock.adjust(1_000)
 			yield* withInbox("new", Effect.void)
 			yield* pruneInbox(1_000)
@@ -436,6 +436,35 @@ describe("alarm", () => {
 })
 
 describe("synced object", () => {
+	it.effect("forgets a day of inbox keys in one alarm, not one alarm per key", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		const object = makeSyncedObject({
+			storage,
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: recorder().deliver,
+		})
+		const keysLeft = () => storage.db.prepare(`SELECT key FROM _inbox`).all().length
+		return Effect.gen(function* () {
+			// A delivery every two minutes for a day, as presence renewals come.
+			for (let i = 0; i < 720; i++) {
+				yield* withInbox(`key-${i}`, Effect.void)
+				yield* TestClock.adjust(120_000)
+			}
+			yield* object.schedule
+			let alarms = 0
+			while (keysLeft() > 0 && alarms < 1_000) {
+				const now = yield* Clock.currentTimeMillis
+				yield* TestClock.adjust((storage.alarm() ?? now) - now)
+				yield* object.alarm
+				alarms++
+			}
+			expect(keysLeft()).toBe(0)
+			expect(alarms).toBe(1)
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
 	it.effect("afterCommit flushes, delivers, and arms the alarm", () => {
 		const storage = makeFakeStorage()
 		storage.db.exec(TOY_DDL)
