@@ -121,21 +121,45 @@ const upsertConversation = (row: schema.ConnectConversation) =>
 		)
 	})
 
+type ParticipantEntry = Pick<
+	schema.ConnectParticipant,
+	"conversationId" | "channelId" | "userId" | "homeOrganizationId" | "isExternal" | "addedBy"
+>
+
 /**
  * Insert or reactivate the participant row of a person and the organization that lets them read
- * (`participantIdFor`).
+ * (`participantIdFor`). A row carries its organization's channel; imported ones can carry another's.
+ * One that has this row's channel (a person has one live row per channel) gets its own back, or
+ * ends when its organization has none in the conversation.
  */
-export const upsertParticipant = Effect.fn("OrgObject.connectUpsertParticipant")(function* (row: {
-	readonly conversationId: ConnectConversationId
-	readonly channelId: ChannelId
-	readonly userId: UserId
-	readonly homeOrganizationId: OrganizationId
-	readonly isExternal: boolean
-	readonly addedBy: UserId | null
-}) {
+export const upsertParticipant: (
+	row: ParticipantEntry,
+) => Effect.Effect<
+	schema.ConnectParticipant["id"],
+	Effect.Error<ReturnType<typeof participantIdFor>>,
+	Effect.Services<ReturnType<typeof participantIdFor>>
+> = Effect.fn("OrgObject.connectUpsertParticipant")(function* (row) {
 	const db = yield* Database.Database
 	const id = yield* participantIdFor(row.conversationId, row.userId, row.homeOrganizationId)
 	const now = new Date()
+	const misplaced = yield* db.first(
+		SQLite.from(schema.connectParticipantsTable)
+			.select()
+			.where(($) => [
+				$.channelId.eq(row.channelId),
+				$.userId.eq(row.userId),
+				$.id.neq(id),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+	if (Option.isSome(misplaced)) {
+		yield* db.run(
+			SQLite.update(schema.connectParticipantsTable)
+				.set({ deletedAt: now, updatedAt: now })
+				.where(($) => [$.id.eq(misplaced.value.id)]),
+		)
+	}
 	yield* db.run(
 		SQLite.insertInto(schema.connectParticipantsTable)
 			.values({ ...row, id, createdAt: now, updatedAt: now, deletedAt: null })
@@ -150,6 +174,23 @@ export const upsertParticipant = Effect.fn("OrgObject.connectUpsertParticipant")
 				},
 			}),
 	)
+	if (Option.isSome(misplaced)) {
+		const { conversationId, homeOrganizationId, userId, isExternal, addedBy } = misplaced.value
+		const own = (yield* mountsOf(conversationId)).find(
+			(mount) =>
+				mount.organizationId === homeOrganizationId && mount.isActive && mount.deletedAt === null,
+		)
+		if (own !== undefined && own.channelId !== row.channelId) {
+			yield* upsertParticipant({
+				conversationId,
+				channelId: own.channelId,
+				userId,
+				homeOrganizationId,
+				isExternal,
+				addedBy,
+			})
+		}
+	}
 	return id
 })
 

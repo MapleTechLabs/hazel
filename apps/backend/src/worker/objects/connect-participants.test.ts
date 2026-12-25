@@ -440,3 +440,108 @@ describe("someone in two guest organizations", () => {
 			}),
 		))
 })
+
+describe("an entry stored under another organization's channel", () => {
+	/** `user`'s entry for `organizationId`, moved to `channelId`. */
+	const moveEntry = (world: Shared, user: UserId, organizationId: string, channelId: ChannelId) =>
+		world.org.object.storage.db
+			.prepare(
+				`UPDATE connect_participants SET channelId = ? WHERE userId = ? AND homeOrganizationId = ? AND deletedAt IS NULL`,
+			)
+			.run(channelId, user, organizationId)
+	const entriesOf = (world: Shared, user: UserId) =>
+		rows<{ homeOrganizationId: string; channelId: string }>(
+			world.org.object,
+			`SELECT homeOrganizationId, channelId FROM connect_participants WHERE userId = ? AND deletedAt IS NULL`,
+			user,
+		)
+	const both = (world: Shared) => [
+		{ homeOrganizationId: world.org.id, channelId: world.parentId },
+		{ homeOrganizationId: world.beta.id, channelId: world.mountId },
+	]
+	const expectBoth = (world: Shared, user: UserId) => {
+		const entries = entriesOf(world, user)
+		expect(entries).toHaveLength(2)
+		expect(entries).toEqual(expect.arrayContaining(both(world)))
+	}
+
+	it("a host member's moves to the host channel when the guest organization adds them", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.beta.join(world.follower)
+				moveEntry(world, world.follower, world.org.id, world.mountId)
+				const inBeta = { channelId: world.mountId, userId: world.follower }
+				yield* world.beta.as(world.guestOwner, "connectShare.member.add", inBeta)
+				expectBoth(world, world.follower)
+				yield* expectAccess(world, [world.follower])
+				// What the guest organization sends next arrives too.
+				yield* world.beta.as(world.guestOwner, "connectShare.member.remove", {
+					channelId: world.mountId,
+					userId: world.guest,
+				})
+				yield* expectNoAccess(world, world.guest)
+				yield* world.beta.as(world.guestOwner, "connectShare.member.remove", inBeta)
+				yield* expectAccess(world, [world.follower])
+				yield* world.org.as(world.owner, "connectShare.member.remove", {
+					channelId: world.parentId,
+					userId: world.follower,
+				})
+				yield* expectNoAccess(world, world.follower)
+			}),
+		))
+
+	it("a guest member's moves to the mount when the host organization adds them", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.org.join(world.guest)
+				moveEntry(world, world.guest, world.beta.id, world.parentId)
+				yield* world.org.as(world.owner, "connectShare.member.add", {
+					channelId: world.parentId,
+					userId: world.guest,
+				})
+				expectBoth(world, world.guest)
+				yield* shareWithAnother(world)
+				yield* expectAccess(world, [world.guest])
+			}),
+		))
+
+	it("two that hold each other's channel are both put right", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.beta.join(world.follower)
+				yield* world.beta.as(world.guestOwner, "connectShare.member.add", {
+					channelId: world.mountId,
+					userId: world.follower,
+				})
+				moveEntry(world, world.follower, world.org.id, uuid() as ChannelId)
+				moveEntry(world, world.follower, world.beta.id, world.parentId)
+				moveEntry(world, world.follower, world.org.id, world.mountId)
+				yield* changeGuests(world)
+				expectBoth(world, world.follower)
+				yield* expectAccess(world, [world.follower, world.guest])
+			}),
+		))
+
+	it("one of an organization that no longer mounts the channel ends", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.beta.join(world.follower)
+				world.org.object.storage.db
+					.prepare(
+						`UPDATE connect_participants SET channelId = ?, homeOrganizationId = ? WHERE userId = ?`,
+					)
+					.run(world.mountId, uuid(), world.follower)
+				yield* world.beta.as(world.guestOwner, "connectShare.member.add", {
+					channelId: world.mountId,
+					userId: world.follower,
+				})
+				expect(entriesOf(world, world.follower)).toEqual([
+					{ homeOrganizationId: world.beta.id, channelId: world.mountId },
+				])
+			}),
+		))
+})
