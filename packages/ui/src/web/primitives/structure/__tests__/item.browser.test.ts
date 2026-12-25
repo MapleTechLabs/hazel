@@ -5,7 +5,7 @@
  * does. Runs in Vitest's browser mode only; `vitest run` under Node skips it.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
-import type { Primitive } from "../../define.ts"
+import type { Plain, Primitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
@@ -123,6 +123,39 @@ describe.runIf(inBrowser)("item trailing on hover", () => {
 		await hover(item)
 		await new Promise((resolve) => setTimeout(resolve, 250))
 		expect(getComputedStyle(trailing).translate).toBe("none")
+	})
+})
+
+describe.runIf(inBrowser)("a row in two states at once", () => {
+	const row = (props: Readonly<Record<string, Plain>>) => {
+		const made = create()
+		made.set("title", "Grace Hopper")
+		for (const [name, value] of Object.entries(props)) made.set(name, value)
+		inList(made)
+		return made.outer
+	}
+	/** The colour a theme token has here, as computed styles write it. */
+	const color = (token: string) => {
+		const node = document.createElement("span")
+		node.style.color = `var(--ts-color-${token})`
+		document.body.append(node)
+		return getComputedStyle(node).color
+	}
+
+	it("names an unread conversation in semibold, heavier than a read one or an unread channel", () => {
+		const weight = (props: Readonly<Record<string, Plain>>) =>
+			getComputedStyle(row(props).querySelector('[data-ts-part="title"]')!).fontWeight
+		expect(weight({ leadingSize: "conversation", emphasized: true })).toBe("600")
+		expect(weight({ leadingSize: "conversation" })).toBe("500")
+		expect(weight({ emphasized: true })).toBe("500")
+	})
+
+	it("draws the selected navigation row in the sidebar's accent, not the plain selection", () => {
+		const fill = (props: Readonly<Record<string, Plain>>) =>
+			getComputedStyle(row(props).querySelector('[data-ts-part="control"]')!).backgroundColor
+		expect(color("sidebar-accent")).not.toBe(color("wash-strong"))
+		expect(fill({ appearance: "nav", selected: true })).toBe(color("sidebar-accent"))
+		expect(fill({ selected: true })).toBe(color("wash-strong"))
 	})
 })
 
