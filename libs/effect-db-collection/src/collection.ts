@@ -1014,13 +1014,19 @@ function syncSourced<T extends object, TKey extends string | number>(
 			params.markReady()
 		}
 	}
-	/** Restored rows of a source the set no longer has (an org left since) go without a snapshot. */
+	/**
+	 * Drops the restored rows nothing else would: those of a source the set no longer has (an org left
+	 * since) that was never opened, or that refused the user while the restore ran. A source still open
+	 * keeps its rows until the hub closes it: back in the set before that, it goes on with changes only.
+	 */
 	const dropUnwanted = () => {
 		const current = set.get()
 		if (current === undefined) return
 		const wanted = new Set(current)
 		for (const source of mirror.restoredSources()) {
-			if (!wanted.has(source)) mirror.dropSource(source)
+			const connection = hub.connectionOf(source)
+			const isGone = connection === undefined ? !wanted.has(source) : connection.error !== undefined
+			if (isGone) mirror.dropSource(source)
 		}
 	}
 	const reconcile = () => {
