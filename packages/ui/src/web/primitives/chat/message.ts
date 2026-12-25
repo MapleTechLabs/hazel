@@ -218,7 +218,11 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 			mark.title = `Synced from ${label}`
 			head.append(mark)
 		}
-		for (const each of data.badges ?? []) head.append(badge(document, each.label, each.tone))
+		for (const each of data.badges ?? []) {
+			const mark = badge(document, each.label, each.tone)
+			if (each.hint !== undefined) mark.title = each.hint
+			head.append(mark)
+		}
 		head.append(
 			text(document, "span", "time", data.edited === true ? `${data.time} (edited)` : data.time),
 		)

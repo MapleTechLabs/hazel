@@ -2,6 +2,7 @@
  * The message list's entries from its data: the grouping, date dividers and "New" line, each message
  * shaped into the row data the `message` primitive draws. Pure, so the grouping is tested without a host.
  */
+import { type AuthorSideReason, authorSideReasonLabel } from "@hazel/domain/customers"
 import type { ChannelId, MessageId, UserId } from "@hazel/schema"
 import { BlockKind, RunKind } from "@hazel/ui/vocabulary/content"
 import type { Content, MessageAction } from "@hazel/ui/vocabulary/index"
@@ -78,6 +79,8 @@ export interface Lookups {
 	readonly threads: ReadonlyMap<string, ChatThread>
 	/** Replied-to messages, loaded or not in the window. */
 	readonly replyTargets: ReadonlyMap<string, Pick<ChatMessage, "authorId" | "content">>
+	/** In a channel linked to a customer: why each of the customer's people is one, by user id. */
+	readonly customerAuthors: ReadonlyMap<string, AuthorSideReason>
 	/** Custom emoji images by name, for `custom:<name>` reactions. */
 	readonly emojiUrls: ReadonlyMap<string, string>
 	/** What each live reply's socket said so far, by message id. */
@@ -211,6 +214,14 @@ const replyOf = (lookups: Lookups, names: Names, replyTo: MessageId | null) => {
 		avatar,
 		text: plainLine(target.content, names),
 	})
+}
+
+/** The tag on a customer's message; our team, bots and authors not classified yet have none. */
+const customerBadgeOf = (lookups: Lookups, authorId: UserId): Content.MessageRow["badges"] => {
+	const reason = lookups.customerAuthors.get(authorId)
+	return reason === undefined
+		? undefined
+		: [{ label: "Customer", tone: "accent", hint: authorSideReasonLabel[reason] }]
 }
 
 /** How long an ended call lasted, in the text a host without the card shows: `23 min`. */
@@ -408,6 +419,7 @@ const recording = (lookups: Lookups, reads: Array<Read>): Lookups => {
 		attachments: new Recording(lookups.attachments, "attachments", reads),
 		threads: new Recording(lookups.threads, "threads", reads),
 		replyTargets: new Recording(lookups.replyTargets, "replyTargets", reads),
+		customerAuthors: new Recording(lookups.customerAuthors, "customerAuthors", reads),
 		emojiUrls: new Recording(lookups.emojiUrls, "emojiUrls", reads),
 		live: new Recording(lookups.live, "live", reads),
 	}
@@ -496,6 +508,7 @@ export const messageRow = (message: ChatMessage, grouped: boolean, lookups: Look
 		initials: showHeader && author !== undefined ? initialsOf(author) : undefined,
 		avatar: showHeader ? (user?.avatarUrl ?? undefined) : undefined,
 		provider: showHeader && user !== undefined ? providerOf(user) : undefined,
+		badges: showHeader ? customerBadgeOf(lookups, message.authorId) : undefined,
 		time: formatTime(message.createdAtMs),
 		body: call === null ? bodyOf(message, lookups) : callText(call),
 		reactions: reactionsOf(lookups, message.id),

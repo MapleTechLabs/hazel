@@ -17,6 +17,7 @@ import {
 	activityStream,
 	attachmentsStream,
 	botsStream,
+	customerAuthorsStream,
 	clockStream,
 	controlStream,
 	EndHighlight,
@@ -73,6 +74,7 @@ import {
 } from "./rows"
 
 import { HtmlRenderRef, PreviewRequest } from "./rich/embeds"
+import { CustomerAuthorInfo } from "../customers/data/chat-authors"
 import { GetHtmlRenderUrl } from "./rich/html-renders"
 import { initialLiveState, LiveActorState, reduceLive } from "./rich/live-replies"
 import { GetLinkPreview, GetTweet, unfurlArgs, unfurlCardOf } from "./rich/unfurls"
@@ -143,6 +145,8 @@ export const MessageListModel = Schema.Struct({
 	reactions: Schema.Array(ChatReaction),
 	users: Schema.Array(ChatUser),
 	bots: Schema.Array(Named),
+	/** The authors' sides while the channel is linked to a customer; empty while it is not. */
+	customerAuthors: Schema.Array(CustomerAuthorInfo),
 	attachments: Schema.Array(ChatAttachment),
 	threadNames: Schema.Array(Named),
 	threadMessages: Schema.Array(ThreadMessage),
@@ -238,6 +242,10 @@ const usersIndex = indexOnce(
 const botsIndex = indexOnce(
 	(bots: MessageListModel["bots"]) => new Map(bots.map((bot) => [bot.id, bot.name])),
 )
+const customerAuthorsIndex = indexOnce(
+	(authors: MessageListModel["customerAuthors"]) =>
+		new Map(authors.flatMap((each) => (each.side === "customer" ? [[each.userId, each.reason]] : []))),
+)
 const reactionsIndex = indexOnce((reactions: MessageListModel["reactions"]) =>
 	byKey(reactions, (reaction) => reaction.messageId),
 )
@@ -278,6 +286,7 @@ export const lookupsOf = (model: MessageListModel, userId: UserId): Lookups => (
 	attachments: attachmentsIndex(model.attachments),
 	threads: threadsIndex(model.threadNames)(model.threadMessages),
 	replyTargets: replyTargetsIndex(model.replyTargets),
+	customerAuthors: customerAuthorsIndex(model.customerAuthors),
 	emojiUrls: NONE,
 	live: liveIndex(model.live),
 	nowMs: model.nowMs,
@@ -586,6 +595,7 @@ export const MessageList = Tessera.component({
 		reactions: [],
 		users: [],
 		bots: [],
+		customerAuthors: [],
 		attachments: [],
 		threadNames: [],
 		threadMessages: [],
@@ -628,6 +638,8 @@ export const MessageList = Tessera.component({
 			derive({ ...answered($.model, "reactions"), reactions }, $.props.userId),
 		UpdatedUsers: ($, { users }) => derive({ ...answered($.model, "users"), users }, $.props.userId),
 		UpdatedBots: ($, { bots }) => derive({ ...answered($.model, "bots"), bots }, $.props.userId),
+		UpdatedCustomerAuthors: ($, { authors }) =>
+			derive({ ...$.model, customerAuthors: authors ?? [] }, $.props.userId),
 		UpdatedAttachments: ($, { attachments }) =>
 			derive({ ...answered($.model, "attachments"), attachments }, $.props.userId),
 		UpdatedThreadNames: ($, { threads }) => derive({ ...$.model, threadNames: threads }, $.props.userId),
@@ -919,6 +931,9 @@ export const MessageList = Tessera.component({
 			]),
 			Subscription.make("users", [], () => usersStream),
 			Subscription.make("bots", [], () => botsStream),
+			Subscription.make("customerAuthors", [props.channelId], ([channelId]) =>
+				customerAuthorsStream(ChannelId.make(channelId)),
+			),
 			Subscription.make("threadNames", [threadIds], ([ids]) =>
 				threadNamesStream(ids === "" ? [] : ids.split(",").map((id) => ChannelId.make(id))),
 			),
