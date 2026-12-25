@@ -64,11 +64,11 @@ public enum TesseraTheme {
 	public struct ThemeID: Sendable, Hashable {
 		public let rawValue: String
 		public init(_ rawValue: String) { self.rawValue = rawValue }
-		public static let root = ThemeID("18ug9tn")
-		public static let dense = ThemeID("dense-o2b8vc")
-		public static let dark = ThemeID("dark-2pp4dm")
-		public static let light = ThemeID("light-1pgsdic")
-		public static let media = ThemeID("media-r96jbm")
+		public static let root = ThemeID("huzgf8")
+		public static let dense = ThemeID("dense-1eney5a")
+		public static let dark = ThemeID("dark-i4rjq0")
+		public static let light = ThemeID("light-z2z3ka")
+		public static let media = ThemeID("media-x81sts")
 	}
 
 	public struct ThemeTable: Sendable {
@@ -86,8 +86,8 @@ public enum TesseraTheme {
 	}
 
 	public static let tables: [String: ThemeTable] = [
-		"18ug9tn": ThemeTable(
-			id: "18ug9tn",
+		"huzgf8": ThemeTable(
+			id: "huzgf8",
 			parentId: nil,
 			colorScheme: nil,
 			colors: [
@@ -386,9 +386,9 @@ public enum TesseraTheme {
 			"floating": MaterialSpec(variant: .regular, fallback: ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.117618, g: 0.117618, b: 0.117618, a: 1)), tint: nil),
 		]
 		),
-		"dense-o2b8vc": ThemeTable(
-			id: "dense-o2b8vc",
-			parentId: "18ug9tn",
+		"dense-1eney5a": ThemeTable(
+			id: "dense-1eney5a",
+			parentId: "huzgf8",
 			colorScheme: nil,
 			colors: [:],
 			space: [
@@ -407,9 +407,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"dark-2pp4dm": ThemeTable(
-			id: "dark-2pp4dm",
-			parentId: "18ug9tn",
+		"dark-i4rjq0": ThemeTable(
+			id: "dark-i4rjq0",
+			parentId: "huzgf8",
 			colorScheme: .dark,
 			colors: [:],
 			space: [:],
@@ -420,9 +420,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"light-1pgsdic": ThemeTable(
-			id: "light-1pgsdic",
-			parentId: "18ug9tn",
+		"light-z2z3ka": ThemeTable(
+			id: "light-z2z3ka",
+			parentId: "huzgf8",
 			colorScheme: .light,
 			colors: [:],
 			space: [:],
@@ -433,9 +433,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"media-r96jbm": ThemeTable(
-			id: "media-r96jbm",
-			parentId: "18ug9tn",
+		"media-x81sts": ThemeTable(
+			id: "media-x81sts",
+			parentId: "huzgf8",
 			colorScheme: .dark,
 			colors: [
 			"bg": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 1), dark: RGBA(r: 0, g: 0, b: 0, a: 1)),
