@@ -868,6 +868,11 @@ const sourceSetOf = (sources: ReadonlyArray<SourceKey> | SourceSet): SourceSet =
  * earlier load can show for them by then, but storage may hold more. One that failed has nothing
  * more to give, so the kept rows are enough to go on with: waiting for the sources would leave the
  * collection loading for as long as the user is offline.
+ *
+ * That is still so for a restore that never ends while the sources show only kept rows: offline, the
+ * collection stays loading until one of the two answers. Nothing here tells such a restore from a slow
+ * one, and giving up a slow one would hide what storage holds. It takes a hub with `snapshots` and a
+ * persisted collection over the same source.
  */
 function syncPersisted<T extends object, TKey extends string | number>(
 	params: SyncParams<T, TKey>,
