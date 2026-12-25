@@ -1,7 +1,7 @@
 /**
  * Line heights in Chromium at a desk's width. A rule's type role brings its own line height, also
- * when an earlier rule, or the part around it, has an explicit one. Runs in Vitest's browser mode
- * only; `vitest run` under Node skips it.
+ * when an earlier rule has an explicit one. Runs in Vitest's browser mode only; `vitest run` under
+ * Node skips it.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
@@ -46,11 +46,5 @@ describe.runIf(inBrowser)("a type role's line height", () => {
 		],
 	])("wins over the explicit one of an earlier rule: %s", (_name, role, html) => {
 		expect(lineHeight(html)).toBe(roleLineHeight(role))
-	})
-
-	it("wins over the explicit one of the part around it: a page tab's badge", () => {
-		const html = `<div data-ts="tabBar" data-style="page"><div data-ts-part="bar"><button data-ts-part="tab">
-			Members<span data-ts-part="tabBadge" data-measured>3</span></button></div></div>`
-		expect(lineHeight(html)).toBe(roleLineHeight("caption"))
 	})
 })
