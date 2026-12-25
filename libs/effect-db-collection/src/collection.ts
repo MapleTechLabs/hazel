@@ -889,6 +889,11 @@ function syncPersisted<T extends object, TKey extends string | number>(
 		mirror.onStorage = undefined
 		held?.release()
 	}
+	/** The sources are known, and each of them answered. */
+	const haveAnswered = () => {
+		const current = set.get()
+		return current !== undefined && hub.isSettled(current)
+	}
 	const goOnWithoutStorage = () => {
 		if (!watching) return
 		if (mirror.storage === "restoring") {
@@ -915,15 +920,25 @@ function syncPersisted<T extends object, TKey extends string | number>(
 	const check = () => {
 		if (!watching) return
 		if (mirror.storage === "restored") return stopWatching()
-		const current = set.get()
-		if (current === undefined) return
-		opening ??= after(hub.runtime, hub.resumeTimeoutMs, () => {
-			hold()
-			check()
-		})
-		if (!hub.isSettled(current)) return
+		if (set.get() !== undefined) {
+			opening ??= after(hub.runtime, hub.resumeTimeoutMs, () => {
+				hold()
+				check()
+			})
+		}
+		if (!haveAnswered()) {
+			// The set changed (an org joined, a sign-out): storage has the only rows of what is new in it.
+			cancel(grace)
+			grace = undefined
+			return
+		}
 		if (mirror.storage === "failed") goOnWithoutStorage()
-		else grace ??= after(hub.runtime, graceMs, goOnWithoutStorage)
+		else {
+			grace ??= after(hub.runtime, graceMs, () => {
+				grace = undefined
+				if (haveAnswered()) goOnWithoutStorage()
+			})
+		}
 	}
 
 	mirror.storage = "restoring"

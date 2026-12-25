@@ -355,6 +355,44 @@ describe("persisted collections", () => {
 			expect(names(load.collection)).toEqual({ u1: "Ada" })
 			expect(load.errors).toEqual([])
 		})
+
+		/** A load over `sources` whose restore waits for `letGo`, with a grace of 50 ms. */
+		const slowLoad = async (sources: ReturnType<typeof sourceSet>) => {
+			const path = await stored()
+			let letGo = () => {}
+			const held = new Promise<void>((resolve) => {
+				letGo = resolve
+			})
+			const slow = statementsAfter(isScan, () => held)
+			const load = session(path, [], false, slow, 20, { restoreGraceMs: 50, sources })
+			return { load, letGo: () => letGo() }
+		}
+
+		it("keeps last session's rows when a source that has not answered joins during the grace", async () => {
+			// No sources: nothing to wait for, so the grace runs.
+			const sources = sourceSet([])
+			const { load, letGo } = await slowLoad(sources)
+			const ready = load.collection.preload()
+			await new Promise((resolve) => setTimeout(resolve, 20))
+			sources.set(["org:a"])
+			await load.socket("org:a")
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			letGo()
+			await ready
+			expect(names(load.collection)).toEqual({ u1: "Ada" })
+			expect(load.errors).toEqual([])
+		})
+
+		it("gives nothing up, and logs nothing, after a sign-out during the grace", async () => {
+			const sources = sourceSet(["org:a"])
+			const { load, letGo } = await slowLoad(sources)
+			void load.collection.preload().catch(() => {})
+			;(await load.socket("org:a")).snapshot(9, { users: [{ id: "u2", name: "Bo" }] })
+			sources.set(undefined)
+			await new Promise((resolve) => setTimeout(resolve, 200))
+			expect(load.errors).toEqual([])
+			letGo()
+		})
 	})
 
 	describe("resume", () => {
