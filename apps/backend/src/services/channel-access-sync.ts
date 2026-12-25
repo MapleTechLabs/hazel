@@ -242,11 +242,33 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 							.where(($) => [$.userId.eq(userId), $.deletedAt.isNull()]),
 					)
 
+					// Shared channels they read as another org's participant, as in `syncChannel`.
+					const participantChannels = yield* db.run(
+						SQLite.from(schema.connectParticipantsTable, "cp")
+							.innerJoin(schema.connectConversationChannelsTable, "cc", (cp, cc) =>
+								SQLite.and(
+									cc.conversationId.eq(cp.conversationId),
+									cc.organizationId.eq(organizationId),
+									cc.deletedAt.isNull(),
+								),
+							)
+							.select(($) => ({ channelId: $.cc.channelId }))
+							.where(($) => [
+								$.userId.eq(userId),
+								$.homeOrganizationId.neq(organizationId),
+								$.deletedAt.isNull(),
+							]),
+					)
+
 					const baseChannelIds = new Set<ChannelId>(
 						channels.filter((channel) => channel.type === "public").map((channel) => channel.id),
 					)
 					for (const memberChannel of membershipChannels) {
 						baseChannelIds.add(memberChannel.channelId)
+					}
+					const live = new Set(channels.map((channel) => channel.id))
+					for (const { channelId } of participantChannels) {
+						if (live.has(channelId)) baseChannelIds.add(channelId)
 					}
 
 					const threadChannelIds = channels

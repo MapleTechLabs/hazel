@@ -455,6 +455,22 @@ describe("threads of Connect channels", () => {
 				}),
 			))
 
+	it("a recompute of a guest's own access keeps the shared channel and its threads", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* inBoth
+				const { org, owner, follower, other, parentId, thread } = world
+				const reading = yield* open(thread, other)
+				yield* org.as(owner, "organizationMember.update", {
+					id: orgMemberOf(org.object, other),
+					role: "admin",
+				})
+				expect(accessOf(org.object, parentId)).toContain(other)
+				expectReaders(world, [owner, follower, other])
+				expect(reading.closed).toBeFalsy()
+			}),
+		))
+
 	it("a change of readers writes the rows of those who changed, on the threads", () =>
 		run(
 			Effect.gen(function* () {
