@@ -768,6 +768,38 @@ describe("OrgObject: org-local resources", () => {
 			}),
 		))
 
+	it("a deleted webhook cannot be updated or given a new token", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, owner, general } = yield* makeWorld
+				const created = ok(
+					yield* call(
+						org,
+						orgId,
+						"channelWebhook.create",
+						{ channelId: general, name: "CI" },
+						owner,
+					),
+				)
+				const target = { id: created.data.id, organizationId: orgId }
+				ok(yield* call(org, orgId, "channelWebhook.delete", target, owner))
+				const stored = () => rows(org, `SELECT name, tokenHash FROM channel_webhooks`)
+				const before = stored()
+
+				const updated = yield* call(
+					org,
+					orgId,
+					"channelWebhook.update",
+					{ ...target, name: "Renamed" },
+					owner,
+				)
+				expect(failsWith(updated, "ChannelWebhookNotFoundError")).toBe(true)
+				const regenerated = yield* call(org, orgId, "channelWebhook.regenerateToken", target, owner)
+				expect(failsWith(regenerated, "ChannelWebhookNotFoundError")).toBe(true)
+				expect(stored()).toEqual(before)
+			}),
+		))
+
 	it("a deleted GitHub subscription cannot be updated", () =>
 		run(
 			Effect.gen(function* () {
