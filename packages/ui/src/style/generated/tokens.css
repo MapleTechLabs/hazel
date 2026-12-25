@@ -1834,9 +1834,23 @@
 	display: none !important;
 }
 
+/* A slot is a box its owner's recipe sizes. Tessera's base sheet, which the host adds after this one,
+   makes every slot `display: contents`: a row's leading icon then fills the row. */
+[data-ts="slot"] {
+	display: inline;
+}
+
+/* A root's typeface. It has to win over the root's own text role: most roles name no typeface, and so
+   say `inherit`, which at a root is the page's. A role or style that does name one keeps it. */
+[data-ts]:not([data-ts] *) {
+	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, var(--ts-font-sans)));
+	font-feature-settings: var(
+		--ts-explicit-font-feature-settings,
+		var(--ts-role-font-feature-settings, var(--ts-font-features))
+	);
+}
+
 :where([data-ts]:not([data-ts] *)) {
-	font-family: var(--ts-font-sans);
-	font-feature-settings: var(--ts-font-features);
 	font-variation-settings: normal;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
