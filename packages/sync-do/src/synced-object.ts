@@ -162,12 +162,8 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 		return seq
 	}).pipe(Effect.withSpan("SyncDO.commit"))
 
-	/**
-	 * Deliver the outbox now, then flush what the deliveries wrote and rearm. Meant to run after
-	 * the caller was answered: a write never waits on another object (a cold one costs seconds).
-	 * Total; the alarm `commit` armed retries whatever this does not get to.
-	 */
-	const deliverSoon = Effect.gen(function* () {
+	/** Deliver the outbox, then flush what the deliveries wrote and rearm. Total. */
+	const deliverAndRearm = Effect.gen(function* () {
 		yield* outbox.drainUntilQuiet.pipe(
 			logSqlError("Outbox drain failed"),
 			total("outbox drain", () => {}),
@@ -176,10 +172,25 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 		yield* schedule
 	}).pipe(Effect.withSpan("SyncDO.deliverSoon"))
 
-	/** `commit` then `deliverSoon`, in line: for callers with nobody waiting (alarms, tests). */
+	/**
+	 * After `commit`: deliver the outbox now. Meant to run after the caller was answered: a write
+	 * never waits on another object (a cold one costs seconds). Total; the alarm `commit` armed
+	 * retries whatever this does not get to. With nothing queued and nothing unflushed there is
+	 * nothing to deliver, flush or arm that `commit` did not already, so it stops at that check (a
+	 * failed check delivers).
+	 */
+	const deliverSoon = Effect.gen(function* () {
+		const queued = yield* outbox.nextAlarm.pipe(
+			Effect.map((at) => at !== undefined),
+			Effect.catchTag(STORE_ERROR_TAGS, () => Effect.succeed(true)),
+		)
+		if (queued || sync.headSeq() > sync.flushedSeq()) yield* deliverAndRearm
+	}).pipe(total("delivery check", () => {}))
+
+	/** `commit` and the deliveries, in line, rearming once: for callers with nobody waiting (alarms, tests). */
 	const afterCommit = Effect.gen(function* () {
 		const seq = yield* flushAndDeliverUrgent
-		yield* deliverSoon
+		yield* deliverAndRearm
 		return Math.max(seq, sync.flushedSeq())
 	}).pipe(Effect.withSpan("SyncDO.afterCommit"))
 
