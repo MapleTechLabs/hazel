@@ -134,7 +134,7 @@ export interface SyncRuntime<P, R> {
 	/** Prune `_changes` past retention (never past the flush cursor). */
 	readonly pruneChanges: Effect.Effect<void>
 	/** The runtime's own alarm deadlines: change pruning and the next socket expiry. */
-	readonly deadlines: () => ReadonlyArray<number | undefined>
+	readonly deadlines: (head?: number) => ReadonlyArray<number | undefined>
 }
 
 const MAX_ATTACHMENT_BYTES = 2048
@@ -511,8 +511,8 @@ export const makeSyncRuntime = <P, E, R>(options: {
 
 	const flushedSeq = () => readMetaNumber(sql, FLUSHED_KEY)
 
-	const flushLocked = Effect.gen(function* () {
-		let flushed = flushedSeq()
+	const flushFrom = Effect.fnUntraced(function* (from: number) {
+		let flushed = from
 		let rows = 0
 		let changes = 0
 		let resnapshots = 0
@@ -542,13 +542,16 @@ export const makeSyncRuntime = <P, E, R>(options: {
 			"sync.resnapshots": resnapshots,
 		})
 		return flushed
-	}).pipe(Effect.withSpan("SyncDO.flush"))
+	}, Effect.withSpan("SyncDO.flush"))
 
 	const flush = Effect.suspend(() => {
 		const requested = headSeq(sql)
 		// Coalesce: a flush that ran while this one waited may already have covered `requested`.
 		return permit.withPermit(
-			Effect.suspend(() => (flushedSeq() >= requested ? Effect.succeed(flushedSeq()) : flushLocked)),
+			Effect.suspend(() => {
+				const flushed = flushedSeq()
+				return flushed >= requested ? Effect.succeed(flushed) : flushFrom(flushed)
+			}),
 		)
 	})
 
@@ -852,14 +855,14 @@ export const makeSyncRuntime = <P, E, R>(options: {
 		return closed
 	})
 
-	const deadlines = () => {
+	const deadlines = (head?: number) => {
 		let expiry: number | undefined
 		for (const { attachment } of liveSockets()) {
 			if (attachment.expiresAt !== null && (expiry === undefined || attachment.expiresAt < expiry)) {
 				expiry = attachment.expiresAt
 			}
 		}
-		return [nextChangePruneAt(sql, retention), expiry]
+		return [nextChangePruneAt(sql, retention, head), expiry]
 	}
 
 	return {
@@ -875,7 +878,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 		closeExpired,
 		pruneChanges: Effect.flatMap(Clock.currentTimeMillis, (now) =>
 			Effect.sync(() => {
-				pruneChanges(sql, { ...retention, now, notAfter: flushedSeq() })
+				pruneChanges(sql, { ...retention, now, notAfter: flushedSeq })
 			}),
 		),
 		deadlines,
