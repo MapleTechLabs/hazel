@@ -33,7 +33,8 @@ import {
 import { byIdBatch } from "../../../lib/sql-limits"
 import { type EffectSender, enqueueEffect, isOrgSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
-import { syncChannelAccess } from "./channel-access"
+// `./channel-access.ts` imports this module back.
+import { syncChannelAccess, syncSharedChannel } from "./channel-access"
 import { dropMountedSearch, exportToGuest } from "./message-search"
 import { dropMountedVoice } from "./voice"
 import { removeUserProjection, upsertUserProjection } from "./projections"
@@ -214,9 +215,6 @@ export const publishConversation = Effect.fn("OrgObject.connectPublishConversati
 	yield* Effect.annotateCurrentSpan({ "connect.guests": guests.size })
 })
 
-/** Recompute and project a channel's access (`./channel-access.ts` imports this module back). */
-const syncHostChannel = (channelId: ChannelId) => syncChannelAccess(channelId)
-
 /** Host: a guest org mounted the conversation. Adds the host channel's members as participants. */
 export const mountAdded = Effect.fn("OrgObject.connectMountAdded")(function* (payload: {
 	readonly mount: MountWire
@@ -250,7 +248,7 @@ export const mountAdded = Effect.fn("OrgObject.connectMountAdded")(function* (pa
 			}),
 		{ discard: true },
 	)
-	yield* syncHostChannel(hostChannelId)
+	yield* syncSharedChannel(hostChannelId)
 	yield* publishConversation(conversation.value.id)
 	// After the snapshot (same target, FIFO): the guest's search gets the history before the share.
 	yield* exportToGuest(hostChannelId, {
@@ -311,7 +309,7 @@ export const setParticipants = Effect.fn("OrgObject.connectSetParticipants")(fun
 		"connect.participants": next.size,
 		"connect.participants_removed": removed.length,
 	})
-	yield* syncHostChannel(conversation.value.hostChannelId)
+	yield* syncSharedChannel(conversation.value.hostChannelId)
 })
 
 /** Host: take `organizationId` out of the conversation (its mount and its participants). */
@@ -343,7 +341,7 @@ export const removeGuestOrg = Effect.fn("OrgObject.connectRemoveGuestOrg")(funct
 			]),
 	)
 	yield* removeParticipants(participants)
-	yield* syncHostChannel(conversation.value.hostChannelId)
+	yield* syncSharedChannel(conversation.value.hostChannelId)
 	yield* publishConversation(conversationId)
 })
 
@@ -428,7 +426,7 @@ export const endConversation = Effect.fn("OrgObject.connectEndConversation")(fun
 			.set({ status: "disconnected", deletedAt: now, updatedAt: now })
 			.where(($) => [$.id.eq(conversationId)]),
 	)
-	yield* syncHostChannel(conversation.value.hostChannelId)
+	yield* syncSharedChannel(conversation.value.hostChannelId)
 	yield* publishConversation(conversationId)
 })
 
@@ -470,7 +468,7 @@ export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnap
 		)
 	}
 	const activeNow = own.isActive && own.deletedAt === null && payload.conversation.deletedAt === null
-	if (retyped || Option.isSome(before) !== activeNow) yield* syncHostChannel(own.channelId)
+	if (retyped || Option.isSome(before) !== activeNow) yield* syncSharedChannel(own.channelId)
 	// Removed by the host (or the conversation ended): the host channel's messages leave search.
 	if (Option.isSome(before) && !activeNow) {
 		yield* dropMountedSearch(own.channelId)

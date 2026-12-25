@@ -37,20 +37,30 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 				}
 			})
 
+			/**
+			 * Make `userIds` the channel's rows, writing only those that differ (each write is a change
+			 * its reader's sync follows). A shared channel's (`rewrite`) are all written: what a guest
+			 * sees of the others in it is recomputed from their own row's change. Whether they differed.
+			 */
 			const upsertChannelUsers = Effect.fn("ChannelAccessSyncService.upsertChannelUsers")(function* (
 				channelId: ChannelId,
 				organizationId: OrganizationId,
 				userIds: readonly UserId[],
+				rewrite: boolean,
 			) {
 				const desired = new Set(userIds)
 				const current = yield* db.run(
 					SQLite.from(schema.channelAccessTable)
-						.select("userId")
+						.select("userId", "organizationId")
 						.where(($) => [$.channelId.eq(channelId)]),
 				)
+				const kept = new Set(
+					current.filter((row) => row.organizationId === organizationId).map((row) => row.userId),
+				)
+				const missing = [...desired].filter((userId) => !kept.has(userId))
 				yield* upsertRows(
 					organizationId,
-					[...desired].sort().map((userId) => ({ userId, channelId })),
+					(rewrite ? [...desired] : missing).sort().map((userId) => ({ userId, channelId })),
 				)
 				// Stale rows are found here, not by a `NOT IN` of every id, to stay under the limit.
 				const stale = current.map((row) => row.userId).filter((userId) => !desired.has(userId))
@@ -62,16 +72,21 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 						]),
 					)
 				}
+				return missing.length + stale.length > 0
 			})
 
 			const removeChannel = Effect.fn("ChannelAccessSyncService.removeChannel")(function* (
 				channelId: ChannelId,
 			) {
-				yield* db.run(
-					SQLite.deleteFrom(schema.channelAccessTable).where(($) => [$.channelId.eq(channelId)]),
+				const removed = yield* db.run(
+					SQLite.deleteFrom(schema.channelAccessTable)
+						.where(($) => [$.channelId.eq(channelId)])
+						.returning("userId"),
 				)
+				return removed.length > 0
 			})
 
+			/** Recompute the channel's rows. True when its readers changed. */
 			const syncChannel = Effect.fn("ChannelAccessSyncService.syncChannel")(function* (
 				channelId: ChannelId,
 			) {
@@ -83,8 +98,7 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 				)
 
 				if (channelOption._tag === "None") {
-					yield* removeChannel(channelId)
-					return
+					return yield* removeChannel(channelId)
 				}
 				const channel = channelOption.value
 
@@ -120,8 +134,7 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 					userIds = members.map((row) => row.userId)
 				} else if (channel.type === "thread") {
 					if (!channel.parentChannelId) {
-						yield* upsertChannelUsers(channel.id, channel.organizationId, [])
-						return
+						return yield* upsertChannelUsers(channel.id, channel.organizationId, [], false)
 					}
 					const parentChannelId = channel.parentChannelId
 
@@ -161,7 +174,12 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 					userIds = [...userIds, ...participants.map((p) => p.userId)]
 				}
 
-				yield* upsertChannelUsers(channel.id, channel.organizationId, userIds)
+				return yield* upsertChannelUsers(
+					channel.id,
+					channel.organizationId,
+					userIds,
+					connectMount._tag === "Some",
+				)
 			})
 
 			const syncChildThreads = Effect.fn("ChannelAccessSyncService.syncChildThreads")(function* (
@@ -209,12 +227,14 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 							.where(($) => [$.organizationId.eq(organizationId), $.deletedAt.isNull()]),
 					)
 
+					// Threads take their access from the parent, as in `syncChannel`.
 					const membershipChannels = yield* db.run(
 						SQLite.from(schema.channelMembersTable, "cm")
 							.innerJoin(schema.channelsTable, "c", (cm, c) =>
 								SQLite.and(
 									c.id.eq(cm.channelId),
 									c.organizationId.eq(organizationId),
+									c.type.neq("thread"),
 									c.deletedAt.isNull(),
 								),
 							)
@@ -222,11 +242,33 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 							.where(($) => [$.userId.eq(userId), $.deletedAt.isNull()]),
 					)
 
+					// Shared channels they read as another org's participant, as in `syncChannel`.
+					const participantChannels = yield* db.run(
+						SQLite.from(schema.connectParticipantsTable, "cp")
+							.innerJoin(schema.connectConversationChannelsTable, "cc", (cp, cc) =>
+								SQLite.and(
+									cc.conversationId.eq(cp.conversationId),
+									cc.organizationId.eq(organizationId),
+									cc.deletedAt.isNull(),
+								),
+							)
+							.select(($) => ({ channelId: $.cc.channelId }))
+							.where(($) => [
+								$.userId.eq(userId),
+								$.homeOrganizationId.neq(organizationId),
+								$.deletedAt.isNull(),
+							]),
+					)
+
 					const baseChannelIds = new Set<ChannelId>(
 						channels.filter((channel) => channel.type === "public").map((channel) => channel.id),
 					)
 					for (const memberChannel of membershipChannels) {
 						baseChannelIds.add(memberChannel.channelId)
+					}
+					const live = new Set(channels.map((channel) => channel.id))
+					for (const { channelId } of participantChannels) {
+						if (live.has(channelId)) baseChannelIds.add(channelId)
 					}
 
 					const threadChannelIds = channels
