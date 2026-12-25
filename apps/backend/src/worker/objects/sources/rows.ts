@@ -18,6 +18,8 @@ export interface ColumnAccessors {
 		isNull(): SQLite.Condition
 		eq(value: unknown): SQLite.Condition
 		lt(value: unknown): SQLite.Condition
+		lte(value: unknown): SQLite.Condition
+		gte(value: unknown): SQLite.Condition
 		in_(...values: Array<any>): SQLite.Condition
 	}
 }
