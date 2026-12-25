@@ -198,9 +198,9 @@ export const hazelAppStyles = hazelApp.createStyles({
 					radiusTopEnd: t.radius.lg,
 					radiusBottomEnd: t.radius.lg,
 					radiusBottomStart: t.radius.none,
-					borderStart: { color: t.color.warning, width: "thick" },
-					hover: { background: t.color["warning-subtle"] },
-					focusVisible: { background: t.color["warning-subtle"] },
+					// The edge itself is the stylesheet's (`vocabulary.css`): 4px, as on iOS.
+					hover: { background: t.color["warning-tint-hover"] },
+					focusVisible: { background: t.color["warning-tint-hover"] },
 				},
 			},
 		},
