@@ -6,6 +6,12 @@ on:
     pull_request:
         branches: [main]
 
+# A push to a PR stops the run for its previous commit. Every commit on main keeps its own run:
+# Deploy PRD waits for it.
+concurrency:
+    group: test-${{ github.event.pull_request.number || github.sha }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
     build:
         runs-on: ubuntu-latest
