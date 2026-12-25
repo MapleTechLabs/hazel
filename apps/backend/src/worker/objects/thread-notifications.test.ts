@@ -140,4 +140,19 @@ describe("a thread's notifications", () => {
 				expect(yield* received(world, "follower")).toMatchObject({ notifications: 1, pushes: 1 })
 			}),
 		))
+
+	it("go by the parent channel's access, whatever is stored for the thread", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeFollowed()
+				yield* removeFromParent(world, world.owner)
+				world.org.object.storage.db
+					.prepare(
+						`INSERT OR IGNORE INTO channel_access (userId, channelId, organizationId) VALUES (?, ?, ?)`,
+					)
+					.run(world.follower, world.threadId, world.org.id)
+				ok(yield* post(world, world.owner, "hello"))
+				expect(yield* received(world, "follower")).toEqual(nothing)
+			}),
+		))
 })
