@@ -233,16 +233,59 @@ export const syncChannelAccess = Effect.fn("OrgObject.syncChannelAccess")(functi
 	yield* publishChannelAccess(channelId, options)
 })
 
+const threadsOf = (channelId: ChannelId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.run(
+			SQLite.from(schema.channelsTable)
+				.select("id")
+				.where(($) => [$.parentChannelId.eq(channelId), $.type.eq("thread")]),
+		),
+	)
+
 /** The channel and its threads: a parent's access is its threads' too. */
 export const syncChannelTree = Effect.fn("OrgObject.syncChannelTree")(function* (channelId: ChannelId) {
-	const db = yield* Database.Database
 	yield* syncChannelAccess(channelId)
-	const threads = yield* db.run(
-		SQLite.from(schema.channelsTable)
-			.select("id")
-			.where(($) => [$.parentChannelId.eq(channelId), $.type.eq("thread")]),
-	)
+	const threads = yield* threadsOf(channelId)
 	yield* Effect.forEach(threads, (thread) => syncChannelAccess(thread.id), { discard: true })
+})
+
+/** The channel's readers who are in its organization: the ones who read its threads. */
+const memberReadersOf = Effect.fn("OrgObject.memberReadersOf")(function* (channelId: ChannelId) {
+	const db = yield* Database.Database
+	const rows = yield* db.run(
+		SQLite.from(schema.channelAccessTable, "ca")
+			.innerJoin(schema.organizationMembersTable, "om", (ca, om) =>
+				SQLite.and(
+					om.organizationId.eq(ca.organizationId),
+					om.userId.eq(ca.userId),
+					om.deletedAt.isNull(),
+				),
+			)
+			.select(($) => ({ userId: $.userId }))
+			.where(($) => [$.channelId.eq(channelId)]),
+	)
+	return new Set(rows.map((row) => row.userId))
+})
+
+/**
+ * A shared channel after its participants changed, with its threads when that moved someone of this
+ * organization (a guest who is in it too). Most such changes move guests only, who read no thread,
+ * so they leave the threads alone; of the threads, only those whose readers changed are projected.
+ */
+export const syncSharedChannel = Effect.fn("OrgObject.syncSharedChannel")(function* (channelId: ChannelId) {
+	const channelAccess = yield* ChannelAccessSyncService
+	const before = yield* memberReadersOf(channelId)
+	yield* syncChannelAccess(channelId)
+	const after = yield* memberReadersOf(channelId)
+	if (before.size === after.size && [...before].every((userId) => after.has(userId))) return
+	yield* Effect.forEach(
+		yield* threadsOf(channelId),
+		(thread) =>
+			Effect.flatMap(channelAccess.syncChannel(thread.id), (changed) =>
+				changed ? publishChannelAccess(thread.id) : Effect.void,
+			),
+		{ discard: true },
+	)
 })
 
 const accessOf = (userId: UserId) =>
