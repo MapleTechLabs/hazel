@@ -1557,6 +1557,7 @@
 .ts-2-qx0w4o { border-start-end-radius: var(--ts-radius-full); }
 .ts-2-qxed06 { border-end-end-radius: var(--ts-radius-lg); }
 .ts-2-r0sz7c { --ts-bg-solid: var(--ts-color-primary-tint); background-color: var(--ts-glass-on, var(--ts-material-fill, var(--ts-bg-solid, transparent))) var(--ts-glass-off, var(--ts-material-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)))); }
+.ts-2-r5jzrt { object-position: left top; }
 .ts-2-r8aty2 { border-end-start-radius: var(--ts-radius-sm); }
 .ts-2-rb0t95 { border-color: var(--ts-color-input); }
 .ts-2-rd9nxd { column-gap: var(--ts-space-0); }
