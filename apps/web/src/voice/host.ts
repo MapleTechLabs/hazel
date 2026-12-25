@@ -84,7 +84,7 @@ const PRESS_WAITS_MS = 2000
  * start a call when the next shell's call listens. So one that starts to listen passes over what was
  * pressed before the last one stopped, or more than {@link PRESS_WAITS_MS} ago.
  */
-export const callRequests: Effect.Effect<Stream.Stream<CallRequest>, never, Scope.Scope> = Effect.map(
+const callRequests: Effect.Effect<Stream.Stream<CallRequest>, never, Scope.Scope> = Effect.map(
 	subscribed,
 	(events) => {
 		let stoppedAt = Number.NEGATIVE_INFINITY
