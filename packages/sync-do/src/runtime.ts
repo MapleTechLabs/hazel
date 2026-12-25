@@ -381,19 +381,28 @@ export const makeSyncRuntime = <P, E, R>(options: {
 			...(windows.length === 0 ? {} : { windows }),
 		})
 
-	/** The changed rows `principal` may see; changed keys that come back missing become deletes. */
-	const deltaFrames = (principal: P, changes: ReadonlyArray<Change>) =>
+	/**
+	 * The changed rows `principal` may see; changed keys that come back missing become deletes.
+	 * `alsoKeys` (table to keys) are rows that did not change but may have become visible or hidden.
+	 */
+	const deltaFrames = (
+		principal: P,
+		changes: ReadonlyArray<Change>,
+		alsoKeys: ReadonlyMap<string, ReadonlyArray<string>> = new Map(),
+	) =>
 		Effect.gen(function* () {
-			const keysByTable = new Map<string, Array<string>>()
-			for (const change of changes) {
-				if (!tablesByName.has(change.tbl)) continue
-				const keys = keysByTable.get(change.tbl)
-				if (keys === undefined) keysByTable.set(change.tbl, [change.pk])
-				else keys.push(change.pk)
+			const keysByTable = new Map<string, Set<string>>()
+			const add = (table: string, key: string) => {
+				const keys = keysByTable.get(table)
+				if (keys === undefined) keysByTable.set(table, new Set([key]))
+				else keys.add(key)
 			}
+			for (const change of changes) if (tablesByName.has(change.tbl)) add(change.tbl, change.pk)
+			for (const [table, keys] of alsoKeys) for (const key of keys) add(table, key)
 			const frames: Array<string> = []
 			let rows = 0
-			for (const [name, keys] of keysByTable) {
+			for (const [name, keySet] of keysByTable) {
+				const keys = [...keySet]
 				const loaded = yield* loadKeys(tablesByName.get(name)!, principal, keys)
 				const found = new Set(loaded.map((row) => row.key))
 				rows += loaded.length
@@ -421,6 +430,31 @@ export const makeSyncRuntime = <P, E, R>(options: {
 			for (const pid of principals) affected.add(pid)
 		}
 		return affected
+	}
+
+	/**
+	 * For each affected principal, the rows (table to keys) whose visibility `changes` may have
+	 * changed, or `"all"` when some table cannot name them (`SyncTable.affectedKeys`).
+	 */
+	const visibilityKeys = (changes: ReadonlyArray<Change>) => {
+		const tables: Array<{
+			readonly name: string
+			readonly keysOf: ((principalId: string) => ReadonlyArray<string> | "all") | undefined
+		}> = []
+		for (const table of source.tables) {
+			const relevant = changes.filter((change) => table.dependsOn?.includes(change.tbl) === true)
+			if (relevant.length === 0) continue
+			tables.push({ name: table.name, keysOf: table.affectedKeys?.(relevant) })
+		}
+		return (pid: string): ReadonlyMap<string, ReadonlyArray<string>> | "all" => {
+			const keysByTable = new Map<string, ReadonlyArray<string>>()
+			for (const { name, keysOf } of tables) {
+				const keys = keysOf?.(pid) ?? "all"
+				if (keys === "all") return "all"
+				keysByTable.set(name, keys)
+			}
+			return keysByTable
+		}
 	}
 
 	const isAffected = (affected: ReadonlySet<string> | "all", pid: string) =>
@@ -470,28 +504,28 @@ export const makeSyncRuntime = <P, E, R>(options: {
 		Effect.gen(function* () {
 			const now = yield* Clock.currentTimeMillis
 			const affected = affectedBy(changes)
+			const visibilityKeysOf = visibilityKeys(changes)
 			const commit = encode({ _tag: "Commit", seq: through } as SyncServerFrame)
 			let rows = 0
 			let resnapshots = 0
 			for (const group of groupByPrincipal(sockets)) {
-				const resnapshot = isAffected(affected, group.pid)
+				const accessChanged = isAffected(affected, group.pid)
+				const alsoKeys = accessChanged ? visibilityKeysOf(group.pid) : undefined
+				const resnapshot = alsoKeys === "all"
 				// A resnapshot differs for sockets that page and those that do not.
 				const modes = resnapshot
 					? [...new Set(group.sockets.map((live) => live.attachment.paging === true))]
 					: [false]
+				const load = resnapshot
+					? Effect.forEach(modes, (paging) => snapshotFrames(group.principal, paging))
+					: Effect.map(deltaFrames(group.principal, changes, alsoKeys), (delta) => [delta])
 				const result = yield* guarded(
 					group,
-					resnapshot
+					accessChanged
 						? Effect.flatMap(reauthorize(group), (allowed) =>
-								allowed
-									? Effect.asSome(
-											Effect.forEach(modes, (paging) =>
-												snapshotFrames(group.principal, paging),
-											),
-										)
-									: Effect.succeedNone,
+								allowed ? Effect.asSome(load) : Effect.succeedNone,
 							)
-						: Effect.map(deltaFrames(group.principal, changes), (delta) => Option.some([delta])),
+						: Effect.asSome(load),
 					resnapshot ? "resnapshot" : "flush",
 				)
 				const byMode = Option.flatten(result)

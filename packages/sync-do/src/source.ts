@@ -72,6 +72,15 @@ export interface SyncTable<P, E = never, R = never> {
 	 * Omitted or `"all"`: every socket resnapshots.
 	 */
 	readonly affectedPrincipals?: (changes: ReadonlyArray<Change>) => ReadonlyArray<string> | "all"
+	/**
+	 * The keys of this table that changes to the `dependsOn` tables (only those are passed) may have
+	 * shown to or hidden from an affected principal. A flush then sends those rows as a delta (a key
+	 * that no longer loads becomes a delete) instead of a snapshot of every table, when each table
+	 * the changes reach can name its keys. `"all"`, or omitted: the principal resnapshots.
+	 */
+	readonly affectedKeys?: (
+		changes: ReadonlyArray<Change>,
+	) => (principalId: string) => ReadonlyArray<string> | "all"
 	/** Windowed history (see {@link SyncPaging}). */
 	readonly paging?: SyncPaging<P, E, R>
 }
