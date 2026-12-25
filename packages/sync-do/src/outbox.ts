@@ -95,8 +95,6 @@ export interface DrainResult {
 	readonly delivered: number
 	readonly retried: number
 	readonly dead: number
-	/** The earliest target head's due time, for the alarm. */
-	readonly nextAt: number | undefined
 }
 
 /**
@@ -312,14 +310,13 @@ export const drainOutbox = <R>(
 				}),
 			{ concurrency: options?.concurrency ?? DEFAULT_DRAIN_CONCURRENCY, discard: true },
 		)
-		const nextAt = yield* nextOutboxAlarm
 		yield* Effect.annotateCurrentSpan({
 			"outbox.heads": dueHeads.length,
 			"outbox.delivered": counts.delivered,
 			"outbox.retried": counts.retried,
 			"outbox.dead": counts.dead,
 		})
-		return { ...counts, nextAt }
+		return counts
 	}).pipe(Effect.withSpan("SyncDO.drainOutbox"))
 
 /**
@@ -372,7 +369,7 @@ export const deliverKindsNow = <R>(
 			"outbox.dead": counts.dead,
 			"outbox.claimed_elsewhere": skipped,
 		})
-		return { ...counts, nextAt: yield* nextOutboxAlarm }
+		return counts
 	}).pipe(Effect.withSpan("SyncDO.deliverKindsNow"))
 
 /** A drainer bound to one object's delivery function; concurrent drains run one after another. */
