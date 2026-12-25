@@ -151,7 +151,8 @@ export const headSeq = (sql: SqlStorageLike): number => {
 		sql,
 		SQLite.from(changesTable).select(($) => ({ head: SQLite.max($.seq) })),
 	)[0]?.head
-	return Math.max(head ?? 0, oldestSeq(sql))
+	// Pruning deletes every row up to the floor, so any row left is above it: only an empty log needs it.
+	return head ?? oldestSeq(sql)
 }
 
 export interface ChangeBatch {
@@ -199,6 +200,8 @@ export const pruneChanges = (sql: SqlStorageLike, options: PruneOptions): number
 	const maxAgeMs = options.maxAgeMs ?? DEFAULT_RETENTION.maxAgeMs
 	const floor = oldestSeq(sql)
 	const head = headSeq(sql)
+	// All within the newest `keepLatest`: nothing to prune, whatever its age.
+	if (head - keepLatest <= floor) return floor
 	const aged = SQLite.runSync(
 		sql,
 		SQLite.from(changesTable)
@@ -230,11 +233,13 @@ export const nextChangePruneAt = (
 ): number | undefined => {
 	const keepLatest = retention.keepLatest ?? DEFAULT_RETENTION.keepLatest
 	const maxAgeMs = retention.maxAgeMs ?? DEFAULT_RETENTION.maxAgeMs
+	const newestPrunable = headSeq(sql) - keepLatest
+	if (newestPrunable <= 0) return undefined
 	const at = SQLite.runSync(
 		sql,
 		SQLite.from(changesTable)
 			.select(($) => ({ at: SQLite.min($.at) }))
-			.where(($) => [$.seq.lte(headSeq(sql) - keepLatest)]),
+			.where(($) => [$.seq.lte(newestPrunable)]),
 	)[0]?.at
 	return at === null || at === undefined ? undefined : at + maxAgeMs
 }
