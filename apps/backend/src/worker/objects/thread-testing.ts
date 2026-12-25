@@ -1,0 +1,154 @@
+/** The world of the thread tests, built through the RPCs: an organization with a channel and a thread in it. */
+import { SQLite, schema } from "@hazel/db"
+import { CurrentUser } from "@hazel/domain"
+import { CreateThreadRequest } from "@hazel/domain/rpc"
+import type { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
+import { Cause, Effect, Exit, type Scope } from "effect"
+import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
+import { Directory } from "../../services/directory"
+import { channelTarget, orgTarget } from "./kinds"
+import { encodeInvokePrincipal } from "./principal"
+import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
+
+const uuid = () => crypto.randomUUID()
+
+export const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
+	Effect.runPromise(Effect.scoped(effect) as Effect.Effect<A, E>)
+
+export const call = (object: TestObject, id: string, tag: HazelRpcTag, payload: unknown, user: UserId) =>
+	Effect.gen(function* () {
+		const rpc = yield* rpcFor(tag)
+		const response = yield* object.invoke({
+			objectId: id,
+			tag,
+			payload: yield* encodePayload(rpc, payload),
+			principal: yield* encodeInvokePrincipal({
+				user: new CurrentUser.Schema({
+					id: user,
+					role: "member",
+					email: `${user}@example.com`,
+					isOnboarded: true,
+					timezone: null,
+					settings: null,
+				}),
+				botScopes: null,
+			}),
+		})
+		return yield* decodeExit(rpc, structuredClone(response).exit)
+	})
+
+/** The answer, untyped as `call` leaves it; a failure throws. */
+export const ok = (exit: Exit.Exit<any, unknown>) => {
+	if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
+	return exit.value
+}
+
+export const rows = <T>(object: TestObject, query: string, ...params: Array<string>) =>
+	object.storage.db.prepare(query).all(...params) as Array<T>
+
+/** The first row, which the test needs to be there. */
+const firstRow = <T>(object: TestObject, query: string, ...params: Array<string>) => {
+	const [row] = rows<T>(object, query, ...params)
+	if (row === undefined) throw new Error(`No row: ${query}`)
+	return row
+}
+
+const directoryUser = (objects: TestObjects, id: UserId) =>
+	Effect.flatMap(Directory, (directory) =>
+		directory.db.run(
+			SQLite.insertInto(schema.usersTable).values({
+				id,
+				externalId: `ext-${id}`,
+				email: `${id}@example.com`,
+				firstName: "First",
+				lastName: "Last",
+			}),
+		),
+	).pipe(Effect.provideContext(objects.directory))
+
+/** An org of `owner` and the others, joined by its public link. */
+const makeOrg = (objects: TestObjects, slug: string, owner: UserId, others: ReadonlyArray<UserId>) =>
+	Effect.gen(function* () {
+		const id = uuid() as OrganizationId
+		const object = yield* objects.get(orgTarget(id))
+		const as = (user: UserId, tag: HazelRpcTag, payload: unknown) =>
+			Effect.map(call(object, id, tag, payload, user), ok)
+		yield* as(owner, "organization.create", {
+			name: slug,
+			slug,
+			logoUrl: null,
+			settings: null,
+			isPublic: false,
+		})
+		yield* as(owner, "organization.setPublicMode", { id, isPublic: true })
+		const join = (user: UserId) => as(user, "organization.joinViaPublicInvite", { slug })
+		yield* Effect.forEach(others, join, { discard: true })
+		return { id, object, as, join }
+	})
+
+/** A channel of everyone in the org, with a thread that `follower` follows. */
+export const makeWorld = (type: "public" | "private" = "private") =>
+	Effect.gen(function* () {
+		const objects = yield* makeTestObjects
+		const [owner, follower, other] = [uuid(), uuid(), uuid()] as [UserId, UserId, UserId]
+		yield* Effect.forEach([owner, follower, other], (id) => directoryUser(objects, id))
+		const org = yield* makeOrg(objects, "acme", owner, [follower, other])
+		const parentId = uuid() as ChannelId
+		yield* org.as(owner, "channel.create", {
+			id: parentId,
+			name: "team",
+			icon: null,
+			type,
+			organizationId: org.id,
+			parentChannelId: null,
+			sectionId: null,
+			addAllMembers: true,
+		})
+		const threadId = (yield* org.as(
+			owner,
+			"channel.createThread",
+			new CreateThreadRequest({
+				messageId: uuid() as MessageId,
+				channelId: parentId,
+				organizationId: org.id,
+			}),
+		)).data.id as ChannelId
+		yield* org.as(follower, "channelMember.create", { channelId: threadId })
+		const thread = yield* objects.get(channelTarget(threadId))
+		return { objects, org, owner, follower, other, parentId, threadId, thread }
+	})
+
+export type World = Effect.Success<ReturnType<typeof makeWorld>>
+
+export const membershipOf = (world: World, channelId: ChannelId, user: UserId) =>
+	firstRow<{ id: string }>(
+		world.org.object,
+		`SELECT id FROM channel_members WHERE channelId = ? AND userId = ? AND deletedAt IS NULL`,
+		channelId,
+		user,
+	).id
+
+export const orgMemberOf = (org: TestObject, user: UserId) =>
+	firstRow<{ id: string }>(org, `SELECT id FROM organization_members WHERE userId = ?`, user).id
+
+export const post = (world: World, author: UserId, content: string) =>
+	call(
+		world.thread,
+		world.threadId,
+		"message.create",
+		{
+			channelId: world.threadId,
+			content,
+			embeds: null,
+			replyToMessageId: null,
+			threadChannelId: null,
+			authorId: author,
+			deletedAt: null,
+		},
+		author,
+	)
+
+export const removeFromParent = (world: World, by: UserId) =>
+	world.org.as(by, "channelMember.delete", {
+		id: membershipOf(world, world.parentId, world.follower),
+	})

@@ -496,6 +496,12 @@ describe("ChannelObject messages", () => {
 				world.org.storage.db
 					.prepare(`UPDATE channels SET parentChannelId = ? WHERE id = ?`)
 					.run(parent.id, thread.id)
+				// The fixture's channels carry no access rows; a thread's followers must read its parent.
+				world.org.storage.db
+					.prepare(
+						`INSERT INTO channel_access (userId, channelId, organizationId) VALUES (?, ?, ?)`,
+					)
+					.run(world.alice, parent.id, world.orgId)
 				world.org.storage.db
 					.prepare(`UPDATE channel_members SET isMuted = 1 WHERE channelId = ? AND userId = ?`)
 					.run(parent.id, world.alice)
