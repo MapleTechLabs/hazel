@@ -12,6 +12,19 @@ describe("time zone offsets", () => {
 		expect(offsetAt("Asia/Kolkata", winter)).toBe(5.5)
 	})
 
+	test("zones past UTC+12 read ahead of UTC at any hour, not a day behind", () => {
+		for (const hour of [0, 9, 11, 12, 23]) {
+			const at = Date.UTC(2026, 11, 31, hour, 30)
+			expect(offsetAt("Pacific/Fiji", at)).toBe(12)
+			expect(offsetAt("Pacific/Auckland", at)).toBe(13)
+			expect(offsetAt("Pacific/Tongatapu", at)).toBe(13)
+			expect(offsetAt("Pacific/Kiritimati", at)).toBe(14)
+			expect(offsetAt("Pacific/Chatham", at)).toBe(13.75)
+			expect(offsetAt("Pacific/Pago_Pago", at)).toBe(-11)
+			expect(offsetAt("America/St_Johns", at)).toBe(-3.5)
+		}
+	})
+
 	test("an unknown zone reads as UTC instead of throwing", () => {
 		expect(offsetAt("Not/AZone", winter)).toBe(0)
 	})
