@@ -84,11 +84,12 @@ describe.runIf(inBrowser)("item badge on hover", () => {
 		expect(getComputedStyle(badge).translate).toBe("none")
 		expect(getComputedStyle(badge).transitionProperty).toContain("translate")
 		expect(getComputedStyle(badge).transitionDuration).toBe("0.15s")
+		// Heard, not looked up afterwards: on a slow machine the slide is over before `hover` returns.
+		const ran: Array<string> = []
+		badge.addEventListener("transitionrun", (event) => ran.push(event.propertyName))
 		await hover(badge.closest('[data-ts="item"]')!)
-		// Running: the badge's own transition, not a jump.
-		expect(badge.getAnimations().map((a) => (a as CSSTransition).transitionProperty)).toContain(
-			"translate",
-		)
+		// The badge's own transition, not a jump.
+		expect(ran).toContain("translate")
 		await new Promise((resolve) => setTimeout(resolve, 250))
 		expect(getComputedStyle(badge).translate).toBe("-24px")
 	})
