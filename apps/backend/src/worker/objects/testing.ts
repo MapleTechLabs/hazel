@@ -46,6 +46,7 @@ import { makeRpcDispatcher, type RpcDispatcherShape } from "../../rpc/dispatch"
 import { objectHandlersLive } from "./handlers"
 import type { InvokePrincipal } from "./principal"
 import { formatTarget, type ObjectTarget } from "./kinds"
+import type { ApplyEffectResult } from "./effects/registry"
 import { ObjectStubs } from "./protocol"
 import { makeObjectRuntime, type ObjectRuntime } from "./runtime"
 
@@ -53,6 +54,59 @@ import { makeObjectRuntime, type ObjectRuntime } from "./runtime"
 export class ObjectUnreachableError extends Data.TaggedError("ObjectUnreachableError")<{
 	readonly target: string
 }> {}
+
+/** What workerd answers a call past its depth limit (`TestObjectsOptions.subrequestDepthLimit`). */
+export class SubrequestDepthError extends Data.TaggedError("SubrequestDepthError")<{
+	readonly message: string
+}> {}
+
+/**
+ * How workerd counts call depth. An object has one I/O context, and a call it makes is booked on
+ * the newest request still open there, whichever request's code makes it (`IoContext::
+ * getCurrentIncomingRequest`). So two objects delivering to each other at once push each other's
+ * depth up, though no delivery waits on another.
+ */
+const makeDepthModel = (limit: number) => {
+	interface Incoming {
+		readonly depth: number
+		handled: boolean
+	}
+	/** Each object's open requests, newest first. */
+	const open = new Map<string, Array<Incoming>>()
+	const refused: Array<string> = []
+	return {
+		refused,
+		/** The depth a call `from` makes now arrives with. */
+		callFrom: (from: string, label: string) =>
+			Effect.suspend(() => {
+				const depth = (open.get(from)?.[0]?.depth ?? 0) + 1
+				if (depth <= limit) return Effect.succeed(depth)
+				refused.push(label)
+				return Effect.fail(new SubrequestDepthError({ message: "Subrequest depth limit exceeded." }))
+			}),
+		/** Run an object's handler as a request that arrived at `depth`. */
+		incoming: <A, E>(object: string, depth: number, handler: Effect.Effect<A, E>) =>
+			Effect.suspend(() => {
+				const request: Incoming = { depth, handled: false }
+				// A newer request takes over the background work of those already answered.
+				open.set(object, [request, ...(open.get(object) ?? []).filter((other) => !other.handled)])
+				return Effect.ensuring(
+					handler,
+					Effect.sync(() => {
+						request.handled = true
+						// Answered while a newer one is open: gone. Otherwise it stays for its background work.
+						const requests = open.get(object) ?? []
+						if (requests[0] !== request) {
+							open.set(
+								object,
+								requests.filter((other) => other !== request),
+							)
+						}
+					}),
+				)
+			}),
+	}
+}
 
 /** Config the app services read while they build; values are inert placeholders. */
 const TEST_CONFIG = {
@@ -113,6 +167,8 @@ export interface TestObjects {
 	readonly deliveries: Array<string>
 	/** Make deliveries to `target` fail (outbox retry), or succeed again. */
 	readonly setUnreachable: (target: ObjectTarget, unreachable: boolean) => void
+	/** Deliveries refused for their depth (`subrequestDepthLimit`), as `target kind`. */
+	readonly depthRefused: ReadonlyArray<string>
 	/**
 	 * Hold deliveries to `target` until `release`; `reached` completes when one is waiting (a
 	 * drain that can't finish, as a slow object would make it).
@@ -182,6 +238,8 @@ export interface TestObjectsOptions {
 	readonly apns?: boolean
 	/** LiveKit configured (default true): its server API calls are recorded. */
 	readonly liveKit?: boolean
+	/** Refuse deliveries deeper than this, counted as workerd does (its limit is 16; default: none). */
+	readonly subrequestDepthLimit?: number
 }
 
 export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
@@ -194,6 +252,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 		const published: TestObjects["published"] = []
 		const deliveries: Array<string> = []
 		const unreachable = new Set<string>()
+		const depths = makeDepthModel(options.subrequestDepthLimit ?? Number.POSITIVE_INFINITY)
 		const held = new Map<string, { reached: Deferred.Deferred<void>; gate: Deferred.Deferred<void> }>()
 		const objects = new Map<string, TestObject>()
 		const namingRequests: Array<ThreadNamingContext> = []
@@ -246,34 +305,58 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 				bookmark: () => Effect.die("Point-in-time recovery is not available on test objects"),
 				reset: () => Effect.die("Test objects cannot be reset"),
 				applyEffect: (request) =>
-					Effect.suspend(() => {
-						if (unreachable.has(formatTarget(target))) {
-							return Effect.fail(new ObjectUnreachableError({ target: formatTarget(target) }))
-						}
-						const hold = held.get(formatTarget(target))
-						const wait =
-							hold === undefined
-								? Effect.void
-								: Effect.andThen(
-										Deferred.succeed(hold.reached, undefined),
-										Deferred.await(hold.gate),
-									)
-						return wait.pipe(
-							Effect.andThen(
-								Effect.sync(() =>
-									deliveries.push(`${formatTarget(target)} ${request.kind} ${request.key}`),
+					Effect.suspend(
+						(): Effect.Effect<
+							ApplyEffectResult,
+							ObjectUnreachableError | SubrequestDepthError
+						> => {
+							if (unreachable.has(formatTarget(target))) {
+								return Effect.fail(
+									new ObjectUnreachableError({ target: formatTarget(target) }),
+								)
+							}
+							const hold = held.get(formatTarget(target))
+							const wait =
+								hold === undefined
+									? Effect.void
+									: Effect.andThen(
+											Deferred.succeed(hold.reached, undefined),
+											Deferred.await(hold.gate),
+										)
+							const { sender } = request
+							const depth =
+								sender.kind === "worker"
+									? Effect.succeed(1)
+									: depths.callFrom(
+											formatTarget(sender),
+											`${formatTarget(target)} ${request.kind}`,
+										)
+							return wait.pipe(
+								Effect.andThen(depth),
+								Effect.tap(() =>
+									Effect.sync(() =>
+										deliveries.push(
+											`${formatTarget(target)} ${request.kind} ${request.key}`,
+										),
+									),
 								),
-							),
-							Effect.andThen(
-								isolated(
-									Effect.flatMap(get(target), (object) => object.applyEffect(request)),
+								Effect.flatMap((arrivedAt) =>
+									isolated(
+										Effect.flatMap(get(target), (object) =>
+											depths.incoming(
+												formatTarget(target),
+												arrivedAt,
+												object.applyEffect(request),
+											),
+										),
+									),
 								),
-							),
-							// From the Worker (a route, the directory path) it is a test's own call;
-							// between objects it runs inside a delivery that must not wait on itself.
-							(applied) => (request.sender.kind === "worker" ? settled(applied) : applied),
-						)
-					}),
+								// From the Worker (a route, the directory path) it is a test's own call;
+								// between objects it runs inside a delivery that must not wait on itself.
+								(applied) => (request.sender.kind === "worker" ? settled(applied) : applied),
+							)
+						},
+					),
 			}),
 		}
 
@@ -406,8 +489,12 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			}).pipe(
 				Effect.map((object): TestObject => ({
 					...object,
-					invoke: (request) => settled(object.invoke(request)),
-					call: (request) => settled(object.call(request)),
+					invoke: (request) =>
+						settled(depths.incoming(formatTarget(target), 1, object.invoke(request))),
+					call: (request) =>
+						settled(depths.incoming(formatTarget(target), 1, object.call(request))),
+					// An alarm is an event of its own: nothing called it.
+					alarm: depths.incoming(formatTarget(target), 0, object.alarm),
 					storage,
 					state,
 				})),
@@ -490,6 +577,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			directorySql: Context.get(directoryDatabase, SqlClient),
 			published,
 			deliveries,
+			depthRefused: depths.refused,
 			setUnreachable: (target, value) => {
 				if (value) unreachable.add(formatTarget(target))
 				else unreachable.delete(formatTarget(target))

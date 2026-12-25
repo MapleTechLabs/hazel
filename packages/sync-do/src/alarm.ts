@@ -31,12 +31,13 @@ export const earliest = (deadlines: ReadonlyArray<number | null | undefined>): n
 export const scheduleAlarm = (
 	storage: AlarmStorageLike,
 	deadlines: ReadonlyArray<number | null | undefined>,
+	minDelayMs = MIN_DELAY_MS,
 ): Effect.Effect<number | undefined, SyncAlarmError> =>
 	Effect.gen(function* () {
 		const deadline = earliest(deadlines)
 		if (deadline === undefined) return undefined
 		const now = yield* Clock.currentTimeMillis
-		const target = Math.max(deadline, now + MIN_DELAY_MS)
+		const target = Math.max(deadline, now + minDelayMs)
 		return yield* Effect.tryPromise({
 			try: async () => {
 				const current = await storage.getAlarm()

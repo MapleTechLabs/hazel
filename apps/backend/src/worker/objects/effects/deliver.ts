@@ -168,21 +168,22 @@ const runLocal = <R>(sideOf: Side<R>, row: OutboxRow, sender: EffectSender) =>
 
 /**
  * Every object's outbox `deliver`, as the object `kind` whose stored id `currentId` returns: the
- * sender identity receivers check (`ApplyEffectRequest.sender`).
+ * sender identity receivers check (`ApplyEffectRequest.sender`). `currentDepth`: `../call-depth.ts`.
  */
 export const deliverOutboxRowFrom =
-	(kind: ObjectKind, currentId: () => string | undefined) => (row: OutboxRow) =>
+	(kind: ObjectKind, currentId: () => string | undefined, currentDepth: () => number) => (row: OutboxRow) =>
 		Effect.suspend(() => {
 			const id = currentId()
 			// Rows are only written after an entry point carried the id; retry if not yet known.
 			if (id === undefined) return Effect.fail(failure(`Sender ${kind} has no id yet`))
-			return deliverOutboxRow(row, { kind, id })
+			return deliverOutboxRow(row, { kind, id }, currentDepth)
 		})
 
 /** Deliver one outbox row as `sender`. */
 export const deliverOutboxRow = (
 	row: OutboxRow,
 	sender: EffectSender,
+	currentDepth: () => number,
 ): Effect.Effect<
 	void,
 	OutboxDeliveryError,
@@ -221,6 +222,7 @@ export const deliverOutboxRow = (
 				payload: row.payload,
 				key: row.id,
 				sender,
+				depth: currentDepth() + 1,
 			})
 			.pipe(Effect.mapError((cause) => failure(`${row.target} unreachable: ${String(cause)}`)))
 		if (result._tag === "Rejected") return yield* failure(result.message, result.retryable)

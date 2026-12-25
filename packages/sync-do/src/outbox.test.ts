@@ -788,6 +788,37 @@ describe("synced object", () => {
 		}).pipe(Effect.provide(sqliteClientLayer(storage)))
 	})
 
+	it.effect("a paused drain leaves its rows unattempted and the alarm goes on with them soon", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		let paused = false
+		const delivered: Array<string> = []
+		const object = makeSyncedObject({
+			storage,
+			state: makeFakeState(),
+			source: makeToySource(makeToyControls()),
+			deliver: (row) =>
+				Effect.sync(() => {
+					delivered.push(row.id)
+					paused = true
+				}),
+			drain: { paused: () => paused },
+		})
+		return Effect.gen(function* () {
+			for (const id of ["a", "b"]) yield* enqueue({ id, target: "T", kind: "k", payload: null })
+			yield* object.afterCommit
+			expect(delivered).toEqual(["a"])
+			expect(outboxRows(storage)).toMatchObject([{ id: "b", attempts: 0, status: "pending" }])
+			expect(storage.alarm()).toBe(100)
+
+			paused = false
+			yield* TestClock.adjust(100)
+			yield* object.alarm
+			expect(delivered).toEqual(["a", "b"])
+			expect(outboxRows(storage)).toEqual([])
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
 	it.effect("afterCommit is total: a rejected setAlarm or a failing flush still returns the seq", () => {
 		const storage = makeFakeStorage()
 		storage.db.exec(TOY_DDL)
