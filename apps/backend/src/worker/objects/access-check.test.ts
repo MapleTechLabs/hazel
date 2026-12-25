@@ -83,8 +83,8 @@ const give = (org: TestObject, orgId: string, channelId: string, userId: string)
 const take = (org: TestObject, channelId: string, userId: string) =>
 	execute(org, `DELETE FROM channel_access WHERE channelId = ? AND userId = ?`, channelId, userId)
 
-/** An organization of `members` people and `channels` public channels, everyone's rows stored. */
-const makePlain = (objects: TestObjects, members: number, channels: number) =>
+/** An organization of `members` people and `channels` public channels, everyone's rows `stored`. */
+const makePlain = (objects: TestObjects, members: number, channels: number, stored = true) =>
 	Effect.gen(function* () {
 		const orgId = uuid() as OrganizationId
 		const org = yield* objects.get(orgTarget(orgId))
@@ -106,10 +106,12 @@ const makePlain = (objects: TestObjects, members: number, channels: number) =>
 				orgId,
 			)
 		}
-		execute(
-			org,
-			`INSERT INTO channel_access (userId, channelId, organizationId) SELECT m.userId, c.id, c.organizationId FROM organization_members m, channels c`,
-		)
+		if (stored) {
+			execute(
+				org,
+				`INSERT INTO channel_access (userId, channelId, organizationId) SELECT m.userId, c.id, c.organizationId FROM organization_members m, channels c`,
+			)
+		}
 		makeUnchecked(org)
 		return { org, orgId }
 	})
@@ -355,9 +357,9 @@ describe("the check of the stored access rows", () => {
 	it("keeps little between steps, whatever the number of people", () =>
 		run(
 			Effect.gen(function* () {
-				const { org } = yield* makePlain(yield* makeTestObjects, 1_000, 110)
 				// Everyone lacks a row, in every channel.
-				execute(org, `DELETE FROM channel_access`)
+				const { org } = yield* makePlain(yield* makeTestObjects, 1_000, 110, false)
+				expect(rows(org, `SELECT userId FROM channel_access LIMIT 1`)).toEqual([])
 				yield* alarms(org, 2)
 				const kept = marker(org) ?? ""
 				expect(kept).toContain('"steps":2')
@@ -536,7 +538,7 @@ describe("the check of the stored access rows", () => {
 	it("takes fewer channels in a step the more members there are", () =>
 		run(
 			Effect.gen(function* () {
-				const { org } = yield* makePlain(yield* makeTestObjects, 1_000, 60)
+				const { org } = yield* makePlain(yield* makeTestObjects, 1_000, 60, false)
 				yield* alarms(org, 1)
 				expect(marker(org)).toContain('"today":{"channels":{"channels":50,')
 			}),
