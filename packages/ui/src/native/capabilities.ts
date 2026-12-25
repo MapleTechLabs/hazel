@@ -1,4 +1,4 @@
-import { Data, Effect, Result } from "effect"
+import { Data, Effect, Match, Result } from "effect"
 import type { Json } from "@mapletechlabs/tessera/native/wire"
 import type * as Spec from "../vocabulary/spec.ts"
 import type { NativeNode } from "./host.ts"
@@ -60,29 +60,22 @@ export const requirements = (node: NativeNode): Feature[] => {
 	const prop = (k: string) => node.sent.get(k)?.value
 	const slot = (k: string) =>
 		node.children.some((child) => child.tag === "ts:slot" && child.sent.get("name")?.value === k)
-	switch (node.tag) {
-		case "ts:textField":
-			return [
-				...(prop("secret") ? ["textField.secret" as const] : []),
-				...(prop("copyable") ? ["textField.copyable" as const] : []),
-			]
-		case "ts:composer":
-			return prop("context") ? ["composer.context"] : []
-		case "ts:dialog":
-			return slot("secondaryActions") ? ["dialog.secondaryActions"] : []
-		case "ts:select":
-			return slot("footer") ? ["select.footer"] : []
-		case "ts:contextMenu":
-			return ranges(prop("entries")) ? ["contextMenu.change"] : []
-		case "ts:tabBar":
-			return node.events?.handlers.move ? ["tabBar.move"] : []
-		case "ts:toggle":
-			return prop("indeterminate") ? ["toggle.indeterminate"] : []
-		case "ts:attachmentGrid":
-			return prop("more") ? ["attachmentGrid.pressMore"] : []
-		default:
-			return []
-	}
+	return Match.value(node.tag).pipe(
+		Match.withReturnType<Feature[]>(),
+		Match.when("ts:textField", () => [
+			...(prop("secret") ? ["textField.secret" as const] : []),
+			...(prop("copyable") ? ["textField.copyable" as const] : []),
+		]),
+		Match.when("ts:composer", () => (prop("context") ? ["composer.context"] : [])),
+		Match.when("ts:dialog", () => (slot("secondaryActions") ? ["dialog.secondaryActions"] : [])),
+		Match.when("ts:select", () => (slot("footer") ? ["select.footer"] : [])),
+		Match.when("ts:contextMenu", () => (ranges(prop("entries")) ? ["contextMenu.change"] : [])),
+		Match.when("ts:tabBar", () => (node.events?.handlers.move ? ["tabBar.move"] : [])),
+		Match.when("ts:toggle", () => (prop("indeterminate") ? ["toggle.indeterminate"] : [])),
+		Match.when("ts:attachmentGrid", () => (prop("more") ? ["attachmentGrid.pressMore"] : [])),
+		// Tags are open strings (extensions add their own): any other one asks for nothing.
+		Match.orElse(() => []),
+	)
 }
 
 export function linkResult(
