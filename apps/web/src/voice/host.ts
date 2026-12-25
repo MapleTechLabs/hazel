@@ -9,11 +9,11 @@
 import { BrowserKeyValueStore } from "@effect/platform-browser"
 import { CallHost, type CallRequest, type KeptText } from "@hazel/shared-screens/voice/host"
 import { CALL_CHAT_KEY } from "@hazel/shared-screens/voice/VoiceStage"
-import { Effect, Layer, Option, Queue, Stream } from "effect"
+import { Effect, Layer, Option, Queue, type Scope, Stream } from "effect"
 import { KeyValueStore, layerMemory } from "effect/persistence/KeyValueStore"
 import { callPopupActions } from "../platform/call-popup"
 import { windowFocus } from "../platform/presence/activity"
-import { eventsOf } from "../root/bus"
+import { subscribed } from "../root/bus"
 import { playCue } from "./cues"
 import { setVoicePresence } from "./presence"
 import { startRingtone } from "./ringtone"
@@ -73,13 +73,22 @@ const linkPresses: Stream.Stream<void> = Stream.callback<void>((queue) =>
 	),
 )
 
-/** The calls asked for on the app's bus. */
-const requests: Stream.Stream<CallRequest> = eventsOf("AppRequest").pipe(
-	Stream.map(({ request }) => request),
-	Stream.filter(
-		(request): request is Extract<typeof request, CallRequest> =>
-			request._tag === "JoinVoice" || request._tag === "ShowVoiceCall",
-	),
+/**
+ * The calls asked for on the app's bus. Heard from here on, not from when the call starts to listen:
+ * the shell draws its "Join call" a moment before that, and a press then waits for the call.
+ */
+export const callRequests: Effect.Effect<Stream.Stream<CallRequest>, never, Scope.Scope> = Effect.map(
+	subscribed,
+	(events) =>
+		events.pipe(
+			Stream.flatMap((event) => {
+				if (event._tag !== "AppRequest") return Stream.empty
+				const { request } = event
+				return request._tag === "JoinVoice" || request._tag === "ShowVoiceCall"
+					? Stream.make(request)
+					: Stream.empty
+			}),
+		),
 )
 
 /** The ringtone, for as long as the stream runs. */
@@ -124,6 +133,7 @@ export const keptIn = (layer: Layer.Layer<KeyValueStore>, key: string): Effect.E
 export const webCallHostLayer = Layer.effect(
 	CallHost,
 	Effect.gen(function* () {
+		const requests = yield* callRequests
 		const settings = yield* keptIn(BrowserKeyValueStore.layerLocalStorage, "hazel.voice.settings")
 		const announced = yield* keptIn(BrowserKeyValueStore.layerSessionStorage, "hazel.voice.presence")
 		return CallHost.of({

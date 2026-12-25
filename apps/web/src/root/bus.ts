@@ -7,7 +7,7 @@
  * synchronous callbacks and the call engine.
  */
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
-import { Context, Effect, Layer, PubSub, Stream } from "effect"
+import { Context, Effect, Layer, PubSub, type Scope, Stream } from "effect"
 
 export type BusEvent =
 	/** What a page asks the app for; the shell acts on it. */
@@ -21,6 +21,8 @@ export class AppBus extends Context.Service<AppBus>()("hazel/web/AppBus", {
 		publish: (event: BusEvent): Effect.Effect<void> => Effect.asVoid(PubSub.publish(pubsub, event)),
 		/** Every event published while the stream runs. */
 		events: Stream.fromPubSub(pubsub),
+		/** Every event published from now on, kept until the stream takes it: for one reader. */
+		subscribed: Effect.map(PubSub.subscribe(pubsub), Stream.fromSubscription),
 	})),
 }) {
 	static readonly layer = Layer.effect(this, this.make)
@@ -38,8 +40,5 @@ export const publish = (event: BusEvent): void => Effect.runSync(bus.publish(eve
 /** Every event published while the stream runs. */
 export const events: Stream.Stream<BusEvent> = bus.events
 
-/** The events of one kind, as their payloads. */
-export const eventsOf = <Tag extends BusEvent["_tag"]>(
-	tag: Tag,
-): Stream.Stream<Extract<BusEvent, { _tag: Tag }>> =>
-	events.pipe(Stream.filter((event): event is Extract<BusEvent, { _tag: Tag }> => event._tag === tag))
+/** Every event published from now on, kept until the stream takes it: for one reader. */
+export const subscribed: Effect.Effect<Stream.Stream<BusEvent>, never, Scope.Scope> = bus.subscribed
