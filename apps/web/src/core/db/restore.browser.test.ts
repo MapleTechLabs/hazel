@@ -110,7 +110,19 @@ const load = async (databaseName: string) => {
 		return sockets.latest("/sync/org/a")!
 	}
 	const rowCount = () => [...collections.values()].reduce((sum, collection) => sum + collection.size, 0)
-	return { collections, readyAt, openedAt, allReady, socket, rowCount, unload, startedAt }
+	/**
+	 * The collections whose rows are on disk up to a stored seq: a seq is written after its rows. In a
+	 * transaction of its own, which SQLite refuses while a write is open: it counts committed ones.
+	 */
+	const storedCount = async () => {
+		const [counted] = await database.execute<{ readonly n: number }>(
+			`BEGIN IMMEDIATE;
+			SELECT count(DISTINCT collection_id) AS n FROM collection_metadata WHERE key = 'seq:org:a';
+			COMMIT`,
+		)
+		return counted?.n
+	}
+	return { collections, readyAt, openedAt, allReady, socket, rowCount, storedCount, unload, startedAt }
 }
 
 describe("local cache on OPFS", () => {
@@ -130,8 +142,11 @@ describe("local cache on OPFS", () => {
 			;(await first.socket()).snapshot(10, snapshot)
 			await ready
 			expect(first.rowCount()).toBe(totalRows)
-			// The rows' and then the seqs' writes land on disk.
-			await new Promise((resolve) => setTimeout(resolve, 2_500))
+			// The writes trail the rows on screen, and an unload does not wait for them.
+			await vi.waitFor(async () => expect(await first.storedCount()).toBe(first.collections.size), {
+				timeout: 60_000,
+				interval: 100,
+			})
 			cleanups.splice(cleanups.indexOf(first.unload), 1)
 			await first.unload()
 

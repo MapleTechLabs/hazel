@@ -149,6 +149,11 @@ export class SyncHub {
 	private readonly unsubscribeOnline: () => void
 	private readonly unsubscribeActive: () => void
 
+	/** `SyncHubConfig.resumeTimeoutMs`. */
+	get resumeTimeoutMs(): number {
+		return this.config.resumeTimeoutMs ?? 3000
+	}
+
 	constructor(config: SyncHubConfig) {
 		this.config = config
 		this.runtime = makeSyncRuntime(config.services)
@@ -239,6 +244,18 @@ export class SyncHub {
 		if (this.closed) return true
 		for (const source of sources) {
 			if (this.entries.get(source)?.connection.isSettled !== true) return false
+		}
+		return true
+	}
+
+	/**
+	 * Like {@link isSettled}, but every one of `sources` answered itself
+	 * ({@link SyncConnection.isDelivered}): rows kept from an earlier load do not count.
+	 */
+	isDelivered(sources: Iterable<SourceKey>): boolean {
+		if (this.closed) return true
+		for (const source of sources) {
+			if (this.entries.get(source)?.connection.isDelivered !== true) return false
 		}
 		return true
 	}
@@ -512,7 +529,7 @@ export class SyncHub {
 		return Effect.tryPromise(() => Promise.all(points)).pipe(
 			Effect.map(lowest),
 			Effect.timeoutOrElse({
-				duration: this.config.resumeTimeoutMs ?? 3000,
+				duration: this.resumeTimeoutMs,
 				orElse: () => Effect.succeed(null),
 			}),
 			Effect.catchTag("UnknownError", (error) =>
