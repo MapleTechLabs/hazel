@@ -80,29 +80,27 @@ const HazelSettingsScreen = screen({
 					props: { label: "Reminder date", value: m.date },
 					onEmit: { Changed: ({ value }) => Msg.SetDate({ value }) },
 				}),
-				h.box.style(hazelStyles.progressTrack).children(
-					h.box.style(hazelStyles.progressFill(m.dark ? 80 : 35)),
-				),
 				h.box
-					.style(hazelStyles.stack({ axis: "horizontal", density: "compact" }))
-					.children(
-						HazelMenu.render(h, {
-							key: "actions",
-							props: {
-								label: "Actions",
-								entries: [
-									{ id: "export", label: "Export JSON" },
-									{ id: "reset", label: "Reset defaults", destructive: true },
-								],
-							},
-							onEmit: { Selected: ({ id }) => Msg.PickedMenu({ id }) },
-						}),
-						h.pressable
-							.label("About")
-							.style(hazelStyles.button({ variant: "outline", size: "small" }))
-							.on("press", Msg.OpenSheet())
-							.children(h.text("About")),
-					),
+					.style(hazelStyles.progressTrack)
+					.children(h.box.style(hazelStyles.progressFill(m.dark ? 80 : 35))),
+				h.box.style(hazelStyles.stack({ axis: "horizontal", density: "compact" })).children(
+					HazelMenu.render(h, {
+						key: "actions",
+						props: {
+							label: "Actions",
+							entries: [
+								{ id: "export", label: "Export JSON" },
+								{ id: "reset", label: "Reset defaults", destructive: true },
+							],
+						},
+						onEmit: { Selected: ({ id }) => Msg.PickedMenu({ id }) },
+					}),
+					h.pressable
+						.label("About")
+						.style(hazelStyles.button({ variant: "outline", size: "small" }))
+						.on("press", Msg.OpenSheet())
+						.children(h.text("About")),
+				),
 				h.text
 					.style(hazelStyles.text({ role: "caption", tone: "muted" }))
 					.children(`Action: ${m.lastAction} · Date: ${m.date}`),
@@ -111,7 +109,9 @@ const HazelSettingsScreen = screen({
 					key: "about",
 					props: { open: m.sheetOpen, title: "About Hazel" },
 					slots: {
-						body: h.text.style(hazelStyles.text({ role: "body" })).children("Powered by Tessera."),
+						body: h.text
+							.style(hazelStyles.text({ role: "body" }))
+							.children("Powered by Tessera."),
 					},
 					onEmit: { Dismissed: () => Msg.CloseSheet() },
 				}),
@@ -156,7 +156,9 @@ describe("Hazel host-mapped controls & full style kit", () => {
 				// Pick a menu entry
 				const details = root.querySelector("details")!
 				details.open = true
-				const exportBtn = [...details.querySelectorAll("button")].find((b) => b.textContent === "Export JSON")!
+				const exportBtn = [...details.querySelectorAll("button")].find(
+					(b) => b.textContent === "Export JSON",
+				)!
 				exportBtn.click()
 				yield* Effect.sleep("25 millis")
 				expect(root.textContent).toContain("Action: export")
@@ -201,20 +203,29 @@ describe("Hazel host-mapped controls & full style kit", () => {
 			expect(sheetOp).toBeDefined()
 
 			// Fire native SwiftUI Toggle, DatePicker, and Menu events over wire v2!
-			yield* native.receive(JSON.stringify(["fire", toggleOp![1], "change", { checked: true }, batches[0]!.seq]))
+			yield* native.receive(
+				JSON.stringify(["fire", toggleOp![1], "change", { checked: true }, batches[0]!.seq]),
+			)
 			yield* Effect.sleep("25 millis")
 			const seq2 = (yield* harness.peekBatches).at(-1)!.seq
 			yield* native.receive(JSON.stringify(["fire", menuOp![1], "select", { id: "reset" }, seq2]))
 			yield* Effect.sleep("25 millis")
 			const seq3 = (yield* harness.peekBatches).at(-1)!.seq
-			yield* native.receive(JSON.stringify(["fire", dateOp![1], "change", { value: "2027-01-01" }, seq3]))
+			yield* native.receive(
+				JSON.stringify(["fire", dateOp![1], "change", { value: "2027-01-01" }, seq3]),
+			)
 			yield* Effect.sleep("25 millis")
 
 			const lastOps = (yield* harness.peekBatches).at(-1)!.ops
-			expect(lastOps.some((op) => op[0] === "text" && op[2] === "Action: reset · Date: 2027-01-01")).toBe(true)
+			expect(
+				lastOps.some((op) => op[0] === "text" && op[2] === "Action: reset · Date: 2027-01-01"),
+			).toBe(true)
 		}).pipe(
 			Effect.provide(
-				Layer.merge(NativeHost.testLayer({ definitions: HazelAppleElements.definitions }), HazelAppleLayer),
+				Layer.merge(
+					NativeHost.testLayer({ definitions: HazelAppleElements.definitions }),
+					HazelAppleLayer,
+				),
 			),
 			Effect.scoped,
 			Effect.runPromise,
