@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
 # HazelUI's tests on the pinned simulator (phase 1.5):
 #   bun run --cwd apps/ios test:hazelui [S0|S1|S2|S3|S4|S5|F]
+#   bun run --cwd apps/ios test:hazelui --tags item,button
 # No lane runs everything. A lane runs its own tests; snapshots only for the tags it owns.
+# --tags draws only those tags' snapshots and runs no other test: for checking one component while working.
 # HAZELUI_RECORD=1 writes snapshot references (Tests/HazelUITests/__snapshots__) instead of comparing.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-lane="${1:-}"
+lane=""
+tags=""
+if [ "${1:-}" = "--tags" ]; then
+	tags="${2:-}"
+	[ -n "$tags" ] || { echo "--tags takes a comma-separated list, e.g. --tags item,button" >&2; exit 2; }
+	[ "$#" -eq 2 ] || { echo "--tags takes one list and no lane" >&2; exit 2; }
+	for tag in ${tags//,/ }; do
+		[ -d "$here/../../packages/ui/src/conformance/fixtures/$tag" ] || { echo "no fixtures for tag $tag" >&2; exit 2; }
+	done
+else
+	lane="${1:-}"
+fi
 # Override per parallel lane (same device type and runtime, so snapshots match): HAZELUI_SIM=hazel-ui-s1
 SIM_NAME="${HAZELUI_SIM:-hazel-ui-ci}"
 SIM_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro"
@@ -32,6 +45,7 @@ case "$lane" in
 	F) only=(-only-testing:HazelUITests/HostContractTests -only-testing:HazelUITests/GoldenTests) ;;
 	*) echo "unknown lane $lane (S0 to S5, F, or none)" >&2; exit 2 ;;
 esac
+[ -z "$tags" ] || only=(-only-testing:HazelUITests/SnapshotTests/testConformanceSnapshots)
 
 bash "$here/HazelUI/Bench/build-js.sh" >/dev/null
 # Inter for the snapshots (the same TTFs the app bundles).
@@ -43,12 +57,13 @@ action=test
 
 status=0
 TEST_RUNNER_HAZELUI_CAPTURE="${HAZELUI_CAPTURE:-}" \
-TEST_RUNNER_HAZELUI_LANES="${lane#F}" TEST_RUNNER_HAZELUI_RECORD="${HAZELUI_RECORD:-}" \
+TEST_RUNNER_HAZELUI_LANES="${lane#F}" TEST_RUNNER_HAZELUI_TAGS="$tags" TEST_RUNNER_HAZELUI_RECORD="${HAZELUI_RECORD:-}" \
 	xcodebuild "$action" -scheme HazelUI -destination "platform=iOS Simulator,id=$udid" \
 	-derivedDataPath .build/xcode "${only[@]+"${only[@]}"}" >"$log" 2>&1 || status=$?
 grep -E "HAZELUI_SNAPSHOT|error:|failed|Executed|passed after|\*\* (TEST|BUILD)" "$log" | grep -v "^\s*$" | tail -60 || true
 [ "$status" -eq 0 ] || echo "xcodebuild exited $status; full log: apps/ios/HazelUI/$log"
-# Still diagnose missing interactions if a separate image comparison failed.
+# Still diagnose missing interactions if a separate image comparison failed. A --tags run has no probes.
+[ -z "$tags" ] || exit "$status"
 case "$lane" in
 	""|S1|S2|S5|F)
 		if ! bun "$here/scripts/check-host-probes.ts" "$log"; then

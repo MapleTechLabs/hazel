@@ -13,7 +13,8 @@ import XCTest
 /// covers antialiasing at glyph edges between Xcode point releases.
 ///
 /// Environment (pass through xcodebuild as `TEST_RUNNER_<name>`): `HAZELUI_LANES=S1,S4` limits the
-/// cases to tags those lanes own; `HAZELUI_RECORD=1` writes the references instead of comparing.
+/// cases to tags those lanes own; `HAZELUI_TAGS=item,button` limits them to those tags; `HAZELUI_RECORD=1`
+/// writes the references instead of comparing.
 @MainActor
 final class SnapshotTests: XCTestCase {
     nonisolated static let channelTolerance = 4
@@ -447,6 +448,7 @@ final class SnapshotTests: XCTestCase {
         let all = try ConformanceFixtures.load(from: Self.fixtures)
         XCTAssertGreaterThan(all.count, 0, "no fixtures at \(Self.fixtures.path)")
         let lanes = env["HAZELUI_LANES"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
+        let tags = env["HAZELUI_TAGS"].flatMap { $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init)) }
         // An ID can contain a literal comma, e.g. a divider labelled with a date.
         let requested = try env["HAZELUI_CASES"].map { raw in
             let ids = try JSONDecoder().decode([String].self, from: Data(raw.utf8))
@@ -454,8 +456,9 @@ final class SnapshotTests: XCTestCase {
             XCTAssertEqual(ids.count, unique.count, "duplicate requested cases")
             return unique
         }
-        let cases = all.filter { (lanes?.contains($0.lane) ?? true) && (requested?.contains($0.id) ?? true) }
+        let cases = all.filter { (lanes?.contains($0.lane) ?? true) && (tags?.contains($0.tag) ?? true) && (requested?.contains($0.id) ?? true) }
         XCTAssertFalse(cases.isEmpty, "no matching snapshots")
+        if let tags { XCTAssertEqual(Set(cases.map(\.tag)), tags, "a requested tag has no cases") }
         if let requested { XCTAssertEqual(Set(cases.map(\.id)), requested) }
         let record = env["HAZELUI_RECORD"] == "1"
         var names = Set<String>()
