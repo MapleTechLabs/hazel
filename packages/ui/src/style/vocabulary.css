@@ -1580,7 +1580,10 @@
 }
 
 [data-ts="badge"]:where(
-	:is(:is([data-style="solid"], [data-appearance="solid"]), :not([data-style], [data-appearance])):is([data-size="regular"], :not([data-size]))
+	:is(:is([data-style="solid"], [data-appearance="solid"]), :not([data-style], [data-appearance])):is(
+		[data-size="regular"],
+		:not([data-size])
+	)
 ) {
 	column-gap: var(--ts-space-1);
 }
