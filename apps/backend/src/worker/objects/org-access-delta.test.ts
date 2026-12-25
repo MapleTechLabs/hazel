@@ -318,4 +318,28 @@ describe("org access deltas", () => {
 				expect(member.closed?.code).toBe(4003)
 			}),
 		))
+
+	it("names rows only where it can: a guest's peers, or over 100 channels, mean a snapshot", () =>
+		run(
+			Effect.gen(function* () {
+				const w = yield* makeWorld
+				const open = yield* w.channel("public")
+				const tables = makeOrgSource(w.org.storage.sql).tables
+				const keysOf = (table: string, user: UserId, channels: ReadonlyArray<string>) =>
+					tables.find(({ name }) => name === table)!.affectedKeys!(
+						channels.map((id) => ({
+							tbl: "channel_access",
+							pk: `${user}:${id}`,
+							op: "insert" as const,
+						})),
+					)(user)
+				for (const table of ["users", "user_presence_status"]) {
+					expect(keysOf(table, w.member, [open])).toEqual([])
+					expect(keysOf(table, w.guest, [open])).toBe("all")
+				}
+				const many = Array.from({ length: 100 }, uuid)
+				expect(keysOf("channels", w.member, [open, ...many.slice(1)])).toEqual([open])
+				expect(keysOf("channels", w.member, [open, ...many])).toBe("all")
+			}),
+		))
 })
