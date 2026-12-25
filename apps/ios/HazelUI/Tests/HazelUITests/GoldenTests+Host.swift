@@ -78,8 +78,7 @@ extension GoldenTests {
         tree.removeCommandHandler(1, token: token)
 
         try tree.apply(Batch(seq: 2, ops: [.command(request: 8, id: 1, name: .blur, args: .null)]))
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(outbox.messages.count == 2)
+        #expect(await collect({ outbox.messages }, 2).count == 2)
         #expect(outbox.messages.last == .reply(request: 8, ok: false, result: "ts:textField does not handle blur"))
     }
 
