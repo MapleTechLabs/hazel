@@ -360,6 +360,56 @@ describe("someone in both organizations", () => {
 		))
 })
 
+describe("whom the channel takes a reader for", () => {
+	/** Their row in the host channel's own store: the organization they read it for, and their role. */
+	const viewerOf = (world: Shared, user: UserId) =>
+		Effect.map(world.objects.get(channelTarget(world.parentId)), (channel) =>
+			firstRow<{ organizationId: string; role: string }>(
+				channel,
+				`SELECT organizationId, role FROM channel_viewers WHERE userId = ?`,
+				user,
+			),
+		)
+
+	it("an admin who leaves the host organization reads on as a guest", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.beta.join(world.follower)
+				yield* world.beta.as(world.guestOwner, "connectShare.member.add", {
+					channelId: world.mountId,
+					userId: world.follower,
+				})
+				yield* makeAdmin(world, world.org, world.owner, world.follower)
+				expect(yield* viewerOf(world, world.follower)).toEqual({
+					organizationId: world.org.id,
+					role: "admin",
+				})
+				yield* leaveOrg(world.org, world.follower, world.follower)
+				expect(yield* viewerOf(world, world.follower)).toEqual({
+					organizationId: world.beta.id,
+					role: "guest",
+				})
+			}),
+		))
+
+	it("a guest who joins the host organization reads on as its member", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				expect(yield* viewerOf(world, world.guest)).toEqual({
+					organizationId: world.beta.id,
+					role: "guest",
+				})
+				yield* world.org.join(world.guest)
+				expect(yield* viewerOf(world, world.guest)).toEqual({
+					organizationId: world.org.id,
+					role: "member",
+				})
+			}),
+		))
+})
+
 describe("someone in two guest organizations", () => {
 	/** `guest` reads the channel through the mounts of `beta` and of `gamma`. */
 	const makeTwice = Effect.gen(function* () {
@@ -426,6 +476,40 @@ describe("someone in two guest organizations", () => {
 				}),
 			))
 	}
+
+	it("an ended entry stays the one of its organization when another adds the person", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const entries = () =>
+					rows<{ id: string; homeOrganizationId: string; ended: number }>(
+						world.org.object,
+						`SELECT id, homeOrganizationId, deletedAt IS NOT NULL AS ended FROM connect_participants WHERE userId = ?`,
+						world.guest,
+					)
+				const [first] = entries()
+				yield* world.beta.as(world.guestOwner, "connectShare.member.remove", {
+					channelId: world.mountId,
+					userId: world.guest,
+				})
+				yield* world.org.join(world.guest)
+				yield* world.org.as(world.owner, "connectShare.member.add", {
+					channelId: world.parentId,
+					userId: world.guest,
+				})
+				const after = entries()
+				expect(after).toHaveLength(2)
+				expect(after).toContainEqual({ ...first, ended: 1 })
+				expect(after.find((entry) => entry.ended === 0)?.homeOrganizationId).toBe(world.org.id)
+				expect(
+					rows(
+						world.org.object,
+						`SELECT addedBy FROM connect_participants WHERE userId = ? AND deletedAt IS NULL`,
+						world.guest,
+					),
+				).toEqual([{ addedBy: world.owner }])
+			}),
+		))
 
 	it("a host member a guest organization lets in too is still listed after it does not", () =>
 		run(

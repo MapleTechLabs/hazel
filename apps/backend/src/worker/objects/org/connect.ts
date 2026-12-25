@@ -49,7 +49,8 @@ export const stableParticipantId = (...parts: ReadonlyArray<string>) =>
 /**
  * The id of a person's participant row for one organization: they have one for each organization
  * that lets them read the conversation. It is the row they have, else the person's id in the
- * conversation, else (another organization's live row has that one) an id with the organization.
+ * conversation, else (another organization's row has that one, ended or not) an id with the
+ * organization.
  */
 export const participantIdFor = Effect.fn("OrgObject.connectParticipantIdFor")(function* (
 	conversationId: ConnectConversationId,
@@ -66,7 +67,7 @@ export const participantIdFor = Effect.fn("OrgObject.connectParticipantIdFor")(f
 	const own = entries.find((entry) => entry.homeOrganizationId === homeOrganizationId)
 	if (own !== undefined) return own.id
 	const shared = yield* stableParticipantId(conversationId, userId)
-	return entries.some((entry) => entry.id === shared && entry.deletedAt === null)
+	return entries.some((entry) => entry.id === shared)
 		? yield* stableParticipantId(conversationId, userId, homeOrganizationId)
 		: shared
 })

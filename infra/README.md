@@ -42,9 +42,9 @@ on the first deploy.
 Prefer a revert PR: it runs the tests and deploys like any other change. The Durable Objects and D1
 keep the data newer code wrote, so an older version must be able to read it:
 
-- **Not to a version before #859** (`f412be328`), on any stage. Later versions store a Hazel Connect
-  participant once per organization, and versions before it expect one entry per person: they would
-  show the wrong participants and fail to add some.
+- **Not to a version before #860**, on any stage, and don't revert it: fix forward. It stores a
+  Hazel Connect participant once per organization. Versions before it expect one entry per person, so
+  they show the wrong participants and can stop taking a guest organization's changes.
 
 ## Credentials
 
