@@ -45,8 +45,9 @@ export const durationError = (form: DurationForm): string | undefined => {
 	if (text === "") return "Required"
 	const amount = Number(text)
 	if (!Number.isFinite(amount) || amount <= 0) return "Above 0"
-	const minutes = amount * UNIT_MINUTES[form.unit]
-	if (!Number.isInteger(minutes)) return "Whole minutes"
+	const minutes = minutesOf(form)
+	// Compared in the typed unit: 1.1 days times 1440 is 1584.0000000000002, but 1584 / 1440 is 1.1.
+	if (minutes / UNIT_MINUTES[form.unit] !== amount) return "Whole minutes"
 	return minutes > MAX_MINUTES ? "At most 90 days" : undefined
 }
 
