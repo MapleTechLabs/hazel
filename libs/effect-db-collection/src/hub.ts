@@ -84,8 +84,11 @@ export interface SyncRunInfo {
 	readonly window?: SyncWindow | undefined
 	/** The run answers a `LoadOlder`. */
 	readonly page?: boolean
-	/** The rows are a source's kept state from an earlier load (`./snapshot.ts`), not its stream. */
-	readonly kept?: boolean
+	/**
+	 * The rows are a source's kept state from an earlier load (`./snapshot.ts`), not its stream: the
+	 * seq they were kept at.
+	 */
+	readonly kept?: SyncSeq
 }
 
 export interface SyncTableSink {
@@ -431,7 +434,7 @@ export class SyncHub {
 						source,
 						true,
 						upserts === undefined ? undefined : { upserts, deletes: [] },
-						{ window: windows.get(sink.table), page: false, kept: true },
+						{ window: windows.get(sink.table), page: false, kept: snapshot.seq },
 					)
 				}
 			}
