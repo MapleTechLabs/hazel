@@ -705,6 +705,16 @@ describe("GitHub webhooks", () => {
 				yield* world.worker(dispatchGitHubEvent(delivery))
 				expect(messagesIn(world.channel)).toHaveLength(1)
 
+				// A type no subscription can ask for is skipped before the org is looked up or called.
+				const unsupported = yield* world.worker(
+					dispatchGitHubEvent({
+						...delivery,
+						deliveryId: uuid(),
+						eventType: "workflow_job",
+					}),
+				)
+				expect(unsupported).toMatchObject({ processed: false, messagesCreated: 0 })
+
 				// An installation no org connected is acknowledged and skipped.
 				const unknown = yield* world.worker(
 					dispatchGitHubEvent({
