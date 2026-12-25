@@ -8,12 +8,13 @@ import { NodeHttpPlatform, NodeServices } from "@effect/platform-node"
 import { BotRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
-import { BotsApiGroup, MessagesApiGroup } from "@hazel/domain/http"
+import { BotCommandsApiGroup, BotsApiGroup, MessagesApiGroup } from "@hazel/domain/http"
 import type { BotId, ChannelId, ChannelWebhookId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Context, Effect, Exit, Layer, Option, type Scope } from "effect"
 import { Etag, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { describe, expect, it } from "vitest"
+import { BotGatewayService } from "../services/bot-gateway-service"
 import { Directory } from "../services/directory"
 import { RateLimiterAllowAll } from "../services/rate-limiter"
 import { callObject } from "../worker/objects/calls"
@@ -25,6 +26,7 @@ import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../rpc/disp
 import { encodeInvokePrincipal } from "../worker/objects/principal"
 import { HttpApiV1BotsLive } from "./api-v1/bots.http"
 import { HttpMessagesApiLive } from "./api-v1/messages.http"
+import { HttpBotCommandsLive } from "./bot-commands.http"
 import { deliverWebhook } from "./incoming-webhooks.http"
 import { dispatchGitHubEvent } from "./webhooks.http"
 
@@ -120,15 +122,18 @@ const failureOf = (exit: Exit.Exit<unknown, unknown>) =>
 const botHttp = (world: World, token: string) =>
 	Effect.gen(function* () {
 		const directory = Context.get(world.objects.directory, Directory)
-		const routes = Layer.mergeAll(HttpMessagesApiLive, HttpApiV1BotsLive).pipe(
+		const routes = Layer.mergeAll(HttpMessagesApiLive, HttpApiV1BotsLive, HttpBotCommandsLive).pipe(
 			Layer.provideMerge(BotRepo.layer),
 			Layer.provideMerge(Layer.succeed(Database.Database, directory.db)),
 			Layer.provideMerge(Layer.succeedContext(world.objects.directory)),
 			Layer.provideMerge(Layer.succeed(ObjectStubs, world.objects.stubs)),
 			Layer.provideMerge(RateLimiterAllowAll),
+			// Only a user's own requests (running a command) reach these two.
+			Layer.provideMerge(Layer.succeed(BotGatewayService, {} as never)),
+			Layer.provideMerge(Layer.succeed(CurrentUser.Authorization, {} as never)),
 		)
 		const app = HttpApiBuilder.layer(
-			HttpApi.make("HazelApp").add(MessagesApiGroup).add(BotsApiGroup),
+			HttpApi.make("HazelApp").add(MessagesApiGroup).add(BotsApiGroup).add(BotCommandsApiGroup),
 		).pipe(
 			Layer.provideMerge(routes),
 			Layer.provideMerge(HttpRouter.layer),
@@ -164,7 +169,13 @@ const botHttp = (world: World, token: string) =>
 /** A directory bot row for `botId`, authenticated by `token`. */
 const insertDirectoryBot = (
 	world: World,
-	bot: { botId: BotId; botUserId: UserId; token: string; scopes?: ReadonlyArray<string> },
+	bot: {
+		botId: BotId
+		botUserId: UserId
+		token: string
+		scopes?: ReadonlyArray<string>
+		allowedIntegrations?: ReadonlyArray<"linear">
+	},
 ) =>
 	Context.get(world.objects.directory, Directory)
 		.db.run(
@@ -175,6 +186,8 @@ const insertDirectoryBot = (
 				name: "Helper",
 				apiTokenHash: sha256(bot.token),
 				scopes: bot.scopes === undefined ? null : [...bot.scopes],
+				allowedIntegrations:
+					bot.allowedIntegrations === undefined ? null : [...bot.allowedIntegrations],
 			}),
 		)
 		.pipe(Effect.orDie)
@@ -526,6 +539,60 @@ describe("public API (v1) bot channels", () => {
 				})
 				const refused = yield* botHttp(world, writer.token)
 				expect((yield* refused.request(path)).status).toBe(401)
+			}),
+		))
+})
+
+describe("bot integration tokens", () => {
+	it("tells the bot when the token expires, not when the connection was last used", () =>
+		run(
+			Effect.gen(function* () {
+				const bot = {
+					botId: uuid() as BotId,
+					botUserId: uuid() as UserId,
+					token: `hzl_bot_${uuid()}`,
+				}
+				const world = yield* makeWorld([bot.botUserId], [bot])
+				yield* insertDirectoryBot(world, { ...bot, allowedIntegrations: ["linear"] })
+				yield* Context.get(world.objects.directory, Directory).upsertMembership({
+					userId: bot.botUserId,
+					organizationId: world.orgId,
+					deletedAt: null,
+				})
+				const { request, json } = yield* botHttp(world, bot.token)
+				const expiresAtOf = (expiresAt: Date | null) =>
+					Effect.gen(function* () {
+						yield* world.worker(
+							callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
+								provider: "linear",
+								userId: null,
+								connectedBy: world.alice,
+								externalAccountId: "ws-1",
+								externalAccountName: "Acme",
+								settings: null,
+								metadata: null,
+								tokens: {
+									accessToken: "lin_test",
+									refreshToken: null,
+									expiresAt,
+									scope: null,
+								},
+							}),
+						)
+						world.org.storage.db.exec(
+							`UPDATE integration_connections SET lastUsedAt = '2000-01-01 00:00:00.000'`,
+						)
+						const token = yield* json(
+							yield* request(`/bot-commands/integrations/${world.orgId}/linear/token`),
+						)
+						expect(token.accessToken).toBe("lin_test")
+						return token.expiresAt
+					})
+
+				const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+				expect(yield* expiresAtOf(tomorrow)).toBe(tomorrow.toISOString())
+				// A provider that names no expiry.
+				expect(yield* expiresAtOf(null)).toBeNull()
 			}),
 		))
 })

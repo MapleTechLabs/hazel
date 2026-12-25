@@ -63,7 +63,11 @@ export const IntegrationAccessTokenCall = defineCall("org.integrationAccessToken
 	payload: Schema.Struct({ provider: Provider }),
 	/** Null when the org has no active connection (or no token) for the provider. */
 	success: Schema.NullOr(
-		Schema.Struct({ accessToken: Schema.String, connection: IntegrationConnection.Schema }),
+		Schema.Struct({
+			accessToken: Schema.String,
+			expiresAt: Schema.NullOr(Schema.Date),
+			connection: IntegrationConnection.Schema,
+		}),
 	),
 	error: IntegrationTokenUnavailableError,
 })
@@ -146,8 +150,8 @@ export const integrationAccessToken = Effect.fn("OrgObject.integrationAccessToke
 	if (Option.isNone(connection) || connection.value.status !== "active") return null
 	const unavailable = (message: string) =>
 		Effect.fail(new IntegrationTokenUnavailableError({ provider: payload.provider, message }))
-	return yield* tokens.getValidAccessToken(connection.value.id).pipe(
-		Effect.map((accessToken) => ({ accessToken, connection: connection.value })),
+	return yield* tokens.getValidToken(connection.value.id).pipe(
+		Effect.map((token) => ({ ...token, connection: connection.value })),
 		Effect.catchTags({
 			TokenNotFoundError: () => Effect.succeed(null),
 			ConnectionNotFoundError: () => Effect.succeed(null),
