@@ -4,7 +4,8 @@ import { Duration, Schema } from "effect"
 /** Port of `hooks/use-presence.ts`: the signed-in user's own status, AFK and heartbeat. */
 
 export const AFK_TIMEOUT_MS = Duration.toMillis(Duration.minutes(15))
-export const HEARTBEAT_INTERVAL = Duration.seconds(15)
+/** The server expires the session after 90s (`presence-timing.ts`): one lost heartbeat must not do it. */
+export const HEARTBEAT_INTERVAL = Duration.seconds(30)
 export const ACTIVITY_THROTTLE_MS = 1_000
 export const SYNC_DEBOUNCE = Duration.millis(300)
 /** After a failed write the sync runs again after this long, doubling per failure up to the cap. */
