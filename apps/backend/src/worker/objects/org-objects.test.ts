@@ -194,6 +194,32 @@ describe("OrgObject: organizations and members", () => {
 			}),
 		))
 
+	it("organizationMember.create is retired", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, outsider } = yield* makeWorld
+				const members = () =>
+					rows(org, `SELECT userId, role FROM organization_members ORDER BY userId`)
+				const before = members()
+				const exit = yield* call(
+					org,
+					orgId,
+					"organizationMember.create",
+					{
+						organizationId: orgId,
+						userId: outsider,
+						role: "member",
+						nickname: null,
+						joinedAt: new Date(),
+						invitedBy: null,
+					},
+					outsider,
+				)
+				expect(unauthorized(exit)).toBe(true)
+				expect(members()).toEqual(before)
+			}),
+		))
+
 	it("a member cannot update the org, rejoin, or take a used slug", () =>
 		run(
 			Effect.gen(function* () {

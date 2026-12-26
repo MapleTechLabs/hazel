@@ -45,29 +45,23 @@ const makePolicyLayer = (membersById: Record<string, MemberData>, orgMembers: Re
 	)
 
 describe("OrganizationMemberPolicy", () => {
-	it("canCreate allows non-member to join", async () => {
-		const actor = makeActor()
-		const layer = makePolicyLayer({}, {})
+	it.each([undefined, "member", "admin", "owner"] as const)(
+		"canCreate denies a caller who is %s",
+		async (role) => {
+			const actor = makeActor()
+			const layer = makePolicyLayer(
+				{},
+				role === undefined ? {} : { [`${TEST_ORG_ID}:${actor.id}`]: role },
+			)
 
-		const result = await runWithActorEither(
-			OrganizationMemberPolicy.use((policy) => policy.canCreate(TEST_ORG_ID)),
-			layer,
-			actor,
-		)
-		expect(Result.isSuccess(result)).toBe(true)
-	})
-
-	it("canCreate denies already-existing member", async () => {
-		const actor = makeActor()
-		const layer = makePolicyLayer({}, { [`${TEST_ORG_ID}:${actor.id}`]: "member" })
-
-		const result = await runWithActorEither(
-			OrganizationMemberPolicy.use((policy) => policy.canCreate(TEST_ORG_ID)),
-			layer,
-			actor,
-		)
-		expect(Result.isFailure(result)).toBe(true)
-	})
+			const result = await runWithActorEither(
+				OrganizationMemberPolicy.use((policy) => policy.canCreate(TEST_ORG_ID)),
+				layer,
+				actor,
+			)
+			expect(Result.isFailure(result) && UnauthorizedError.is(result.failure)).toBe(true)
+		},
+	)
 
 	/** `canUpdate` for `actor`, who holds `actorRole`, on a target member holding `targetRole`. */
 	const update = (options: {
