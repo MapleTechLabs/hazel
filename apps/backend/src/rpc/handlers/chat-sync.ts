@@ -64,6 +64,7 @@ import { IntegrationTokenService } from "../../services/integration-token-servic
 import { BotGatewayEffects } from "../../worker/objects/effects/bot-gateway-effects"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
 import { syncChannelAccess } from "../../worker/objects/org/channel-access"
+import { recordDiscordServers } from "../../worker/objects/org/discord-servers"
 
 /** A provider channel's name as a Hazel channel's: trimmed, at most 80 characters, never empty. */
 export const migratedChannelName = (name: string): string => name.trim().slice(0, 80) || "imported"
@@ -210,6 +211,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 			if (!guilds.some((guild) => guild.id === externalWorkspaceId)) {
 				return yield* new ChatSyncWorkspaceNotManagedError({ provider, externalWorkspaceId })
 			}
+			yield* recordDiscordServers([externalWorkspaceId])
 		})
 
 		/** `requireSyncable` for a saved connection's workspace; one that is gone passes. */
