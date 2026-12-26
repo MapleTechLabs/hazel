@@ -2,6 +2,7 @@
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
 import { CreateThreadRequest } from "@hazel/domain/rpc"
+import type { ApiScope } from "@hazel/domain/scopes"
 import type { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Effect, Exit, type Scope } from "effect"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
@@ -15,7 +16,26 @@ export const uuid = () => crypto.randomUUID()
 export const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
 	Effect.runPromise(Effect.scoped(effect) as Effect.Effect<A, E>)
 
-export const call = (object: TestObject, id: string, tag: HazelRpcTag, payload: unknown, user: UserId) =>
+/** The signed-in user a call is made as. */
+export const userOf = (id: UserId) =>
+	new CurrentUser.Schema({
+		id,
+		role: "member",
+		email: `${id}@example.com`,
+		isOnboarded: true,
+		timezone: null,
+		settings: null,
+	})
+
+/** `botScopes`: the caller is a bot that was granted these. */
+export const call = (
+	object: TestObject,
+	id: string,
+	tag: HazelRpcTag,
+	payload: unknown,
+	user: UserId,
+	botScopes: ReadonlyArray<ApiScope> | null = null,
+) =>
 	Effect.gen(function* () {
 		const rpc = yield* rpcFor(tag)
 		const response = yield* object.invoke({
@@ -23,15 +43,8 @@ export const call = (object: TestObject, id: string, tag: HazelRpcTag, payload: 
 			tag,
 			payload: yield* encodePayload(rpc, payload),
 			principal: yield* encodeInvokePrincipal({
-				user: new CurrentUser.Schema({
-					id: user,
-					role: "member",
-					email: `${user}@example.com`,
-					isOnboarded: true,
-					timezone: null,
-					settings: null,
-				}),
-				botScopes: null,
+				user: userOf(user),
+				botScopes,
 			}),
 		})
 		return yield* decodeExit(rpc, structuredClone(response).exit)
