@@ -16,7 +16,7 @@ import { requireOrganizationId } from "./integrations"
 export const FLOW_MAX_AGE = Duration.minutes(15)
 
 const FLOWS_KEY = "connectFlows"
-/** Kept per person, newest first. */
+/** Kept per person: a new flow drops the oldest over this. */
 const MAX_OPEN_FLOWS = 20
 
 const Flow = Schema.Struct({

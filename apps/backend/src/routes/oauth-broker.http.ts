@@ -227,6 +227,7 @@ export const handleBrokerFinishRoute = Effect.gen(function* () {
 	Effect.catchTag("InternalServerError", () =>
 		Effect.succeed(HttpServerResponse.text("Failed", { status: 500 })),
 	),
+	Effect.withSpan("OAuthBroker.finishRoute"),
 )
 
 /** Relayed bodies are the providers' own webhook bodies. */
