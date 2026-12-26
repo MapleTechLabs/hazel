@@ -1014,6 +1014,8 @@ const header = (h: H, integration: Integration, isConnected: boolean | null) =>
 
 const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => {
 	const hasOrganization = h.props.session.organization !== null
+	// The workspace's connection is its admins' and owners' to change; members see it.
+	const canManage = h.props.session.member?.role !== "member"
 	const isConnected = model.connection?.isActive === true
 	if (integration.connectionType === "environment") return t3CodeColumn(h, integration, model)
 	if (integration.id === "maple") return mapleColumn(h, model)
@@ -1028,8 +1030,10 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 				sectionBody(
 					h,
 					isConnected
-						? connectedState(h, integration, model, false)
-						: apiKeyForm(h, integration, model),
+						? connectedState(h, integration, model, { canManage, canConfigure: false })
+						: canManage
+							? apiKeyForm(h, integration, model)
+							: notConnectedState(h, integration),
 				),
 			),
 		]
@@ -1044,8 +1048,10 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 				isVerifying
 					? verifyingState(h, integration)
 					: isConnected
-						? connectedState(h, integration, model, true)
-						: disconnectedState(h, integration, model.activity === "Connecting"),
+						? connectedState(h, integration, model, { canManage, canConfigure: true })
+						: canManage
+							? disconnectedState(h, integration, model.activity === "Connecting")
+							: notConnectedState(h, integration),
 			),
 		),
 		isConnected
@@ -1093,6 +1099,14 @@ const disconnectedState = (h: H, integration: Integration, isConnecting: boolean
 				.on("press", M.PressedConnect()),
 		)
 
+/** What a member sees before an admin or owner has connected it. */
+const notConnectedState = (h: H, integration: Integration) =>
+	h.emptyState
+		.key("not-connected")
+		.icon("link")
+		.title(`${integration.name} is not connected`)
+		.description("Only admins and owners can connect it for this workspace.")
+
 /** The second step of a workspace-wide removal: what it does, Cancel and the danger button. */
 const removalConfirm = (
 	h: H,
@@ -1120,7 +1134,12 @@ const removalConfirm = (
 				),
 		)
 
-const connectedState = (h: H, integration: Integration, model: IntegrationModel, canConfigure: boolean) => {
+const connectedState = (
+	h: H,
+	integration: Integration,
+	model: IntegrationModel,
+	{ canManage, canConfigure }: Readonly<{ canManage: boolean; canConfigure: boolean }>,
+) => {
 	const connection = model.connection
 	const isConnecting = model.activity === "Connecting"
 	const isDisconnecting = model.disconnect._tag === "Running"
@@ -1164,7 +1183,7 @@ const connectedState = (h: H, integration: Integration, model: IntegrationModel,
 						: null,
 				),
 			h.spacer,
-			action,
+			canManage ? action : null,
 		)
 }
 

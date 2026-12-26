@@ -139,6 +139,27 @@ describe("integration page", () => {
 			.resolve(Disconnect, M.SucceededDisconnect())
 	})
 
+	test.each(["linear", "craft", "github"])("a member sees the workspace's connection only: %s", (id) => {
+		const member = session.member && { ...session.member, role: "member" as const }
+		const s = Scene.start(IntegrationPageNoDeps, { ...props(id), session: { ...session, member } })
+			.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection: null }))
+			.expect(
+				byProp(
+					"emptyState",
+					"description",
+					"Only admins and owners can connect it for this workspace.",
+				),
+			)
+			.toExist()
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+		s.subscription(
+			`connection:"${orgId}","${id}"`,
+			M.UpdatedConnection({ connection: { ...connected, provider: id, hasInstallationId: true } }),
+		)
+		expect(Locator.textOf(s.root)).toContain("Hazel Labs")
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+	})
+
 	test("an API key connection checks its fields before sending", () => {
 		const s = Scene.start(IntegrationPageNoDeps, props("craft"))
 			.subscription(`connection:"${orgId}","craft"`, M.UpdatedConnection({ connection: null }))
