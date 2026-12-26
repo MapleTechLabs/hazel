@@ -23,6 +23,7 @@ import {
 import { ListChannelsCall } from "./org/api-v1"
 import { ObjectStubs } from "./protocol"
 import { encodeInvokePrincipal } from "./principal"
+import { makeOrgSource } from "./sources/org-source"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
 
 const uuid = () => crypto.randomUUID()
@@ -283,6 +284,100 @@ describe("directory path", () => {
 				// Without an org there is nothing to install into.
 				const none = yield* objects.invokeDirectory("bot.install", { botId }, principalOf(s.owner))
 				expect(errorTag(none)).toBe("ActiveOrganizationRequiredError")
+			}),
+		))
+
+	it("a bot's settings are its creator's; others see the bot without them", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { seed: s, org } = yield* seed(objects)
+				const settings = { webhookUrl: "https://hooks.example.com/1", metadata: { note: "own" } }
+				const created = ok<{ data: { id: BotId; webhookUrl: string } }>(
+					yield* call(
+						org,
+						s.orgId,
+						"bot.create",
+						{
+							name: "Helper",
+							scopes: ["messages:read"],
+							isPublic: true,
+							webhookUrl: settings.webhookUrl,
+							organizationId: s.orgId,
+						},
+						s.owner,
+					),
+				)
+				const botId = created.data.id
+				expect(created.data.webhookUrl).toBe(settings.webhookUrl)
+				const copy = () =>
+					org.storage.db
+						.prepare(`SELECT webhookUrl, json_extract(metadata, '$') AS metadata FROM bots`)
+						.get()
+				expect(copy()).toEqual({ webhookUrl: null, metadata: null })
+				// A copy from before the org's copies left them out.
+				org.storage.db
+					.prepare(`UPDATE bots SET webhookUrl = ?, metadata = ?, apiTokenHash = 'hash'`)
+					.run(settings.webhookUrl, JSON.stringify(settings.metadata))
+				yield* directoryRows(
+					objects,
+					`UPDATE bots SET metadata = '${JSON.stringify(settings.metadata)}' WHERE id = '${botId}'`,
+				)
+
+				const without = [{ id: botId, name: "Helper", webhookUrl: null, metadata: null }]
+				const source = makeOrgSource(org.storage.sql)
+				for (const person of [s.owner, s.member]) {
+					const installed = ok<{ data: ReadonlyArray<object> }>(
+						yield* call(org, s.orgId, "bot.listInstalled", { organizationId: s.orgId }, person),
+					)
+					expect(installed.data).toMatchObject(without)
+					const marketplace = ok<{ data: ReadonlyArray<object> }>(
+						yield* objects.invokeDirectory(
+							"bot.listPublic",
+							{ organizationId: s.orgId },
+							principalOf(person),
+						),
+					)
+					expect(marketplace.data).toMatchObject(without)
+					const synced = yield* org.run(
+						source.tables
+							.find((table) => table.name === "bots")!
+							.load({ userId: person } as never, "all"),
+					)
+					expect(synced.map(({ row }) => row)).toMatchObject([{ ...without[0], apiTokenHash: "" }])
+				}
+
+				const own = ok<{ data: object }>(
+					yield* objects.invokeDirectory("bot.get", { id: botId }, principalOf(s.owner)),
+				)
+				expect(own.data).toMatchObject({ id: botId, ...settings })
+				// An edit copies the bot to its orgs again.
+				ok(
+					yield* objects.invokeDirectory(
+						"bot.update",
+						{ id: botId, name: "Helper 2" },
+						principalOf(s.owner),
+					),
+				)
+				expect(copy()).toEqual({ webhookUrl: null, metadata: null })
+			}),
+		))
+
+	it("lists an organization's bots to its active members", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { seed: s, org } = yield* seed(objects)
+				const list = (person: UserId) =>
+					call(org, s.orgId, "bot.listInstalled", { organizationId: s.orgId }, person)
+				expect(ok(yield* list(s.member))).toMatchObject({ data: [] })
+				expect(errorTag(yield* list(uuid() as UserId))).toBe("UnauthorizedError")
+				org.storage.db
+					.prepare(
+						`UPDATE organization_members SET deletedAt = '2026-01-01 00:00:00.000' WHERE userId = ?`,
+					)
+					.run(s.member)
+				expect(errorTag(yield* list(s.member))).toBe("UnauthorizedError")
 			}),
 		))
 

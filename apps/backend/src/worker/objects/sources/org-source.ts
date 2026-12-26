@@ -15,6 +15,7 @@ import {
 	type UserId,
 } from "@hazel/schema"
 import { Effect } from "effect"
+import { BLANK_BOT_SETTINGS } from "../directory-wire"
 import type { SyncPrincipal } from "../principal"
 import { type SyncTableSpec, syncTable } from "./rows"
 
@@ -235,7 +236,10 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 	// Projections: users and presence of members and participants, the installed bots.
 	toMembersAndPeers(schema.usersTable, "id", true),
 	toMembersAndPeers(schema.userPresenceStatusTable, "userId", false),
-	toMembers(schema.botsTable, true),
+	(affected) => ({
+		...toMembers(schema.botsTable, true)(affected),
+		replace: { ...BLANK_BOT_SETTINGS, apiTokenHash: "" },
+	}),
 	toMembers(schema.botCommandsTable, false),
 	byChannel(schema.channelsTable, "id"),
 	byChannel(schema.channelMembersTable, "channelId"),
