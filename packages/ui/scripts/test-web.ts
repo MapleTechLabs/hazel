@@ -62,6 +62,26 @@ const settle = async (page: Page) => {
 }
 
 /**
+ * The dev server catches ResizeObserver delivery errors before Playwright's pageerror hook. Capture
+ * them at the window too, without filtering failures (`windowErrorsOf`). Before the page's `goto`.
+ */
+const recordWindowErrors = (page: Page) =>
+	page.addInitScript(() => {
+		const failures: string[] = []
+		Object.defineProperty(window, "__hazelWindowErrors", { value: failures })
+		window.addEventListener(
+			"error",
+			(event) => {
+				if (event.message) failures.push(event.message)
+			},
+			true,
+		)
+	})
+
+const windowErrorsOf = (page: Page) =>
+	page.evaluate(() => (window as Window & { __hazelWindowErrors?: string[] }).__hazelWindowErrors ?? [])
+
+/**
  * The shot of a case larger than the window, on a page of its own. Chromium captures it beyond the
  * viewport, which puts the scrolled tracks on its page back to their start: on the shared page an open
  * viewer would then show its first picture in its own shot.
@@ -74,10 +94,13 @@ const shootAlone = async (
 ) => {
 	const page = await context.newPage()
 	page.on("pageerror", (error) => onError(error.message))
+	await recordWindowErrors(page)
 	try {
 		await page.goto(`${gallery}&tags=${c.tag}`)
 		await settle(page)
-		return await page.locator(`[data-case="${c.id}"]`).screenshot({ animations: "disabled" })
+		const shot = await page.locator(`[data-case="${c.id}"]`).screenshot({ animations: "disabled" })
+		for (const message of await windowErrorsOf(page)) onError(message)
+		return shot
 	} finally {
 		await page.close()
 	}
@@ -101,19 +124,7 @@ const main = async () => {
 			const context = await browser.newContext({ viewport, deviceScaleFactor: 2 })
 			const page = await context.newPage()
 			const errors: Array<string> = []
-			// The dev server catches ResizeObserver delivery errors before Playwright's
-			// pageerror hook. Capture them at the window too, without filtering failures.
-			await page.addInitScript(() => {
-				const failures: string[] = []
-				Object.defineProperty(window, "__hazelWindowErrors", { value: failures })
-				window.addEventListener(
-					"error",
-					(event) => {
-						if (event.message) failures.push(event.message)
-					},
-					true,
-				)
-			})
+			await recordWindowErrors(page)
 			page.on("pageerror", (error) => errors.push(error.message))
 			await page.goto(`${base}primitives.html?capture=1&theme=${run.theme}${query ? `&${query}` : ""}`)
 			await settle(page)
@@ -225,10 +236,7 @@ const main = async () => {
 						: { run: name, id: c.id, outcome: "fail", detail: problems.join("; ") },
 				)
 			}
-			const windowErrors = await page.evaluate(
-				() => (window as Window & { __hazelWindowErrors?: string[] }).__hazelWindowErrors ?? [],
-			)
-			for (const error of new Set([...errors, ...windowErrors]))
+			for (const error of new Set([...errors, ...(await windowErrorsOf(page))]))
 				results.push({ run: name, id: "(page)", outcome: "fail", detail: error })
 			await context.close()
 		}
