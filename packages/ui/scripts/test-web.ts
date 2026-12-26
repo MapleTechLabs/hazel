@@ -1,9 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { availableParallelism } from "node:os"
 import { resolve } from "node:path"
 import { chromium, type Page } from "playwright"
 import { createServer } from "vite"
 import { galleryConfig } from "../src/gallery/vite.config.ts"
-import { expectedCases, checkMatrix } from "./fixture-matrix.ts"
+import { expectedCases, checkMatrix, tagPages } from "./fixture-matrix.ts"
 import { runs, webShotName } from "./shoot.ts"
 
 /**
@@ -12,6 +13,8 @@ import { runs, webShotName } from "./shoot.ts"
  * classes; checks each drawn case's ARIA (the fixture's `aria` roles, and an accessible name on every
  * control); and screenshots it to `src/conformance/__shots__/<theme>-<sizeClass>/`. The full fixture
  * is measured, including siblings outside a kit specimen's target.
+ * The cases are spread over pages of whole tags, `--workers` at a time: a screenshot costs more the
+ * longer its page is, so one page holding every case spends most of its time on the cases around it.
  * A stub or missing renderer is reported as "not implemented: lane X" and skipped, not failed.
  */
 
@@ -21,7 +24,11 @@ const arg = (name: string) => {
 }
 const lane = arg("lane")
 const tagsArg = arg("tags")
-const query = [lane ? `lane=${lane}` : "", tagsArg ? `tags=${tagsArg}` : ""].filter(Boolean).join("&")
+/** Pages drawn at once, in one Chromium. */
+const workers = Number(arg("workers") ?? Math.min(4, availableParallelism()))
+if (!Number.isInteger(workers) || workers < 1) throw new Error("--workers takes a whole number from 1")
+/** Cases per page. */
+const PAGE_CASES = 40
 const shotsDir = resolve(import.meta.dirname, "../src/conformance/__shots__")
 
 interface Result {
@@ -64,8 +71,9 @@ const main = async () => {
 	const results: Array<Result> = []
 	const notImplemented = new Map<string, Set<string>>()
 	try {
-		for (const run of runs) {
+		const draw = async (run: (typeof runs)[number], pageTags: ReadonlyArray<string>) => {
 			const name = `${run.theme}-${run.sizeClass}`
+			const results: Array<Result> = []
 			const context = await browser.newContext({
 				viewport: {
 					width: run.sizeClass === "compact" ? 402 : 820,
@@ -89,7 +97,7 @@ const main = async () => {
 				)
 			})
 			page.on("pageerror", (error) => errors.push(error.message))
-			await page.goto(`${base}primitives.html?capture=1&theme=${run.theme}${query ? `&${query}` : ""}`)
+			await page.goto(`${base}primitives.html?capture=1&theme=${run.theme}&tags=${pageTags.join(",")}`)
 			await page.waitForSelector("html[data-ready]", { timeout: 120_000 })
 			await page.addStyleTag({
 				content: "*, *::before, *::after { transition: none !important; }",
@@ -151,7 +159,8 @@ const main = async () => {
 				}
 				for (const html of await unnamedControls(page, c.id))
 					problems.push(`control without a name: ${html}`)
-				await page.mouse.move(0, 0)
+				// Off the page: on a small page a case can sit under its corner, and would draw hovered.
+				await page.mouse.move(-10, -10)
 				if (interactive) await tooltip.waitFor({ state: "hidden", timeout: 5000 })
 				if (
 					c.kit?.target &&
@@ -197,9 +206,30 @@ const main = async () => {
 				() => (window as Window & { __hazelWindowErrors?: string[] }).__hazelWindowErrors ?? [],
 			)
 			for (const error of new Set([...errors, ...windowErrors]))
-				results.push({ run: name, id: "(page)", outcome: "fail", detail: error })
+				results.push({
+					run: name,
+					id: "(page)",
+					outcome: "fail",
+					detail: `${error} (page of ${pageTags.join(", ")})`,
+				})
 			await context.close()
+			return results
 		}
+		const pages = runs.flatMap((run) =>
+			tagPages(expected, PAGE_CASES).map((pageTags) => ({ run, pageTags })),
+		)
+		// The first page alone: it warms the dev server's transforms, which the rest then share.
+		const drawn: Array<ReadonlyArray<Result>> = []
+		const [first, ...rest] = pages.entries()
+		if (first !== undefined) drawn[first[0]] = await draw(first[1].run, first[1].pageTags)
+		const queue = rest.values()
+		await Promise.all(
+			Array.from({ length: workers }, async () => {
+				for (const [at, { run, pageTags }] of queue) drawn[at] = await draw(run, pageTags)
+			}),
+		)
+		// In page order, so the report reads the same however the pages were scheduled.
+		results.push(...drawn.flat())
 	} finally {
 		await browser.close()
 		await server.close()

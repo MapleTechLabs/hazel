@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { resolve } from "node:path"
 import { crc32, deflateSync } from "node:zlib"
 import { describe, expect, it, vi } from "vitest"
-import { expectedCases } from "./fixture-matrix.ts"
+import { expectedCases, tagPages } from "./fixture-matrix.ts"
 import { runs, webShotName } from "./shoot.ts"
 import {
 	type Allowlist,
@@ -18,6 +18,20 @@ import { decodePng, type Image } from "./png.ts"
 it("matches Swift Character boundaries in native capture names", () => {
 	expect(iosName("channelIcon/default.emoji-🧑🏽‍🚀")).toBe("default.emoji-_")
 	expect(iosName("text/space e\u0301/🧪")).toBe("space____")
+})
+
+it("puts every case on exactly one page, with its whole tag", () => {
+	const cases = expectedCases()
+	const pages = tagPages(cases, 40)
+	expect(pages.flat()).toEqual([...new Set(cases.map((c) => c.tag))])
+	expect(pages.length).toBeGreaterThan(1)
+
+	const sized = [..."aabbbc"].map((tag) => ({ tag }))
+	expect(tagPages(sized, 3)).toEqual([["a"], ["b"], ["c"]])
+	expect(tagPages(sized, 5)).toEqual([["a", "b"], ["c"]])
+	// More cases than a page holds: the tag still stays whole.
+	expect(tagPages(sized, 1)).toEqual([["a"], ["b"], ["c"]])
+	expect(tagPages([], 3)).toEqual([])
 })
 
 /**
