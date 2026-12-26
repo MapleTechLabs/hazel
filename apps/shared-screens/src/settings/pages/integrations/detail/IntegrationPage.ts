@@ -23,7 +23,12 @@ import { Leave, Navigate } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../../modals/feedback"
-import { CommonReason, toFailureMessage, catchCommon } from "../../../../lib/failure-message"
+import {
+	CommonReason,
+	type FailureMessage,
+	toFailureMessage,
+	catchCommon,
+} from "../../../../lib/failure-message"
 import { featureCard, integrationLogo, sectionBody, sectionCard } from "../../../integrations/cards"
 import { getIntegrationById, type ConfigOption, type Integration } from "../../../integrations/catalog"
 import { Connection, connectionsStream, MAPLE_BOT_IDS } from "../../../integrations/data"
@@ -109,7 +114,7 @@ export type IntegrationModel = typeof IntegrationModel.Type
 
 /** What can go wrong fetching the OAuth URL or disconnecting, beyond the shared reasons. */
 export const ProviderFailure = Schema.Union([
-	Schema.Literals(["UnsupportedProvider", "NotConnected", "InvalidApiKey"]),
+	Schema.Literals(["UnsupportedProvider", "NotConnected", "InvalidApiKey", "NotPermitted"]),
 	CommonReason,
 ])
 export type ProviderFailure = typeof ProviderFailure.Type
@@ -119,7 +124,7 @@ export const T3CodeFailure = Schema.Union([Schema.Literal("NotConnected"), Commo
 export type T3CodeFailure = typeof T3CodeFailure.Type
 
 export const UninstallMapleFailure = Schema.Union([
-	Schema.Literals(["NotFound", "NoActiveOrganization"]),
+	Schema.Literals(["NotFound", "NoActiveOrganization", "NotPermitted"]),
 	CommonReason,
 ])
 export type UninstallMapleFailure = typeof UninstallMapleFailure.Type
@@ -203,6 +208,8 @@ export class UninstallMaple extends Command.Service<UninstallMaple>()("hazel/int
 						Effect.catchTags({
 							ActiveOrganizationRequiredError: () =>
 								Effect.succeed(M.FailedUninstallMaple({ reason: "NoActiveOrganization" })),
+							UnauthorizedError: () =>
+								Effect.succeed(M.FailedUninstallMaple({ reason: "NotPermitted" })),
 						}),
 						catchCommon((reason) => M.FailedUninstallMaple({ reason })),
 					),
@@ -226,6 +233,8 @@ export class GetOAuthUrl extends Command.Service<GetOAuthUrl>()("hazel/integrati
 					Effect.catchTags({
 						UnsupportedProviderError: () =>
 							Effect.succeed(M.FailedGetOAuthUrl({ reason: "UnsupportedProvider" })),
+						UnauthorizedError: () =>
+							Effect.succeed(M.FailedGetOAuthUrl({ reason: "NotPermitted" })),
 					}),
 					catchCommon((reason) => M.FailedGetOAuthUrl({ reason })),
 				),
@@ -248,6 +257,8 @@ export class Disconnect extends Command.Service<Disconnect>()("hazel/integration
 							Effect.succeed(M.FailedDisconnect({ reason: "NotConnected" })),
 						UnsupportedProviderError: () =>
 							Effect.succeed(M.FailedDisconnect({ reason: "UnsupportedProvider" })),
+						UnauthorizedError: () =>
+							Effect.succeed(M.FailedDisconnect({ reason: "NotPermitted" })),
 					}),
 					catchCommon((reason) => M.FailedDisconnect({ reason })),
 				),
@@ -280,6 +291,8 @@ export class ConnectApiKey extends Command.Service<ConnectApiKey>()("hazel/integ
 									Effect.succeed(M.FailedConnectApiKey({ reason: "InvalidApiKey" })),
 								UnsupportedProviderError: () =>
 									Effect.succeed(M.FailedConnectApiKey({ reason: "UnsupportedProvider" })),
+								UnauthorizedError: () =>
+									Effect.succeed(M.FailedConnectApiKey({ reason: "NotPermitted" })),
 								// The provider's API is down (503): the shared "unavailable" copy fits.
 								IntegrationUnavailableError: () =>
 									Effect.succeed(M.FailedConnectApiKey({ reason: "Unavailable" })),
@@ -411,6 +424,11 @@ export const integrationPageLayer = Layer.mergeAll(
 )
 
 // HELPERS
+
+const NOT_PERMITTED: FailureMessage = {
+	title: "You can't change this",
+	description: "Only admins and owners can manage this workspace's integrations.",
+}
 
 const UNSUPPORTED_PROVIDER = {
 	title: "Unsupported provider",
@@ -600,6 +618,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 								title: "No workspace selected",
 								description: "Open a workspace and try again.",
 							},
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -620,6 +639,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 							UnsupportedProvider: UNSUPPORTED_PROVIDER,
 							NotConnected: UNSUPPORTED_PROVIDER,
 							InvalidApiKey: UNSUPPORTED_PROVIDER,
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -647,6 +667,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 							},
 							UnsupportedProvider: UNSUPPORTED_PROVIDER,
 							InvalidApiKey: UNSUPPORTED_PROVIDER,
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -691,6 +712,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 								description: "This integration does not support API key connections.",
 							},
 							NotConnected: UNSUPPORTED_PROVIDER,
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),

@@ -1,6 +1,8 @@
 import { Component } from "@effect/ui"
 import { Locator, Scene, Story } from "@effect/ui/testing"
-import { Effect } from "effect"
+import { HazelApiClient, HazelRpc } from "@hazel/client-data"
+import { UnauthorizedError } from "@hazel/domain/errors"
+import { Effect, Layer } from "effect"
 import { BotId, UserId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
@@ -195,6 +197,52 @@ describe("integration page", () => {
 			),
 		).toExist()
 		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+	})
+
+	test("a refusal says that only admins and owners can", async () => {
+		const refused = () => Effect.fail(new UnauthorizedError({ message: "no", detail: "not_allowed" }))
+		// SAFETY: the commands only call these clients' methods, and each one is refused.
+		const rpc = refused as unknown as HazelRpc["Service"]
+		const integrations = { getOAuthUrl: refused, disconnect: refused, connectApiKey: refused }
+		// SAFETY: as above.
+		const api = { integrations } as unknown as HazelApiClient["Service"]
+		const clients = Layer.mergeAll(Layer.succeed(HazelRpc, rpc), Layer.succeed(HazelApiClient, api))
+		const target = { orgId, provider: "linear" as const }
+		const answers = await Effect.runPromise(
+			Effect.all([
+				GetOAuthUrl.make(target).effect,
+				Disconnect.make(target).effect,
+				ConnectApiKey.make({ ...target, token: "tok", baseUrl: "https://craft.do/api" }).effect,
+				UninstallMaple.make({ botIds: [BotId.make(crypto.randomUUID())], organizationId: orgId })
+					.effect,
+			]).pipe(
+				Effect.provide(
+					Layer.mergeAll(
+						GetOAuthUrl.layer,
+						Disconnect.layer,
+						ConnectApiKey.layer,
+						UninstallMaple.layer,
+					).pipe(Layer.provide(clients)),
+				),
+			),
+		)
+		expect(answers).toEqual([
+			M.FailedGetOAuthUrl({ reason: "NotPermitted" }),
+			M.FailedDisconnect({ reason: "NotPermitted" }),
+			M.FailedConnectApiKey({ reason: "NotPermitted" }),
+			M.FailedUninstallMaple({ reason: "NotPermitted" }),
+		])
+		Scene.start(IntegrationPageNoDeps, props("linear"))
+			.subscription(`connection:"${orgId}","linear"`, M.UpdatedConnection({ connection: null }))
+			.fire(button("Connect with Linear"), "press")
+			.resolve(GetOAuthUrl, M.FailedGetOAuthUrl({ reason: "NotPermitted" }))
+			.expectExact(
+				showPlainToast(
+					"error",
+					"You can't change this",
+					"Only admins and owners can manage this workspace's integrations.",
+				),
+			)
 	})
 
 	test("an API key connection checks its fields before sending", () => {

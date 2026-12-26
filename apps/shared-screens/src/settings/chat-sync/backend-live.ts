@@ -24,6 +24,7 @@ import {
 	type EmailInbox,
 	type ExternalChannel,
 	isChatSyncProvider,
+	NOT_PERMITTED,
 	providerFailureCopy,
 	PROVIDERS,
 	resourceFailureCopy,
@@ -245,18 +246,20 @@ export const chatSyncBackendLayer = Layer.effect(
 				rpc("chatSync.connection.create", payload).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						...providerFailures,
 						ChatSyncConnectionExistsError: () => Effect.fail("AlreadyExists" as const),
 					}),
-					failCommon<"AlreadyExists" | ProviderFailure>(),
+					failCommon<"NotPermitted" | "AlreadyExists" | ProviderFailure>(),
 				),
 			deleteConnection: (organizationId, syncConnectionId) =>
 				rpc("chatSync.connection.delete", { organizationId, syncConnectionId }).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						ChatSyncConnectionNotFoundError: () => Effect.fail("NotFound" as const),
 					}),
-					failCommon<"NotFound">(),
+					failCommon<"NotPermitted" | "NotFound">(),
 				),
 			createEmailInbox: ({ organizationId, displayName, supportAddress, hazelChannelId }) => {
 				const payload = { organizationId, displayName, hazelChannelId }
@@ -268,19 +271,21 @@ export const chatSyncBackendLayer = Layer.effect(
 						emailInboxOf(response.connection, response.link, response.inboundAddress),
 					),
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						ChannelNotFoundError: () => Effect.fail("ChannelNotFound" as const),
 						ChatSyncChannelLinkExistsError: () => Effect.fail("ChannelLinked" as const),
 					}),
-					failCommon<"ChannelNotFound" | "ChannelLinked">(),
+					failCommon<"NotPermitted" | "ChannelNotFound" | "ChannelLinked">(),
 				)
 			},
 			updateEmailInbox: (payload) =>
 				rpc("chatSync.email.update", payload).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						ChatSyncConnectionNotFoundError: () => Effect.fail("NotFound" as const),
 					}),
-					failCommon<"NotFound">(),
+					failCommon<"NotPermitted" | "NotFound">(),
 				),
 			listExternalChannels: (organizationId, provider, workspaceId) =>
 				fetchChannels(api, organizationId, provider, workspaceId).pipe(
@@ -300,13 +305,20 @@ export const chatSyncBackendLayer = Layer.effect(
 				rpc("chatSync.channelLink.create", payload).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						...providerFailures,
 						ChatSyncConnectionNotFoundError: () => Effect.fail("ConnectionNotFound" as const),
 						ChatSyncChannelLinkExistsError: () => Effect.fail("AlreadyLinked" as const),
 						// The picker lists only this org's channels; another org's id is refused.
 						ChannelNotFoundError: () => Effect.fail("Unexpected" as const),
 					}),
-					failCommon<"ConnectionNotFound" | "AlreadyLinked" | "Unexpected" | ProviderFailure>(),
+					failCommon<
+						| "NotPermitted"
+						| "ConnectionNotFound"
+						| "AlreadyLinked"
+						| "Unexpected"
+						| ProviderFailure
+					>(),
 				),
 			updateChannelLink: ({ organizationId, syncChannelLinkId, change }) =>
 				rpc(
@@ -317,17 +329,19 @@ export const chatSyncBackendLayer = Layer.effect(
 				).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						ChatSyncChannelLinkNotFoundError: () => Effect.fail("LinkNotFound" as const),
 					}),
-					failCommon<"LinkNotFound">(),
+					failCommon<"NotPermitted" | "LinkNotFound">(),
 				),
 			deleteChannelLink: (organizationId, syncChannelLinkId) =>
 				rpc("chatSync.channelLink.delete", { organizationId, syncChannelLinkId }).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail("NotPermitted" as const),
 						ChatSyncChannelLinkNotFoundError: () => Effect.fail("LinkNotFound" as const),
 					}),
-					failCommon<"LinkNotFound">(),
+					failCommon<"NotPermitted" | "LinkNotFound">(),
 				),
 			hasMigrationReturn: Effect.sync(() => {
 				const { status, provider } = readReturn()
@@ -342,6 +356,8 @@ const providerProblem = (provider: ChatSyncProvider, failure: ProviderFailure): 
 	...providerFailureCopy(provider)[failure],
 	canRetry: failure === "ProviderUnavailable",
 })
+
+const notPermitted: Problem = { ...NOT_PERMITTED, canRetry: false }
 
 /** `providerProblem` for the provider a failed migration names. */
 const migrateProblem = (provider: string, failure: ProviderFailure): Problem =>
@@ -425,6 +441,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 					return { syncConnectionId, channels: byName(channels) }
 				}).pipe(
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail(notPermitted),
 						ChatSyncConnectionExistsError: () =>
 							Effect.fail<Problem>({
 								title: "Already connected",
@@ -459,6 +476,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 					.pipe(
 						Effect.map((response) => response.authorizationUrl),
 						Effect.catchTags({
+							UnauthorizedError: () => Effect.fail(notPermitted),
 							UnsupportedProviderError: () =>
 								Effect.fail<Problem>({
 									title: `${PROVIDERS[provider].name} is not available`,
@@ -479,6 +497,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 						takenElsewhere: response.takenElsewhere.length,
 					})),
 					Effect.catchTags({
+						UnauthorizedError: () => Effect.fail(notPermitted),
 						ChatSyncConnectionNotFoundError: () =>
 							Effect.fail<Problem>({
 								title: "Connection not found",
