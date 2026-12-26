@@ -7,6 +7,7 @@ import { Effect, Option } from "effect"
 import { HazelApi } from "../api"
 import { Directory } from "../services/directory"
 import { orInternalServerError } from "../lib/infra-errors"
+import { requireMember } from "./integration-resources.http"
 
 /**
  * Slash commands of the bots installed in an org, from the directory: a bot is installed where
@@ -18,6 +19,8 @@ export const HttpIntegrationCommandLive = HttpApiBuilder.group(HazelApi, "integr
 		.handle("getAvailableCommands", ({ params }) =>
 			Effect.gen(function* () {
 				const { orgId } = params
+
+				yield* requireMember(orgId)
 
 				const directory = yield* Directory
 				const botCommandRepo = yield* BotCommandRepo
