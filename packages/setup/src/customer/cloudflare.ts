@@ -6,6 +6,7 @@
 import { Effect } from "effect"
 import type { Check } from "./install.ts"
 import { normalizeZone } from "./install.ts"
+import { recordedStoreVersion, STATE_STORE_SCRIPT } from "./state-store.ts"
 import {
 	missingPermissions,
 	policyChecks,
@@ -154,6 +155,17 @@ const r2Check = (token: string, accountId: string) =>
 			message: "not enabled on the account: activate it once under R2 in the Cloudflare dashboard",
 		} as Check
 	})
+
+/** The version the account's alchemy state store records; undefined when there is none, or no answer. */
+export const deployedStoreVersion = (env: Record<string, string>): Effect.Effect<number | undefined> =>
+	cloudflareGet(
+		`/accounts/${env.CLOUDFLARE_ACCOUNT_ID ?? ""}/workers/scripts/${STATE_STORE_SCRIPT}/settings`,
+		env.CLOUDFLARE_API_TOKEN ?? "",
+	).pipe(
+		Effect.timeout("10 seconds"),
+		Effect.map((response) => recordedStoreVersion(resultObject(response.body))),
+		Effect.orElseSucceed(() => undefined),
+	)
 
 /**
  * The token is live and allowed to deploy, the zone is active in the account, R2 and workers.dev
