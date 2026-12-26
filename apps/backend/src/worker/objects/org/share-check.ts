@@ -23,7 +23,8 @@ const Progress = Schema.fromJsonString(
 	Schema.Struct({
 		/** The last share taken: they go by id. */
 		after: Schema.NullOr(ConnectConversationChannelId),
-		/** Within the share after it: its messages up to this time (epoch ms) are counted, `kept` of them. */
+		/** The share a step ended in: its messages up to `until` (epoch ms) are counted, `kept` of them. */
+		within: Schema.NullOr(ConnectConversationChannelId),
 		until: Schema.NullOr(Schema.Finite),
 		kept: Schema.Finite,
 		steps: Schema.Finite,
@@ -40,6 +41,7 @@ type Progress = typeof Progress.Type
 
 const START: Progress = {
 	after: null,
+	within: null,
 	until: null,
 	kept: 0,
 	steps: 0,
@@ -139,6 +141,18 @@ const isRemounted = Effect.fnUntraced(function* (share: EndedShare) {
 /** The next ended shares after `progress`, counted; `null` when there are none left. */
 const countNext = Effect.fnUntraced(function* (progress: Progress) {
 	const shares = yield* endedShares(progress.after)
+	// Another share comes first now, or this one is active again: what was counted of it starts over.
+	if (progress.within !== null && shares[0]?.id !== progress.within) {
+		return {
+			...progress,
+			within: null,
+			until: null,
+			kept: 0,
+			messages: progress.messages - progress.kept,
+			steps: progress.steps + 1,
+			attempts: 0,
+		} satisfies Progress
+	}
 	if (shares.length === 0) return null
 	const searchable = yield* searchAvailable
 	let next: Progress = { ...progress, steps: progress.steps + 1, attempts: 0 }
@@ -151,11 +165,12 @@ const countNext = Effect.fnUntraced(function* (progress: Progress) {
 		const kept = next.kept + found.messages
 		next = { ...next, messages: next.messages + found.messages }
 		// The step is full within this share: the next one goes on in it.
-		if (found.until !== null) return { ...next, until: found.until, kept }
+		if (found.until !== null) return { ...next, within: share.id, until: found.until, kept }
 		const again = yield* isRemounted(share)
 		next = {
 			...next,
 			after: share.id,
+			within: null,
 			until: null,
 			kept: 0,
 			ended: next.ended + 1,

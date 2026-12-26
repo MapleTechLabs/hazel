@@ -181,6 +181,42 @@ describe("the totals about ended shares", () => {
 			),
 	)
 
+	it("starts a share again when another one comes before it between two steps", { timeout: 60_000 }, () =>
+		run(
+			Effect.gen(function* () {
+				const { org, addEnded, index, planted } = yield* makeGuest
+				const share = addEnded({ conversationId: uuid() })
+				const count = MESSAGES_PER_STEP + 1_000
+				execute(
+					org,
+					`INSERT INTO message_search (messageId, channelId, authorId, createdAt, content)
+					WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+					SELECT 'm' || i, ?, 'author', ? - i, 'x' FROM n`,
+					count - 1,
+					share.channelId,
+					share.end,
+				)
+				yield* planted
+				yield* alarms(org, 1)
+				expect(markerOf(org, "shareCheck")).toContain('"ended":0')
+				const first = addEnded({ conversationId: uuid() })
+				index(first.channelId, first.end - DAY / 2)
+				execute(
+					org,
+					`UPDATE connect_conversation_channels SET id = '00000000-0000-4000-8000-000000000000' WHERE channelId = ?`,
+					first.channelId,
+				)
+				expect(yield* alarms(org, 6)).toEqual([
+					expect.objectContaining({
+						"share.ended": 2,
+						"share.indexed": 2,
+						"share.indexed_messages": count + 1,
+					}),
+				])
+			}),
+		),
+	)
+
 	it("puts no id, name or text in anything it exports, over several steps", () =>
 		run(
 			Effect.gen(function* () {
