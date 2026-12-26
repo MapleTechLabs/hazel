@@ -85,6 +85,7 @@ import { assistantDeadlines, AssistantTickCall } from "./org/assistant"
 import { exportDeadlines, OrgExportTickCall } from "./org/exports"
 import { accessCheck } from "./org/access-check"
 import { discordServerCheck, DiscordServerCheckCall } from "./org/discord-servers"
+import { shareCheck } from "./org/share-check"
 import { fillChannelActivity } from "./org/channel-activity"
 import { fillDmLastMessages } from "./org/dm-last-message"
 import { prepareMessageSearch, SEARCH_MIGRATION_ID } from "./org/message-search"
@@ -166,6 +167,7 @@ type AlarmTimer =
 	| "exports"
 	| "accessCheck"
 	| "discordServerCheck"
+	| "shareCheck"
 
 /** How long a failing alarm timer waits before its next run: 5 s doubling, capped at 10 min. */
 export const timerBackoffMs = (failures: number) =>
@@ -335,6 +337,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				withTimerBackoff("exports", exportDeadlines),
 				withTimerBackoff("accessCheck", accessCheck.deadlines),
 				withTimerBackoff("discordServerCheck", discordServerCheck.deadlines),
+				withTimerBackoff("shareCheck", shareCheck.deadlines),
 			]),
 			(lists) => lists.flat(),
 		)
@@ -371,10 +374,10 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 		// Rows queued before the outbox existed: no commit arms the alarm for them, so arm it here.
 		if (rehostBackfillQueued > 0) yield* run(synced.schedule)
 
-		// OrgObject: the checks that run once, on the alarm (`./org/access-check.ts`, `./org/discord-servers.ts`).
+		// OrgObject: the checks that run once, on the alarm (`./org/one-time-count.ts`, `./org/discord-servers.ts`).
 		if (kind === "org") {
 			const start = migrated.applied.includes("0001_initial")
-				? Effect.andThen(accessCheck.skip, discordServerCheck.skip)
+				? Effect.all([accessCheck.skip, discordServerCheck.skip, shareCheck.skip], { discard: true })
 				: synced.schedule
 			yield* run(start).pipe(
 				Effect.catch((error) => Effect.logError("One-time checks not started", error)),
@@ -708,6 +711,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 						),
 						undefined,
 					)
+					yield* runTimer("shareCheck", run(shareCheck.step(persisted)), undefined)
 					// A timer that failed after the rearm keeps the alarm `synced.alarm` armed (an
 					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
 				}

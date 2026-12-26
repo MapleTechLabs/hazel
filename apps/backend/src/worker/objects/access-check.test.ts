@@ -3,7 +3,18 @@ import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Effect, Fiber, Logger, Option, Tracer } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { orgTarget } from "./kinds"
-import { ATTEMPTS, CHANNELS_PER_STEP } from "./org/access-check"
+import { CHANNELS_PER_STEP } from "./org/access-check"
+import { ATTEMPTS } from "./org/one-time-count"
+import {
+	attributesOf,
+	clearCount,
+	dump,
+	execute,
+	markerOf,
+	metaOf as meta,
+	reportsOf,
+	traced,
+} from "./one-time-count-testing"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
 import { makeWorld, rows, run } from "./thread-testing"
 
@@ -11,42 +22,14 @@ const uuid = () => crypto.randomUUID()
 
 const ENDED = "2026-01-01 00:00:00.000"
 
-const execute = (org: TestObject, query: string, ...params: Array<string | null>) =>
-	org.storage.db.prepare(query).run(...params)
-
-/** Every table but the object's own meta, whole. */
-const dump = (org: TestObject) =>
-	rows<{ name: string }>(
-		org,
-		`SELECT name FROM sqlite_master WHERE type = 'table' AND name <> '_object_meta' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name`,
-	).map(({ name }) => [name, rows(org, `SELECT * FROM "${name}"`)])
-
-const meta = (org: TestObject) =>
-	rows<{ key: string; value: string }>(org, `SELECT key, value FROM _object_meta ORDER BY key`)
-const marker = (org: TestObject) => meta(org).find((row) => row.key === "accessCheck")?.value
+const marker = (org: TestObject) => markerOf(org, "accessCheck")
 
 /** As an object created before the check existed. */
-const makeUnchecked = (org: TestObject) => execute(org, `DELETE FROM _object_meta WHERE key = 'accessCheck'`)
-
-/** Run the alarm `times`; every span of it, as they are recorded. */
-const traced = (org: TestObject, times: number, spans: Array<Tracer.NativeSpan> = []) =>
-	Effect.gen(function* () {
-		const tracer = Tracer.make({
-			span: (options) => {
-				const span = new Tracer.NativeSpan(options)
-				spans.push(span)
-				return span
-			},
-		})
-		for (let i = 0; i < times; i++) yield* org.alarm.pipe(Effect.withTracer(tracer))
-		return spans
-	})
-
-const reportsOf = (spans: ReadonlyArray<Tracer.NativeSpan>) =>
-	spans.filter((span) => span.name === "OrgObject.accessCheck")
+const makeUnchecked = (org: TestObject) => clearCount(org, "accessCheck")
 
 /** Run the alarm `times`; the reports made. */
-const alarms = (org: TestObject, times: number) => Effect.map(traced(org, times), reportsOf)
+const alarms = (org: TestObject, times: number) =>
+	Effect.map(traced(org, times), (spans) => reportsOf(spans, "accessCheck"))
 
 /** An alarm that the platform stops once the step has started and its writes are kept. */
 const stopped = (org: TestObject, spans: Array<Tracer.NativeSpan> = []) =>
@@ -69,8 +52,6 @@ const stopped = (org: TestObject, spans: Array<Tracer.NativeSpan> = []) =>
 		yield* Fiber.interrupt(fiber)
 		Object.assign(org.storage, { sync: () => Promise.resolve() })
 	})
-
-const attributesOf = (span: Tracer.NativeSpan | undefined) => Object.fromEntries(span?.attributes ?? [])
 
 const give = (org: TestObject, orgId: string, channelId: string, userId: string) =>
 	execute(
@@ -339,7 +320,9 @@ describe("the check of the stored access rows", () => {
 				const logged: Array<unknown> = []
 				const logger = Logger.make(({ message, cause }) => logged.push([message, String(cause)]))
 				const spans = yield* traced(org, 5).pipe(Effect.provide(Logger.layer([logger])))
-				expect(reportsOf(spans).map((span) => span.attributes.get("access.steps"))).toEqual([3])
+				expect(
+					reportsOf(spans, "accessCheck").map((span) => span.attributes.get("access.steps")),
+				).toEqual([3])
 				const exported = spans.map(
 					(span) =>
 						`${span.name} ${JSON.stringify([[...span.attributes], span.events, span.links.length])}`,
@@ -496,7 +479,7 @@ describe("the check of the stored access rows", () => {
 				)
 				expect(counted).toEqual([])
 				expect(marker(org.object)).toContain(`"attempts":${ATTEMPTS}`)
-				expect(JSON.stringify(logged).match(/Access check step failed/g)).toHaveLength(ATTEMPTS)
+				expect(JSON.stringify(logged).match(/One-time count failed a step/g)).toHaveLength(ATTEMPTS)
 				const reports = yield* alarms(org.object, 2)
 				expect(reports.map((report) => report.attributes.get("access.failed"))).toEqual([1])
 			}),
@@ -577,7 +560,7 @@ describe("the check of the stored access rows", () => {
 				expect(reports.map(attributesOf)).toEqual([
 					expect.objectContaining({ "access.failed": 1, "access.steps": 0 }),
 				])
-				expect(JSON.stringify(logged)).toContain("Access check step failed")
+				expect(JSON.stringify(logged)).toContain("One-time count failed a step")
 				expect(JSON.stringify(logged)).not.toContain("unreadable")
 				expect(marker(org.object)).toMatch(/^done:/)
 				yield* org.as(owner, "channel.update", { id: parentId, name: "renamed" })
