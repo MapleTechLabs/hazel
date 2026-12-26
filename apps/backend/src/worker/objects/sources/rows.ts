@@ -39,8 +39,8 @@ export interface SyncTableSpec<P> {
 	readonly key?: ReadonlyArray<string>
 	/** The rows `principal` may see. `undefined` entries are skipped (`SQLite.when`). */
 	readonly visible: (principal: P, $: ColumnAccessors) => ReadonlyArray<SQLite.Condition | undefined>
-	/** Column values sent in place of the stored ones. */
-	readonly replace?: Readonly<Record<string, unknown>>
+	/** The row as clients get it, from the stored one. Left out, a row goes out whole. */
+	readonly toClient?: (row: any) => Record<string, unknown>
 	readonly dependsOn?: ReadonlyArray<string>
 	readonly affectedPrincipals?: (changes: ReadonlyArray<Change>) => ReadonlyArray<string> | "all"
 }
@@ -97,7 +97,7 @@ export const selectVisible = <P>(
 		const rows = yield* db.run(query as never)
 		return (rows as ReadonlyArray<Record<string, unknown>>).map((row): SyncRow => ({
 			key: key.map((column) => String(row[column])).join(":"),
-			row: toWireRow({ ...row, ...spec.replace }),
+			row: toWireRow(spec.toClient === undefined ? row : spec.toClient(row)),
 		}))
 		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
