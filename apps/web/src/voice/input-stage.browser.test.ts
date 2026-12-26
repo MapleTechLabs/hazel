@@ -168,6 +168,8 @@ describe.runIf(inBrowser)("the input stage", () => {
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
 		// Still open for the release delay, so a word's end is not cut, and closed after it.
 		const open = await openAfterRelease(stage)
+		// A fixed floor too: the limits below move with the constant.
+		expect(open).toBeGreaterThan(100)
 		expect(open).toBeGreaterThan(TALK_RELEASE_MS * 0.8)
 		expect(open).toBeLessThan(TALK_RELEASE_MS + RELEASE_MS)
 		expect(await heard(stage.processedTrack)).toBe(0)
