@@ -963,6 +963,8 @@ const handleConnectApiKey = Effect.fn("integrations.connectApiKey")(function* (
 	const { orgId, provider } = path
 	const { token, baseUrl } = payload
 
+	yield* requireMember(orgId)
+
 	// Validate credentials by calling the provider's API
 	let externalAccountName: string | null = null
 	let validatedBaseUrl = baseUrl
