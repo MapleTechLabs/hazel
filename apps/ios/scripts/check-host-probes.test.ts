@@ -70,7 +70,14 @@ it("rejects a missing binding and missing, duplicated or skipped host interactio
 		expect(hostGaps(results([...report, row]))).not.toEqual([])
 		for (const result of ["Skipped", "Failed", "Expected Failure", "unknown"])
 			expect(hostGaps(results([...others, { ...row, result }]))).not.toEqual([])
-		const run = { nodeType: "Repetition", nodeIdentifier: "1", result: "Passed" }
-		expect(hostGaps(results([...others, { ...row, children: [run, run] }]))).not.toEqual([])
+		for (const nodeType of ["Repetition", "Device", "Test Plan Configuration", "Test Case Run"]) {
+			const run = { nodeType, nodeIdentifier: "1", result: "Passed" }
+			expect(hostGaps(results([...others, { ...row, children: [run, run] }]))).not.toEqual([])
+		}
+		const retries = ["Failed", "Passed"].map((result) => ({ nodeType: "Repetition", result }))
+		const device = { nodeType: "Device", result: "Passed", children: retries }
+		expect(hostGaps(results([...others, { ...row, children: [device] }]))).not.toEqual([])
+		const elsewhere = row.nodeIdentifierURL.replace("/HazelUITests/", "/OtherTests/")
+		expect(hostGaps(results([...others, { ...row, nodeIdentifierURL: elsewhere }]))).not.toEqual([])
 	}
 })

@@ -48,13 +48,13 @@ const requiredTests = [
 /** A node of `xcresulttool get test-results tests`: a plan, a bundle, a suite, a case or a repetition. */
 interface TestNode {
 	readonly nodeType: string
-	readonly nodeIdentifier?: string | undefined
+	readonly nodeIdentifierURL?: string | undefined
 	readonly result?: string | undefined
 	readonly children?: ReadonlyArray<TestNode> | undefined
 }
 const TestNode: Schema.Codec<TestNode> = Schema.Struct({
 	nodeType: Schema.String,
-	nodeIdentifier: Schema.optional(Schema.String),
+	nodeIdentifierURL: Schema.optional(Schema.String),
 	result: Schema.optional(Schema.String),
 	children: Schema.optional(Schema.Array(Schema.suspend(() => TestNode))),
 })
@@ -63,6 +63,13 @@ const decodeResults = Schema.decodeUnknownSync(
 )
 const casesOf = (node: TestNode): ReadonlyArray<TestNode> =>
 	node.nodeType === "Test Case" ? [node] : (node.children ?? []).flatMap(casesOf)
+/** The nodes that split one case into several runs of it. */
+const runTypes = new Set(["Repetition", "Device", "Test Plan Configuration", "Test Case Run"])
+const runsOf = (node: TestNode): number =>
+	(node.children ?? []).reduce(
+		(runs, child) => runs + (runTypes.has(child.nodeType) ? 1 : 0) + runsOf(child),
+		0,
+	)
 
 /**
  * What the run did not prove, from its result bundle's test results (JSON). Not from the log: the
@@ -71,9 +78,11 @@ const casesOf = (node: TestNode): ReadonlyArray<TestNode> =>
 export function hostGaps(results: string) {
 	const cases = decodeResults(results).testNodes.flatMap(casesOf)
 	const passed = (name: string) => {
-		const matches = cases.filter((test) => test.nodeIdentifier === `HostContractTests/${name}()`)
-		const repetitions = matches[0]?.children?.filter((child) => child.nodeType === "Repetition") ?? []
-		return matches.length === 1 && matches[0]?.result === "Passed" && repetitions.length <= 1
+		const matches = cases.filter((test) =>
+			test.nodeIdentifierURL?.endsWith(`/HazelUITests/HostContractTests/${name}`),
+		)
+		const test = matches[0]
+		return matches.length === 1 && test?.result === "Passed" && runsOf(test) <= 1
 	}
 	const observed: Observation[] = Object.entries(probes).flatMap(([name, scenarios]) =>
 		passed(name) ? scenarios.map((scenario) => ({ scenario, outcome: "passed" as const })) : [],
