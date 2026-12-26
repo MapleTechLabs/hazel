@@ -1,7 +1,8 @@
-import { ChannelRepo } from "@hazel/backend-core"
-import { ErrorUtils } from "@hazel/domain"
+import { ChannelMemberRepo, ChannelRepo } from "@hazel/backend-core"
+import { CurrentUser, ErrorUtils, PermissionError } from "@hazel/domain"
+import type { Channel } from "@hazel/domain/models"
 import type { ChannelId, OrganizationId } from "@hazel/schema"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 import { withAnnotatedScope } from "../lib/policy-utils"
 import { OrgResolver } from "../services/org-resolver"
 
@@ -15,6 +16,24 @@ export class ChannelPolicy extends Context.Service<ChannelPolicy>()("ChannelPoli
 
 		const orgResolver = yield* OrgResolver
 		const channelRepo = yield* ChannelRepo
+		const channelMemberRepo = yield* ChannelMemberRepo
+
+		/** A direct message, and a thread of one, is renamed by someone in it. */
+		const requireInDirectMessage = Effect.fn("ChannelPolicy.requireInDirectMessage")(function* (
+			channel: Pick<Channel.Type, "id" | "type" | "parentChannelId">,
+		) {
+			const parent =
+				channel.type === "thread" && channel.parentChannelId !== null
+					? yield* channelRepo.findById(channel.parentChannelId)
+					: Option.none()
+			const source = Option.getOrElse(parent, () => channel)
+			if (source.type !== "single" && source.type !== "direct") return
+			const actor = yield* CurrentUser.Context
+			const membership = yield* channelMemberRepo.findByChannelAndUser(source.id, actor.id)
+			if (Option.isNone(membership)) {
+				return yield* new PermissionError({ message: "You are not in this direct message" })
+			}
+		})
 
 		const canCreate = (organizationId: OrganizationId) =>
 			ErrorUtils.refailUnauthorized(
@@ -39,7 +58,7 @@ export class ChannelPolicy extends Context.Service<ChannelPolicy>()("ChannelPoli
 							policyEntity,
 							"update",
 						),
-					),
+					).pipe(Effect.andThen(requireInDirectMessage(channel))),
 				),
 			)
 
@@ -65,6 +84,7 @@ export class ChannelPolicy extends Context.Service<ChannelPolicy>()("ChannelPoli
 }) {
 	static readonly layer = Layer.effect(this, this.make).pipe(
 		Layer.provide(ChannelRepo.layer),
+		Layer.provide(ChannelMemberRepo.layer),
 		Layer.provide(OrgResolver.layer),
 	)
 }
