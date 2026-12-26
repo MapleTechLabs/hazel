@@ -118,11 +118,33 @@ describe("the totals about ended shares", () => {
 						"share.indexed_messages": 4,
 						"share.remounted": 2,
 						"share.remounted_indexed": 1,
+						"share.without_index": 0,
 					},
 				])
 				expect(dump(org)).toEqual(before.tables)
 				expect(metaOf(org).filter((row) => row.key !== "shareCheck")).toEqual(before.meta)
 				expect(markerOf(org, "shareCheck")).toMatch(/^done:/)
+			}),
+		))
+
+	it("tells shares it could not look up in the index from shares without entries", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, addEnded, index, planted } = yield* makeGuest
+				const share = addEnded({ conversationId: uuid() })
+				index(share.channelId, share.end - 1)
+				addEnded({ conversationId: uuid() })
+				yield* planted
+				// As in an object whose optional index migration failed.
+				execute(org, `ALTER TABLE message_search_backfill RENAME TO not_there`)
+				expect(yield* alarms(org, 3)).toEqual([
+					expect.objectContaining({
+						"share.failed": 0,
+						"share.ended": 2,
+						"share.indexed": 0,
+						"share.without_index": 2,
+					}),
+				])
 			}),
 		))
 

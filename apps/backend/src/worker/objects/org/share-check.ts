@@ -35,6 +35,8 @@ const Progress = Schema.fromJsonString(
 		messages: Schema.Finite,
 		remounted: Schema.Finite,
 		remountedIndexed: Schema.Finite,
+		/** Taken while the object had no search index: their entries are not looked at, which is not none. */
+		withoutIndex: Schema.Finite,
 	}),
 )
 type Progress = typeof Progress.Type
@@ -51,6 +53,7 @@ const START: Progress = {
 	messages: 0,
 	remounted: 0,
 	remountedIndexed: 0,
+	withoutIndex: 0,
 }
 
 /** The next ended shares mounted here, by id. */
@@ -177,6 +180,7 @@ const countNext = Effect.fnUntraced(function* (progress: Progress) {
 			indexed: next.indexed + (kept > 0 ? 1 : 0),
 			remounted: next.remounted + (again ? 1 : 0),
 			remountedIndexed: next.remountedIndexed + (again && kept > 0 ? 1 : 0),
+			withoutIndex: next.withoutIndex + (searchable ? 0 : 1),
 		}
 		left -= found.messages
 	}
@@ -191,6 +195,7 @@ const totalsOf = (progress: Progress, failed: 0 | 1) => ({
 	"share.indexed_messages": progress.messages,
 	"share.remounted": progress.remounted,
 	"share.remounted_indexed": progress.remountedIndexed,
+	"share.without_index": progress.withoutIndex,
 })
 
 export const shareCheck = makeOneTimeCount({
