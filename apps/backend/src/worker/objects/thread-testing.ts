@@ -99,6 +99,28 @@ export const makeOrg = (objects: TestObjects, slug: string, owner: UserId, other
 		return { id, object, as, join }
 	})
 
+/** A message of `author` in `channelId`, whose object is `channel` (the host's for a mount). */
+export const postIn = (channel: TestObject, channelId: ChannelId, author: UserId, content: string) =>
+	call(
+		channel,
+		channelId,
+		"message.create",
+		{
+			channelId,
+			content,
+			embeds: null,
+			replyToMessageId: null,
+			threadChannelId: null,
+			authorId: author,
+			deletedAt: null,
+		},
+		author,
+	)
+
+/** The id of a new message there, for a thread to start on. */
+export const messageIn = (channel: TestObject, channelId: ChannelId, author: UserId) =>
+	Effect.map(postIn(channel, channelId, author, "a message"), (exit): MessageId => ok(exit).data.id)
+
 /** A channel of everyone in the org, with a thread that `follower` follows. */
 export const makeWorld = (type: "public" | "private" = "private") =>
 	Effect.gen(function* () {
@@ -117,18 +139,20 @@ export const makeWorld = (type: "public" | "private" = "private") =>
 			sectionId: null,
 			addAllMembers: true,
 		})
+		const parent = yield* objects.get(channelTarget(parentId))
+		const messageId = yield* messageIn(parent, parentId, owner)
 		const threadId = (yield* org.as(
 			owner,
 			"channel.createThread",
 			new CreateThreadRequest({
-				messageId: uuid() as MessageId,
+				messageId,
 				channelId: parentId,
 				organizationId: org.id,
 			}),
 		)).data.id as ChannelId
 		yield* org.as(follower, "channelMember.create", { channelId: threadId })
 		const thread = yield* objects.get(channelTarget(threadId))
-		return { objects, org, owner, follower, other, parentId, threadId, thread }
+		return { objects, org, owner, follower, other, parentId, parent, messageId, threadId, thread }
 	})
 
 export type World = Effect.Success<ReturnType<typeof makeWorld>>
@@ -145,21 +169,7 @@ export const orgMemberOf = (org: TestObject, user: UserId) =>
 	firstRow<{ id: string }>(org, `SELECT id FROM organization_members WHERE userId = ?`, user).id
 
 export const post = (world: World, author: UserId, content: string) =>
-	call(
-		world.thread,
-		world.threadId,
-		"message.create",
-		{
-			channelId: world.threadId,
-			content,
-			embeds: null,
-			replyToMessageId: null,
-			threadChannelId: null,
-			authorId: author,
-			deletedAt: null,
-		},
-		author,
-	)
+	postIn(world.thread, world.threadId, author, content)
 
 export const removeFromParent = (world: World, by: UserId) =>
 	world.org.as(by, "channelMember.delete", {

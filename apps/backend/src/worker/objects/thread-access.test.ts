@@ -14,6 +14,7 @@ import { channelTarget } from "./kinds"
 import {
 	makeWorld,
 	membershipOf,
+	messageIn,
 	ok,
 	orgMemberOf,
 	post,
@@ -170,13 +171,13 @@ describe("threads of Connect channels", () => {
 	it("the threads of a guest's mount follow its member.remove", () =>
 		run(
 			Effect.gen(function* () {
-				const { objects, beta, guestOwner, guest, mountId } = yield* makeSharedWorld
+				const { objects, beta, guestOwner, guest, mountId, parent, parentId } = yield* makeSharedWorld
 				yield* beta.as(guestOwner, "connectShare.member.add", { channelId: mountId, userId: guest })
 				const threadId = (yield* beta.as(
 					guestOwner,
 					"channel.createThread",
 					new CreateThreadRequest({
-						messageId: uuid() as MessageId,
+						messageId: yield* messageIn(parent, parentId, guestOwner),
 						channelId: mountId,
 						organizationId: beta.id,
 					}),

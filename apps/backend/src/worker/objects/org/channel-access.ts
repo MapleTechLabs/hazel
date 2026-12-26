@@ -293,6 +293,17 @@ export const syncSharedChannel = Effect.fn("OrgObject.syncSharedChannel")(functi
 	)
 })
 
+/** Whether `userId` reads the channel. */
+export const readsChannel = (channelId: ChannelId, userId: UserId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.first(
+			SQLite.from(schema.channelAccessTable)
+				.select("userId")
+				.where(($) => [$.channelId.eq(channelId), $.userId.eq(userId)])
+				.limit(1),
+		),
+	).pipe(Effect.map(Option.isSome))
+
 const accessOf = (userId: UserId) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.run(

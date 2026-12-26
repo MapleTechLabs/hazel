@@ -87,12 +87,9 @@ export const messageThread = Effect.fn("ChannelObject.messageThread")(function* 
 	payload: typeof MessageThreadCall.payload.Type,
 ) {
 	const db = yield* Database.Database
-	const viewer = yield* db.first(
-		SQLite.from(schema.channelViewersTable)
-			.select("userId")
-			.where(($) => [$.userId.eq(payload.userId)])
-			.limit(1),
-	)
+	const viewers = yield* ChannelViewers
+	// The org may have let them in a moment ago, with the grant still on its way here.
+	const viewer = yield* viewers.awaitViewer(payload.userId)
 	if (Option.isNone(viewer)) {
 		return yield* new UnauthorizedError({
 			message: "You can't read this channel",
