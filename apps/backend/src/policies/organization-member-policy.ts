@@ -16,31 +16,15 @@ export class OrganizationMemberPolicy extends Context.Service<OrganizationMember
 
 			const organizationMemberRepo = yield* OrganizationMemberRepo
 
-			const canCreate = (organizationId: OrganizationId) =>
+			/**
+			 * Nobody: a membership begins by accepting an invitation, by a public organization's join
+			 * link or by creating the organization, and each of those checks its own conditions.
+			 */
+			const canCreate = (_organizationId: OrganizationId) =>
 				ErrorUtils.refailUnauthorized(
 					policyEntity,
 					"create",
-				)(
-					policy(
-						policyEntity,
-						"create",
-						Effect.fn(`${policyEntity}.create`)(function* (actor) {
-							// Check if user is already a member
-							const currentMember = yield* organizationMemberRepo.findByOrgAndUser(
-								organizationId,
-								actor.id,
-							)
-
-							// If already a member, can't create another membership
-							if (Option.isSome(currentMember)) {
-								return yield* Effect.succeed(false)
-							}
-
-							// Allow users to join organizations
-							return yield* Effect.succeed(true)
-						}),
-					),
-				)
+				)(policy(policyEntity, "create", () => Effect.succeed(false)))
 
 			/**
 			 * A member may edit their own membership, admins and owners anyone's. A `role` change is
