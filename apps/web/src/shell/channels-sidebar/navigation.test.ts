@@ -48,14 +48,6 @@ const sidebar = (overrides: Partial<Model> = {}): Model => ({
 	favorites: [entry(favorite, "favorite")],
 	channelCustomers: [],
 	dmChannelIds: [dmGrace],
-	dmChannels: {
-		[dmGrace]: {
-			id: dmGrace,
-			type: "single",
-			members: [],
-			currentUser: entry(dmGrace, "grace").member,
-		},
-	},
 	unreadCounts: [],
 	unreadChannels: [],
 	connectMounts: [],
@@ -95,8 +87,9 @@ describe("navigationOrder", () => {
 		expect(splitCustomerChannels(model).customerChannels).toHaveLength(1)
 	})
 
-	test("a DM whose channel has not loaded is skipped (the sidebar does not show it yet)", () => {
-		expect(navigationOrder(sidebar({ dmChannels: {} }))).not.toContain(dmGrace)
+	test("a DM is visited once it is listed, and not before", () => {
+		expect(navigationOrder(sidebar())).toContain(dmGrace)
+		expect(navigationOrder(sidebar({ dmChannelIds: [] }))).not.toContain(dmGrace)
 	})
 })
 
