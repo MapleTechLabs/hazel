@@ -131,9 +131,12 @@ describe("Decisions", () => {
 			})
 		}
 		// What the outbox logs and stores, the error as a log would write it, and the spans.
-		const failures = [exit, ...spans.flatMap((s) => (s.status._tag === "Ended" ? [s.status.exit] : []))]
-			.map((ended) => (Exit.isFailure(ended) ? Cause.pretty(ended.cause) : ""))
-			.join()
+		const failures = [
+			...[exit, ...spans.flatMap((s) => (s.status._tag === "Ended" ? [s.status.exit] : []))].map(
+				(ended) => (Exit.isFailure(ended) ? Cause.pretty(ended.cause) : ""),
+			),
+			...spans.map((span) => JSON.stringify([[...span.attributes], span.events])),
+		].join()
 		expect(failures).toContain("DecisionsError")
 		expect(failures + JSON.stringify(error)).not.toContain("yup")
 	})
