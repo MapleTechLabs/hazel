@@ -10,7 +10,7 @@
 import type { D1Database } from "@cloudflare/workers-types"
 import { Database, type DatabaseError, SQLite, schema } from "@hazel/db"
 import type { ChannelId, ChannelWebhookId, OrganizationId, UserId } from "@hazel/schema"
-import { Context, Effect, Layer, type Option } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 
 export type ChannelIndexRow = schema.ChannelIndex
 export type OrgIndexRow = schema.OrgIndex
@@ -56,6 +56,8 @@ export interface DirectoryShape {
 		externalId: string,
 	) => Effect.Effect<Option.Option<IntegrationIndexRow>, DatabaseError>
 	readonly upsertIntegration: (row: IntegrationIndexRow) => Effect.Effect<void, DatabaseError>
+	/** Indexes the installation unless an org already does; the org that has it now. */
+	readonly claimIntegration: (row: IntegrationIndexRow) => Effect.Effect<OrganizationId, DatabaseError>
 	readonly deleteIntegration: (row: IntegrationIndexRow) => Effect.Effect<void, DatabaseError>
 	/** The OAuth broker's instance for a provider installation (Hazel's own install only). */
 	readonly brokerRoute: (
@@ -208,17 +210,29 @@ export const makeDirectory = (db: Database.DatabaseShape): DirectoryShape => ({
 					attributes: { "integration.provider": provider },
 				}),
 			),
+	// An installation keeps the org that indexed it until that org's `deleteIntegration`.
 	upsertIntegration: (row) =>
 		db
-			.run(
+			.run(SQLite.insertInto(schema.integrationIndexTable).values(row).onConflictDoNothing())
+			.pipe(Effect.asVoid, Effect.withSpan("Directory.upsertIntegration")),
+	claimIntegration: (row) =>
+		db
+			.first(
 				SQLite.insertInto(schema.integrationIndexTable)
 					.values(row)
+					// Writes the holder's own value back, so that the statement returns the row either way.
 					.onConflictDoUpdate({
 						target: ["provider", "externalId"],
-						set: { organizationId: row.organizationId },
-					}),
+						set: { externalId: row.externalId },
+					})
+					.returning("organizationId"),
 			)
-			.pipe(Effect.asVoid, Effect.withSpan("Directory.upsertIntegration")),
+			.pipe(
+				Effect.map((held) =>
+					Option.match(held, { onNone: () => row.organizationId, onSome: (r) => r.organizationId }),
+				),
+				Effect.withSpan("Directory.claimIntegration"),
+			),
 	// Only the org's own row: another org may have claimed the installation since.
 	deleteIntegration: (row) =>
 		db

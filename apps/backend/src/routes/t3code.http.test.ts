@@ -1,15 +1,19 @@
 import { createHash } from "node:crypto"
 import { BotRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
+import { CurrentUser } from "@hazel/domain"
 import type { BotId, OrganizationId, UserId } from "@hazel/schema"
 import { ConfigProvider, Context, Effect, Exit, Layer, Option } from "effect"
-import { HttpServerRequest } from "effect/http"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { describe, expect, it } from "vitest"
 import { Directory } from "../services/directory"
+import { HazelSession } from "../services/hazel-session"
 import { IntegrationEncryption } from "../services/integration-encryption"
+import { ObjectStubs } from "../worker/objects/protocol"
 import { makeTestObjects } from "../worker/objects/testing"
 import {
 	checkCallback,
+	handleCallback,
 	openPending,
 	requireT3CodeBot,
 	sealPending,
@@ -59,6 +63,36 @@ describe("T3 Code OAuth callback", () => {
 		expect(checkCallback(moved, { code: "c", state: "state-1", iss: flow.issuer }, alice)).toMatchObject({
 			error: "invalid_state",
 		})
+	})
+
+	it("says to start again without a sign-in in flight", async () => {
+		const response = await Effect.runPromise(
+			handleCallback({ code: "c", state: "state-1" }).pipe(
+				Effect.provideService(
+					HttpServerRequest.HttpServerRequest,
+					HttpServerRequest.fromWeb(new Request("https://api.hazel.test/t3code/callback")),
+				),
+				Effect.provideService(CurrentUser.Context, { id: alice } as never),
+				Effect.provide(
+					Layer.mergeAll(
+						Layer.succeed(Directory, {} as never),
+						Layer.succeed(ObjectStubs, {} as never),
+						Layer.succeed(IntegrationEncryption, {} as never),
+						Layer.succeed(HazelSession, {} as never),
+						ConfigProvider.layer(
+							ConfigProvider.fromUnknown({
+								API_BASE_URL: "https://api.hazel.test",
+								FRONTEND_URL: "https://app.hazel.test",
+								COOKIE_DOMAIN: ".hazel.test",
+							}),
+						),
+					),
+				),
+			) as Effect.Effect<HttpServerResponse.HttpServerResponse>,
+		)
+		const web = HttpServerResponse.toWeb(response)
+		expect(web.status).toBe(400)
+		expect(await web.text()).toContain("Start again from Settings in Hazel.")
 	})
 
 	it("reports a declined sign-in", () => {

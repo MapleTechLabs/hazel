@@ -16,10 +16,11 @@
  */
 import type { CryptoError } from "@hazel/backend-core/crypto"
 import { GitHub } from "@hazel/integrations"
+import type { OrganizationId } from "@hazel/schema"
 import { Effect, Option, Redacted, Schedule, Schema } from "effect"
 import { HttpBody, HttpClient, HttpIncomingMessage, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ByteSize, Duration } from "effect"
-import { Directory } from "../directory"
+import { Directory, type IntegrationIndexRow } from "../directory"
 import { OAuthHttpClient } from "../oauth/oauth-http-client"
 import { OAuthProviderRegistry } from "../oauth/oauth-provider-registry"
 import { loadProviderConfig, type OAuthTokens } from "../oauth/provider-config"
@@ -49,7 +50,7 @@ const toBrokeredTokens = (tokens: OAuthTokens): BrokeredTokens => ({
 const text = (body: string, status: number) =>
 	HttpServerResponse.text(body, { status, headers: { "cache-control": "no-store" } })
 
-const GITHUB_INSTALLATION_ID = /^\d{1,20}$/
+const GITHUB_INSTALLATION_ID = /^[1-9]\d{0,19}$/
 
 // ─── The hand-back page ──────────────────────────────────────────────────────
 
@@ -215,8 +216,11 @@ export const handleBrokerProviderCallback = Effect.fn("OAuthBroker.callback")(
 		if (!authCode) return yield* fail("invalid_state")
 
 		if (provider === "github") {
-			if (!GITHUB_INSTALLATION_ID.test(authCode)) return yield* fail("invalid_state")
-			const claim = yield* claimGitHubInstallation(config.value, instance, authCode, state.iat)
+			const claim = yield* claimGitHubInstallation(
+				{ instanceId: instance.id },
+				authCode,
+				state.iat * 1000,
+			)
 			if (claim !== "ok") return yield* fail("invalid_state", { reason: claim })
 		}
 
@@ -273,32 +277,52 @@ export const handleBrokerProviderCallback = Effect.fn("OAuthBroker.callback")(
 )
 
 /**
- * A GitHub setup redirect's `installation_id` is only a query parameter: anyone could paste
- * another account's. The broker accepts it for an instance only when no one else holds it (not
- * another instance, not an org on Hazel's own install) and GitHub says it was installed or
- * changed during this flow, which is what the setup redirect follows.
+ * Whose a GitHub installation is on this install, as `organizationId` sees it. A deleted org's row
+ * goes here.
  */
-const claimGitHubInstallation = Effect.fn("OAuthBroker.claimGitHubInstallation")(function* (
-	_config: BrokerConfig,
-	instance: BrokerInstance,
-	installationId: string,
-	stateIssuedAtSeconds: number,
+export const installationHolder = Effect.fn("OAuthBroker.installationHolder")(function* (
+	installationId: IntegrationIndexRow["externalId"],
+	organizationId: OrganizationId | null,
 ) {
+	const directory = yield* Directory
+	const row = yield* directory.integration("github", installationId)
+	if (Option.isNone(row)) return "none" as const
+	if (row.value.organizationId === organizationId) return "own" as const
+	const holder = yield* directory.org(row.value.organizationId)
+	if (Option.isNone(holder) || holder.value.deletedAt === null) return "another" as const
+	yield* directory.deleteIntegration(row.value)
+	return "none" as const
+})
+
+/**
+ * A GitHub setup redirect's `installation_id` is only a query parameter: anyone could paste
+ * another account's. It is accepted for `claimant` (a broker instance, or an org of this install)
+ * when no one else holds it and GitHub says it was installed or changed during this flow, which is
+ * what the setup redirect follows; an org's own is accepted as it is.
+ */
+export const claimGitHubInstallation = Effect.fn("OAuthBroker.claimGitHubInstallation")(function* (
+	claimant: { readonly instanceId: BrokerInstance["id"] } | { readonly organizationId: OrganizationId },
+	installationId: IntegrationIndexRow["externalId"],
+	startedAtMs: number,
+) {
+	if (!GITHUB_INSTALLATION_ID.test(installationId)) return "malformed" as const
+	const organizationId = "organizationId" in claimant ? claimant.organizationId : null
 	const directory = yield* Directory
 	const route = yield* directory.brokerRoute("github", installationId).pipe(Effect.option)
 	if (Option.isNone(route)) return "lookup_failed" as const
 	if (Option.isSome(route.value)) {
-		return route.value.value.instanceId === instance.id
+		return "instanceId" in claimant && route.value.value.instanceId === claimant.instanceId
 			? ("ok" as const)
-			: ("claimed_by_another_instance" as const)
+			: ("held" as const)
 	}
-	const local = yield* directory.integration("github", installationId).pipe(Effect.option)
-	if (Option.isNone(local)) return "lookup_failed" as const
-	if (Option.isSome(local.value)) return "claimed_locally" as const
+	const holder = yield* installationHolder(installationId, organizationId).pipe(Effect.option)
+	if (Option.isNone(holder)) return "lookup_failed" as const
+	if (holder.value === "own") return "ok" as const
+	if (holder.value === "another") return "held" as const
 	const jwt = yield* GitHub.GitHubAppJWTService
 	const installation = yield* jwt.getInstallation(installationId).pipe(Effect.option)
 	if (Option.isNone(installation)) return "unknown_installation" as const
-	const since = stateIssuedAtSeconds * 1000 - INSTALLATION_FRESHNESS_SLACK_MS
+	const since = startedAtMs - INSTALLATION_FRESHNESS_SLACK_MS
 	const changed = Math.max(installation.value.createdAt.getTime(), installation.value.updatedAt.getTime())
 	return changed >= since ? ("ok" as const) : ("not_changed_during_flow" as const)
 })

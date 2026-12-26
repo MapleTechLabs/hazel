@@ -6,7 +6,7 @@
  * which routes GitHub webhooks here (`./github-webhooks.ts`).
  */
 import { IntegrationConnectionRepo } from "@hazel/backend-core"
-import { Database, type DatabaseError } from "@hazel/db"
+import { Database, type DatabaseError, SQLite, schema } from "@hazel/db"
 import { IntegrationNotConnectedError } from "@hazel/domain/http"
 import { IntegrationConnection } from "@hazel/domain/models"
 import { IntegrationConnectionId, OrganizationId, UserId } from "@hazel/schema"
@@ -132,6 +132,24 @@ export const indexInstallation = (
 			).pipe(Effect.asVoid)
 }
 
+/** After a connection was saved over `earlier`: unindexes its installation if no connection names it now. */
+const unindexReplaced = Effect.fn("OrgObject.unindexReplaced")(function* (earlier: Connection) {
+	const installationId = installationIdOf(earlier)
+	if (installationId === undefined) return
+	const db = yield* Database.Database
+	const named = yield* db.first(
+		SQLite.from(schema.integrationConnectionsTable)
+			.select("id")
+			.where(($) => [
+				$.provider.eq("github"),
+				SQLite.jsonText($.metadata, "installationId").eq(SQLite.bound(installationId)),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+	if (Option.isNone(named)) yield* indexInstallation(earlier, true)
+})
+
 export const integrationConnection = Effect.fn("OrgObject.integrationConnection")(function* (
 	payload: typeof Level.Type,
 ) {
@@ -199,6 +217,9 @@ export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(func
 
 	const connection = yield* db.transaction(
 		Effect.gen(function* () {
+			const previous = yield* findConnection(organizationId, payload).pipe(
+				Effect.catchTag("DatabaseError", failed("db_error")),
+			)
 			const saved = yield* (
 				payload.userId === null
 					? repo.upsertByOrgAndProvider(insert)
@@ -220,7 +241,11 @@ export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(func
 						SchemaError: failed("db_error"),
 					}),
 				)
-			yield* indexInstallation(saved, false).pipe(
+			yield* Option.match(previous, {
+				onNone: () => Effect.void,
+				onSome: (earlier) => unindexReplaced(earlier),
+			}).pipe(
+				Effect.andThen(indexInstallation(saved, false)),
 				Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
 			)
 			// A user's provider account: re-project the linked channels (mentions resolve to it).

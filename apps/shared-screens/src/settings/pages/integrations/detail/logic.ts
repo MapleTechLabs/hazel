@@ -19,6 +19,12 @@ const OAUTH_ERRORS = new Map([
 	["db_error", "A database error occurred. Please try again."],
 	["encryption_error", "A security error occurred. Please try again."],
 	["invalid_state", "The connection request expired. Please try again."],
+	["not_allowed", "Only admins and owners can connect this for the organization."],
+	["installation_in_use", "This GitHub installation is already connected to another organization."],
+	[
+		"installation_unchanged",
+		"GitHub reported no change to this installation. Change its repository selection on GitHub or reinstall it, then connect again.",
+	],
 ])
 
 /** `getErrorMessageFromCode`: the OAuth callback's `error_code` in the page's words. */

@@ -4,7 +4,7 @@ import { isChatSyncProviderId } from "../services/chat-sync/provider"
 import { chatSyncProviders } from "../services/chat-sync/providers"
 import { HttpServerRequest, HttpServerResponse, Cookies } from "effect/http"
 import { CurrentUser, InternalServerError, UnauthorizedError } from "@hazel/domain"
-import type { IntegrationConnectionId, OrganizationId, UserId } from "@hazel/schema"
+import { type IntegrationConnectionId, OrganizationId, type UserId } from "@hazel/schema"
 import {
 	ConnectApiKeyResponse,
 	ConnectionStatusResponse,
@@ -20,26 +20,15 @@ import {
 	CraftRateLimitError,
 } from "@hazel/integrations/craft"
 import type { IntegrationConnection } from "@hazel/domain/models"
-import {
-	Cause,
-	Config,
-	DateTime,
-	Effect,
-	Layer,
-	Match,
-	Option,
-	Redacted,
-	Schedule,
-	Schema,
-	SchemaGetter,
-} from "effect"
-import * as Duration from "effect/Duration"
+import { Cause, Config, DateTime, Effect, Layer, Match, Option, Redacted, Schedule, Schema } from "effect"
 import { HazelApi } from "../api"
 import { Directory } from "../services/directory"
-import { handleBrokerProviderCallback } from "../services/oauth-broker/broker"
+import { HazelSession, type VerifiedSession } from "../services/hazel-session"
+import { claimGitHubInstallation, handleBrokerProviderCallback } from "../services/oauth-broker/broker"
 import { brokerAuthorizationUrl } from "../services/oauth-broker/client"
 import { isBrokeredProvider, loadBrokerClientConfig } from "../services/oauth-broker/config"
 import { isBrokerState } from "../services/oauth-broker/crypto"
+import { invalidConnectLinkPage, signInToConnectPage } from "./connect-page"
 import { requireMember } from "./integration-resources.http"
 import {
 	type AccountInfoError,
@@ -47,8 +36,14 @@ import {
 	OAuthProviderRegistry,
 	type OAuthTokens,
 } from "../services/oauth"
-import { callObject } from "../worker/objects/calls"
+import { callObject, type ObjectCallError } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
+import {
+	type ConnectFlowRefusedError,
+	FinishConnectFlowCall,
+	FLOW_MAX_AGE,
+	StartConnectFlowCall,
+} from "../worker/objects/org/connect-flows"
 import {
 	ConnectIntegrationCall,
 	DisconnectIntegrationCall,
@@ -56,18 +51,13 @@ import {
 } from "../worker/objects/org/integrations"
 
 /**
- * OAuth state schema - encoded in the state parameter during OAuth flow.
- * Contains context needed to complete the flow after callback.
+ * The OAuth `state`: which of the organization's flows this is (`worker/objects/org/connect-flows.ts`
+ * holds the flow itself) and the page it goes back to.
  */
 const OAuthState = Schema.Struct({
-	organizationId: Schema.String,
-	userId: Schema.String,
-	level: Schema.optional(Schema.Literals(["organization", "user"])).pipe(
-		Schema.decodeTo(Schema.toType(Schema.Literals(["organization", "user"])), {
-			decode: SchemaGetter.withDefault(Effect.succeed<"organization" | "user">("organization")),
-			encode: SchemaGetter.required(),
-		}),
-	),
+	/** The flow's id. Absent in a state from before flows were recorded, which has to start again. */
+	id: Schema.optionalKey(Schema.String),
+	organizationId: OrganizationId,
 	/** Full URL to redirect after OAuth completes (e.g., http://localhost:3000/org/settings/integrations/github) */
 	returnTo: Schema.String,
 	/** Environment that initiated the OAuth flow. Used to redirect back to localhost for local dev. */
@@ -168,6 +158,21 @@ export type OAuthErrorCode =
 	| "db_error"
 	| "encryption_error"
 	| "invalid_state"
+	| "not_allowed"
+	| "installation_in_use"
+	| "installation_unchanged"
+
+/** What a refused flow tells the person who came back. */
+export const flowErrorCode = (
+	error: ConnectFlowRefusedError | ObjectCallError,
+): Extract<OAuthErrorCode, "db_error" | "invalid_state" | "not_allowed"> =>
+	Match.value(error).pipe(
+		Match.tagsExhaustive({
+			ObjectCallError: () => "db_error" as const,
+			ConnectFlowRefusedError: ({ reason }) =>
+				reason === "not_allowed" ? ("not_allowed" as const) : ("invalid_state" as const),
+		}),
+	)
 
 /**
  * Check if an error is retryable (network error, rate limit, or server error)
@@ -208,11 +213,6 @@ export const buildRedirectUrl = (
  */
 const OAUTH_SESSION_COOKIE_PREFIX = "oauth_session_"
 
-/**
- * OAuth session cookie max age in seconds (15 minutes)
- */
-const OAUTH_SESSION_COOKIE_MAX_AGE = 15 * 60
-
 const decodeUriComponent = Option.liftThrowable(decodeURIComponent)
 
 const getOAuthStateCandidates = (rawState: string): ReadonlyArray<string> => {
@@ -244,7 +244,6 @@ const makeOAuthSessionCookie = (
 	options: {
 		cookieDomain: string
 		secure: boolean
-		maxAgeSeconds: number
 	},
 ) =>
 	Effect.try({
@@ -255,7 +254,7 @@ const makeOAuthSessionCookie = (
 				httpOnly: true,
 				secure: options.secure,
 				sameSite: "lax",
-				maxAge: Duration.seconds(options.maxAgeSeconds),
+				maxAge: FLOW_MAX_AGE,
 			}),
 		catch: (error) =>
 			InternalServerError.withCause({
@@ -289,6 +288,31 @@ export const isFrontendUrl = (url: string, frontendUrl: string): boolean => {
 	if (!URL.canParse(url) || !URL.canParse(frontendUrl)) return false
 	return new URL(url).origin === new URL(frontendUrl).origin
 }
+
+/** This browser's session, by its cookie; none when it is signed out or the session lapsed. */
+export const browserSession = Effect.gen(function* () {
+	const request = yield* HttpServerRequest.HttpServerRequest
+	const sessions = yield* HazelSession
+	return yield* sessions.sessionFromCookie(request.headers, request.method).pipe(
+		Effect.catchTags({
+			InvalidBearerTokenError: () => Effect.succeedNone,
+			SessionLoadError: (cause) =>
+				Effect.fail(InternalServerError.withCause({ message: "Failed to load the session", cause })),
+		}),
+	)
+})
+
+/** Whether the browser's session is that of an active member of the organization. */
+export const isMemberSession = (session: Option.Option<VerifiedSession>, orgId: OrganizationId) =>
+	Option.match(session, {
+		onNone: () => Effect.succeed(false),
+		onSome: ({ user }) =>
+			requireMember(orgId).pipe(
+				Effect.provideService(CurrentUser.Context, user),
+				Effect.as(true),
+				Effect.catchTag("UnauthorizedError", () => Effect.succeed(false)),
+			),
+	})
 
 /**
  * Initiate OAuth flow for a provider.
@@ -351,26 +375,45 @@ const handleGetOAuthUrl = Effect.fn("integrations.getOAuthUrl")(function* (
 	const environment = nodeEnv === "development" ? "local" : "production"
 	const cookieSecure = nodeEnv !== "development"
 
-	// Build state object for OAuth flow
-	const stateData = {
-		organizationId: orgId,
+	const returnTo =
+		query.returnTo !== undefined && isAppPath(query.returnTo)
+			? `${frontendUrl}${query.returnTo}`
+			: level === "user"
+				? `${frontendUrl}/${org.slug}/my-settings/linked-accounts`
+				: `${frontendUrl}/${org.slug}/settings/integrations/${provider}`
+
+	const session = yield* browserSession
+	const flow = yield* callObject(StartConnectFlowCall, orgTarget(orgId), {
+		provider,
 		userId: currentUser.id,
 		level,
-		returnTo:
-			query.returnTo !== undefined && isAppPath(query.returnTo)
-				? `${frontendUrl}${query.returnTo}`
-				: level === "user"
-					? `${frontendUrl}/${org.slug}/my-settings/linked-accounts`
-					: `${frontendUrl}/${org.slug}/settings/integrations/${provider}`,
-		environment,
-	}
+		sessionId: Option.match(session, {
+			onNone: () => null,
+			onSome: ({ user, sessionId }) => (user.id === currentUser.id ? sessionId : null),
+		}),
+	}).pipe(
+		Effect.catchTags({
+			ConnectFlowRefusedError: ({ reason }) =>
+				Effect.fail(
+					new UnauthorizedError({
+						message: "Only admins and owners can connect this for the organization",
+						detail: reason,
+					}),
+				),
+			ObjectCallError: (cause) =>
+				Effect.fail(
+					InternalServerError.withCause({ message: "The organization is unavailable", cause }),
+				),
+		}),
+	)
 
 	if (Option.isSome(broker)) {
 		const brokerUrl = yield* brokerAuthorizationUrl(broker.value, provider, {
 			organizationId: orgId,
 			userId: currentUser.id,
 			level,
-			returnTo: stateData.returnTo,
+			returnTo,
+			flow: flow.id,
 		}).pipe(
 			Effect.catchTag("CryptoError", (cause) =>
 				Effect.fail(
@@ -403,6 +446,7 @@ const handleGetOAuthUrl = Effect.fn("integrations.getOAuthUrl")(function* (
 	const oauthProvider = providerResult.success
 
 	// Keep state as raw JSON; URLSearchParams will apply encoding.
+	const stateData: typeof OAuthState.Type = { id: flow.id, organizationId: orgId, returnTo, environment }
 	const state = JSON.stringify(stateData)
 
 	// Build authorization URL using the provider
@@ -416,22 +460,13 @@ const handleGetOAuthUrl = Effect.fn("integrations.getOAuthUrl")(function* (
 		level,
 	})
 
-	// Build session cookie with OAuth context
-	// This cookie is used as a fallback when GitHub drops the state parameter
-	// (e.g., when setup_action=update for already-installed apps)
-	const sessionCookieValue = encodeURIComponent(
-		JSON.stringify({
-			...stateData,
-			createdAt: Date.now(),
-		}),
-	)
+	// The state again, for GitHub, which drops the parameter for an app that is already installed
+	// (`setup_action=update`).
 	const sessionCookieName = `${OAUTH_SESSION_COOKIE_PREFIX}${provider}`
 
-	// Build cookie for session state recovery during callback (e.g. when GitHub drops state)
-	const sessionCookie = yield* makeOAuthSessionCookie(sessionCookieName, sessionCookieValue, {
+	const sessionCookie = yield* makeOAuthSessionCookie(sessionCookieName, encodeURIComponent(state), {
 		cookieDomain,
 		secure: cookieSecure,
-		maxAgeSeconds: OAUTH_SESSION_COOKIE_MAX_AGE,
 	})
 
 	// Return JSON response with authorization URL and session cookie
@@ -448,34 +483,15 @@ const handleGetOAuthUrl = Effect.fn("integrations.getOAuthUrl")(function* (
 })
 
 /**
- * OAuth session state schema - stored in session cookie
- * Includes createdAt for expiration checking
- */
-const OAuthSessionState = Schema.Struct({
-	organizationId: Schema.String,
-	userId: Schema.String,
-	level: Schema.optional(Schema.Literals(["organization", "user"])).pipe(
-		Schema.decodeTo(Schema.toType(Schema.Literals(["organization", "user"])), {
-			decode: SchemaGetter.withDefault(Effect.succeed<"organization" | "user">("organization")),
-			encode: SchemaGetter.required(),
-		}),
-	),
-	returnTo: Schema.String,
-	environment: Schema.optionalKey(Schema.Literals(["local", "production"])),
-	createdAt: Schema.Finite,
-})
-
-/**
  * Handle OAuth callback from provider.
  * Exchanges authorization code for tokens and stores the connection.
  *
  * For GitHub App: Receives `installation_id` instead of `code`.
  * For standard OAuth: Receives `code` authorization code.
  *
- * State recovery priority:
- * 1. URL state parameter (standard OAuth flow)
- * 2. Session cookie (fallback for GitHub App updates when state is dropped)
- * 3. Installation ID lookup (GitHub-initiated callbacks, not user-initiated)
+ * It finishes only a flow the organization recorded, named by the `state` (or for GitHub, which may
+ * drop it, by the cookie), in the session of the person who started it. A callback GitHub starts
+ * itself (`setup_action=update`) connects nothing: it leads a member back to their settings.
  */
 const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 	path: { provider: IntegrationConnection.IntegrationProvider },
@@ -527,66 +543,12 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 			expireOAuthSessionCookie(sessionCookieName, { cookieDomain, secure: cookieSecure }),
 		)
 
-	// Try to get state from URL parameter first
-	let parsedState: typeof OAuthState.Type | null = null
-	let stateSource: "url" | "cookie" | "installation_lookup" = "url"
+	const stateSource = encodedState ? "url" : "cookie"
+	const rawState = encodedState || (provider === "github" ? sessionCookie : undefined)
+	const parsed = rawState === undefined ? Option.none() : parseOAuthStateParam(rawState)
 
-	if (encodedState) {
-		// Priority 1: State from URL parameter
-		const stateResult = parseOAuthStateParam(encodedState)
-
-		if (Option.isSome(stateResult)) {
-			parsedState = stateResult.value
-			stateSource = "url"
-		}
-	}
-
-	// Priority 2: Try session cookie if state is missing or invalid
-	if (!parsedState && sessionCookie) {
-		yield* Effect.logDebug("Attempting to recover state from session cookie", {
-			event: "integration_callback_cookie_fallback",
-			provider,
-		})
-
-		const sessionResult = Option.flatMap(decodeUriComponent(sessionCookie), (json) =>
-			Schema.decodeOption(Schema.fromJsonString(OAuthSessionState))(json),
-		)
-
-		if (Option.isSome(sessionResult)) {
-			const session = sessionResult.value
-			// Check if cookie has expired (15 minutes)
-			const cookieAge = Date.now() - session.createdAt
-			const maxAge = OAUTH_SESSION_COOKIE_MAX_AGE * 1000 // Convert to milliseconds
-
-			if (cookieAge <= maxAge) {
-				parsedState = {
-					organizationId: session.organizationId,
-					userId: session.userId,
-					level: session.level,
-					returnTo: session.returnTo,
-					environment: session.environment,
-				}
-				stateSource = "cookie"
-
-				yield* Effect.logInfo("OAuth state recovered from session cookie", {
-					event: "integration_callback_cookie_recovery",
-					provider,
-					organizationId: session.organizationId,
-					cookieAgeSeconds: Math.round(cookieAge / 1000),
-				})
-			} else {
-				yield* Effect.logWarning("OAuth session cookie expired", {
-					event: "integration_callback_cookie_expired",
-					provider,
-					cookieAgeSeconds: Math.round(cookieAge / 1000),
-				})
-			}
-		}
-	}
-
-	// Priority 3: For GitHub update callbacks without state or cookie,
-	// fall back to installation ID lookup (GitHub-initiated, not user-initiated)
-	if (!parsedState && installation_id && setup_action === "update") {
+	// Saved in GitHub's own settings: back to the settings of the installation's org, for its members.
+	if (Option.isNone(parsed) && installation_id && setup_action === "update") {
 		const directory = yield* Directory
 		const frontendUrl = yield* Config.String("FRONTEND_URL")
 
@@ -616,6 +578,9 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 		}
 
 		const connection = indexed.value
+		if (!(yield* isMemberSession(yield* browserSession, connection.organizationId))) {
+			return buildRedirectWithCookieClear(frontendUrl)
+		}
 
 		// The redirect below still works without the slug; don't fail the callback over it.
 		const orgOption = yield* directory
@@ -651,33 +616,19 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 		)
 	}
 
-	// If we still don't have state, fail
-	if (!parsedState) {
-		yield* Effect.logError("OAuth callback missing state and no valid session cookie", {
+	if (Option.isNone(parsed)) {
+		yield* Effect.logWarning("OAuth callback without a readable state", {
 			event: "integration_callback_missing_state",
 			provider,
 			hasSessionCookie: !!sessionCookie,
 		})
-		return yield* new InvalidOAuthStateError({ message: "Missing OAuth state" })
+		return invalidConnectLinkPage
 	}
+	const state = parsed.value
+	const { organizationId } = state
 
-	yield* Effect.logDebug("OAuth callback state resolved", {
-		event: "integration_callback_state_resolved",
-		provider,
-		stateSource,
-		organizationId: parsedState.organizationId,
-		level: parsedState.level,
-	})
-
-	yield* Effect.logDebug("OAuth callback state parsed", {
-		event: "integration_callback_state_parsed",
-		provider,
-		organizationId: parsedState.organizationId,
-		environment: parsedState.environment,
-	})
-
-	// Anywhere but the frontend falls back to its root (a forged `state` must not redirect off-site).
-	const returnTo = isFrontendUrl(parsedState.returnTo, appUrl) ? parsedState.returnTo : appUrl
+	// Anywhere but the frontend falls back to its root.
+	const returnTo = isFrontendUrl(state.returnTo, appUrl) ? state.returnTo : appUrl
 
 	// Helper to redirect with error (clears session cookie)
 	const redirectWithError = (errorCode: OAuthErrorCode) =>
@@ -687,7 +638,7 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 	// This happens when production receives a callback for a local dev flow
 	const isProduction = nodeEnv !== "development"
 
-	if (isProduction && parsedState.environment === "local") {
+	if (isProduction && state.environment === "local") {
 		yield* Effect.logDebug("OAuth callback redirecting to local environment", {
 			event: "integration_callback_local_redirect",
 			provider,
@@ -699,20 +650,43 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 		if (code) localUrl.searchParams.set("code", code)
 
 		// Always pass normalized JSON state so local callback parsing is consistent.
-		const stateToPass = JSON.stringify({
-			organizationId: parsedState.organizationId,
-			userId: parsedState.userId,
-			level: parsedState.level,
-			returnTo: parsedState.returnTo,
-			environment: parsedState.environment,
-		})
-		if (stateToPass) {
-			localUrl.searchParams.set("state", stateToPass)
-		}
+		localUrl.searchParams.set("state", JSON.stringify(state))
 
 		// Clear the cookie since we're forwarding to local
 		return buildRedirectWithCookieClear(localUrl.toString())
 	}
+
+	const logRefusal = (reason: string) =>
+		Effect.logWarning("OAuth callback refused", {
+			event: "integration_callback_refused",
+			provider,
+			stateSource,
+			organizationId,
+			reason,
+		})
+	const refuse = (reason: string, errorCode: OAuthErrorCode = "invalid_state") =>
+		logRefusal(reason).pipe(Effect.as(redirectWithError(errorCode)))
+
+	const session = yield* browserSession
+	if (Option.isNone(session) || !(yield* isMemberSession(session, organizationId))) {
+		yield* logRefusal(Option.isNone(session) ? "signed_out" : "not_a_member")
+		return signInToConnectPage(appUrl)
+	}
+	const userId = session.value.user.id
+	const flow = yield* callObject(FinishConnectFlowCall, orgTarget(organizationId), {
+		id: state.id ?? "",
+		provider,
+		userId,
+		sessionId: session.value.sessionId,
+	}).pipe(Effect.result)
+	if (flow._tag === "Failure") {
+		const error = flow.failure
+		return yield* refuse(
+			error._tag === "ConnectFlowRefusedError" ? error.reason : error.message,
+			flowErrorCode(error),
+		)
+	}
+	const { level, startedAt } = flow.success
 
 	// Get the OAuth provider from registry
 	const registry = yield* OAuthProviderRegistry
@@ -732,20 +706,15 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 		),
 	)
 
-	// Determine if this is a GitHub App installation callback
-	// GitHub App callbacks have `installation_id` instead of `code`
-	const isGitHubAppCallback = provider === "github" && installation_id
-
-	// Use installation_id as "code" for GitHub App (the provider handles this)
+	// GitHub sends an `installation_id`, which stands for the code (the provider handles this).
+	const isGitHubAppCallback = provider === "github"
 	const authCode = isGitHubAppCallback ? installation_id : code
-
-	if (!authCode) {
-		yield* Effect.logError("OAuth callback missing auth code", {
-			event: "integration_callback_missing_code",
-			provider,
-			isGitHubApp: isGitHubAppCallback,
-		})
-		return redirectWithError("invalid_state")
+	if (!authCode) return yield* refuse("no_code")
+	if (isGitHubAppCallback) {
+		const claim = yield* claimGitHubInstallation({ organizationId }, authCode, startedAt)
+		if (claim === "held") return yield* refuse(claim, "installation_in_use")
+		if (claim === "not_changed_during_flow") return yield* refuse(claim, "installation_unchanged")
+		if (claim !== "ok") return yield* refuse(claim)
 	}
 
 	// Exchange code for tokens using the provider (with retry for transient failures)
@@ -785,7 +754,7 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 	// For GitHub App, store the installation ID for token regeneration
 	const metadata = isGitHubAppCallback
 		? { installationId: installation_id }
-		: provider === "discord" && parsedState.level === "organization"
+		: provider === "discord" && level === "organization"
 			? {
 					guildId: guild_id ?? null,
 					permissions: permissions ?? null,
@@ -794,13 +763,13 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 
 	const outcome = yield* completeConnection({
 		provider,
-		organizationId: parsedState.organizationId as OrganizationId,
-		userId: parsedState.userId as UserId,
-		level: parsedState.level,
+		organizationId,
+		userId,
+		level,
 		tokens,
 		getAccountInfo: (accessToken) => oauthProvider.getAccountInfo(accessToken),
 		metadata,
-		audit: { isGitHubApp: !!isGitHubAppCallback, stateSource },
+		audit: { isGitHubApp: isGitHubAppCallback, stateSource },
 	})
 	if (outcome._tag === "Failed") return redirectWithError(outcome.code)
 
@@ -903,6 +872,17 @@ export const completeConnection = Effect.fn("integrations.completeConnection")(f
 			})
 			return failed("db_error")
 		}
+	}
+
+	// The installation is indexed before its connection is saved: of two organizations finishing at
+	// once, the one the row names has it, and the other saves nothing.
+	const installationId = input.metadata?.installationId
+	if (provider === "github" && typeof installationId === "string") {
+		const holder = yield* Effect.flatMap(Directory, (directory) =>
+			directory.claimIntegration({ provider, externalId: installationId, organizationId }),
+		).pipe(Effect.option)
+		if (Option.isNone(holder)) return failed("db_error")
+		if (holder.value !== organizationId) return failed("installation_in_use")
 	}
 
 	// Save the connection, its tokens and the org's integration bot in the org's `OrgObject`.
