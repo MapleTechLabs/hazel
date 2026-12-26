@@ -19,7 +19,7 @@ import { defineCall } from "../calls"
 import { ChannelEffects } from "../effects/channel-effects"
 import { enqueueEffect } from "../effects/registry"
 import { channelTarget } from "../kinds"
-import { indexInstallation, requireOrganizationId } from "./integrations"
+import { queueInstallationRelease, requireOrganizationId } from "./integrations"
 
 export const GitHubEventCall = defineCall("org.githubEvent", "org", {
 	payload: Schema.Struct({
@@ -138,9 +138,7 @@ export const githubInstallation = Effect.fn("OrgObject.githubInstallation")(func
 					.returning(),
 			)
 			if (payload.action === "deleted") {
-				yield* Effect.forEach(updated, (connection) => indexInstallation(connection, true), {
-					discard: true,
-				})
+				yield* queueInstallationRelease(yield* requireOrganizationId, payload.installationId)
 			}
 			return { updated: updated.length }
 		}),

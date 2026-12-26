@@ -8,6 +8,7 @@ import { Database } from "@hazel/db"
 import { OutboxDeliveryError, type OutboxRow, withInbox } from "@hazel/sync-do"
 import { Cause, Effect, Option, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
+import type { InstallationTurn } from "../org/installation-index"
 import type { ApnsClient } from "../../../services/apns"
 import type { BotGatewayTransport } from "../../../services/bot-gateway-transport"
 import type { Directory } from "../../../services/directory"
@@ -76,8 +77,11 @@ export const objectReceivers: Record<ObjectKind, Side<Database.Database | SqlCli
 	customers: side(CustomersEffects, customersReceivers),
 }
 
-// SqlClient: the sender's own outbox, for a directory step that passes work on (`push-ownership.ts`).
-const directorySide = side<Directory | CurrentEffectSender | SqlClient>(DirectoryEffects, directoryReceivers)
+// SqlClient: the sender's own outbox, for a directory step that passes work on (`push-ownership.ts`);
+// Database: its own rows, for one that decides by them, in its turn (`installation-index.ts`).
+const directorySide = side<
+	Directory | CurrentEffectSender | SqlClient | Database.Database | InstallationTurn
+>(DirectoryEffects, directoryReceivers)
 const botGatewaySide = side<Database.Database | BotGatewayTransport | Directory>(
 	BotGatewayEffects,
 	botGatewayReceivers,
@@ -199,6 +203,7 @@ export const deliverOutboxRow = (
 	| HtmlRenders
 	| LiveKitRooms
 	| ApnsClient
+	| InstallationTurn
 > =>
 	Effect.gen(function* () {
 		const target = parseEffectTarget(row.target)
