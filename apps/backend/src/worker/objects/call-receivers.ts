@@ -72,6 +72,14 @@ import {
 	githubInstallation,
 	GitHubInstallationCall,
 } from "./org/github-webhooks"
+import {
+	finishConnectFlow,
+	FinishConnectFlowCall,
+	holdHandBack,
+	HoldHandBackCall,
+	startConnectFlow,
+	StartConnectFlowCall,
+} from "./org/connect-flows"
 import { customerChannel, CustomerChannelCall } from "./org/channel-customers"
 import {
 	channelEvidence,
@@ -152,6 +160,9 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 		receiver(ActiveIntegrationsCall, () => activeIntegrations()),
 		receiver(ConnectIntegrationCall, connectIntegration),
 		receiver(DisconnectIntegrationCall, disconnectIntegration),
+		receiver(StartConnectFlowCall, startConnectFlow),
+		receiver(FinishConnectFlowCall, finishConnectFlow),
+		receiver(HoldHandBackCall, holdHandBack),
 		receiver(T3CodeLinkCall, t3CodeLink),
 		receiver(UpdateT3CodeSharingCall, updateT3CodeSharing),
 		receiver(T3CodeAccessCall, t3CodeAccess),

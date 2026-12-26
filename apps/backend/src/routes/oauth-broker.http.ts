@@ -7,25 +7,40 @@
  *
  * On a customer install (the client, `OAUTH_BROKER_URL` and friends):
  *
- * - `POST /integrations/:provider/broker-callback`: the sealed tokens the broker's page posts,
- *   saved like the install's own callback saves them;
+ * - `POST /integrations/:provider/broker-callback`: the sealed tokens the broker's page posts, kept
+ *   with the flow; it redirects to
+ * - `GET /integrations/:provider/broker-callback`: saves them as the install's own callback does, in
+ *   the session of the person who started the flow;
  * - `POST /webhooks/:provider/brokered`: a Slack or GitHub delivery the broker relayed.
  *
  * Each answers 404 where its side is off. The provider's own redirect for a broker flow arrives at
  * the usual `/integrations/:provider/callback` (`./integrations.http.ts`).
  */
+import { OrganizationId } from "@hazel/schema"
 import { Config, Effect, Option, Schema } from "effect"
 import { ByteSize } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { OAuthProviderRegistry } from "../services/oauth"
-import { handleBrokerRefresh, handleBrokerStart } from "../services/oauth-broker/broker"
+import { handleBrokerRefresh, handleBrokerStart, installationHolder } from "../services/oauth-broker/broker"
 import { openConnectPayload, verifyOwnState, verifyRelay } from "../services/oauth-broker/client"
 import {
 	type BrokeredProvider,
 	isBrokeredProvider,
 	loadBrokerClientConfig,
 } from "../services/oauth-broker/config"
-import { buildRedirectUrl, completeConnection, isFrontendUrl, type OAuthErrorCode } from "./integrations.http"
+import { callObject } from "../worker/objects/calls"
+import { orgTarget } from "../worker/objects/kinds"
+import { FinishConnectFlowCall, HoldHandBackCall } from "../worker/objects/org/connect-flows"
+import { invalidConnectLinkPage, signInToConnectPage } from "./connect-page"
+import {
+	browserSession,
+	buildRedirectUrl,
+	completeConnection,
+	flowErrorCode,
+	isFrontendUrl,
+	isMemberSession,
+	type OAuthErrorCode,
+} from "./integrations.http"
 import { applySlackDelivery, dispatchGitHubEvent } from "./webhooks.http"
 
 const notFound = () => HttpServerResponse.text("Not found", { status: 404 })
@@ -78,13 +93,16 @@ export const handleRefreshRoute = Effect.gen(function* () {
 
 // ─── Client side ─────────────────────────────────────────────────────────────
 
+// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
+const instanceFrontendUrl = Config.String("FRONTEND_URL").pipe(Effect.orDie)
+
 /** The sealed payload and the instance's state are a few kilobytes; nothing near this. */
 const MAX_CALLBACK_BYTES = 128 * 1024
 
 /**
- * The broker's hand-back: open the sealed tokens (broker-signed, for this instance, unexpired),
- * check the instance's own signed state inside them, then save the connection as the install's
- * own callback does, marked `brokered` so its refreshes go through the broker too.
+ * The broker's hand-back: check the sealed tokens (broker-signed, for this instance, unexpired) and
+ * the instance's own signed state inside them, and keep them with the flow. The page that posts here
+ * is the broker's, so its request has no session cookie; the redirect's GET does.
  */
 export const handleBrokerCallbackRoute = Effect.gen(function* () {
 	const request = yield* HttpServerRequest.HttpServerRequest
@@ -92,8 +110,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 	if (Option.isNone(provider)) return notFound()
 	const client = yield* loadBrokerClientConfig
 	if (Option.isNone(client)) return notFound()
-	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
-	const frontendUrl = yield* Config.String("FRONTEND_URL").pipe(Effect.orDie)
+	const frontendUrl = yield* instanceFrontendUrl
 	const failed = (returnTo: string, code: OAuthErrorCode) =>
 		seeOther(buildRedirectUrl(returnTo, provider.value, "error", code))
 
@@ -131,15 +148,65 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 		return failed(returnTo, "invalid_state")
 	}
 
+	const held = yield* callObject(HoldHandBackCall, orgTarget(state.organizationId), {
+		id: state.flow ?? "",
+		provider: provider.value,
+		userId: state.userId,
+		handBack: payload,
+	}).pipe(Effect.result)
+	if (held._tag === "Failure") return failed(returnTo, flowErrorCode(held.failure))
+	const next = new URLSearchParams({ organization: state.organizationId, flow: held.success.id })
+	return seeOther(`/integrations/${provider.value}/broker-callback?${next}`)
+})
+
+const FinishQuery = Schema.Struct({ organization: OrganizationId, flow: Schema.String })
+const decodeFinishQuery = Schema.decodeUnknownOption(FinishQuery)
+
+/** The hand-back's second step, in the person's browser: saves the kept tokens, marked `brokered`. */
+export const handleBrokerFinishRoute = Effect.gen(function* () {
+	const request = yield* HttpServerRequest.HttpServerRequest
+	const provider = providerOf(request, /^\/integrations\/([^/]+)\/broker-callback$/)
+	if (Option.isNone(provider)) return notFound()
+	const client = yield* loadBrokerClientConfig
+	if (Option.isNone(client)) return notFound()
+	const frontendUrl = yield* instanceFrontendUrl
+	const failed = (returnTo: string, code: OAuthErrorCode) =>
+		seeOther(buildRedirectUrl(returnTo, provider.value, "error", code))
+
+	const query = decodeFinishQuery(Object.fromEntries(new URL(request.url, "http://localhost").searchParams))
+	if (Option.isNone(query)) return invalidConnectLinkPage
+	const { organization, flow: id } = query.value
+	const session = yield* browserSession
+	if (Option.isNone(session) || !(yield* isMemberSession(session, organization))) {
+		return signInToConnectPage(frontendUrl)
+	}
+	const flow = yield* callObject(FinishConnectFlowCall, orgTarget(organization), {
+		id,
+		provider: provider.value,
+		userId: session.value.user.id,
+		sessionId: session.value.sessionId,
+	}).pipe(Effect.result)
+	if (flow._tag === "Failure") return failed(frontendUrl, flowErrorCode(flow.failure))
+	if (flow.success.handBack === null) return failed(frontendUrl, "invalid_state")
+	const opened = yield* openConnectPayload(client.value, provider.value, flow.success.handBack)
+	if (!opened.ok) return failed(frontendUrl, "invalid_state")
+	const { state, data } = opened.value
+	const returnTo = isFrontendUrl(state.returnTo, frontendUrl) ? state.returnTo : frontendUrl
+	if (data.installationId !== undefined) {
+		const holder = yield* installationHolder(data.installationId, organization).pipe(Effect.option)
+		if (Option.isNone(holder)) return failed(returnTo, "db_error")
+		if (holder.value === "another") return failed(returnTo, "installation_in_use")
+	}
+
 	const registry = yield* OAuthProviderRegistry
 	const getAccountInfo = registry.getAccountInfoReader(provider.value)
 	if (Option.isNone(getAccountInfo)) return failed(returnTo, "account_info_failed")
 
 	const outcome = yield* completeConnection({
 		provider: provider.value,
-		organizationId: state.organizationId,
-		userId: state.userId,
-		level: state.level,
+		organizationId: organization,
+		userId: session.value.user.id,
+		level: flow.success.level,
 		tokens: {
 			accessToken: data.tokens.accessToken,
 			refreshToken: data.tokens.refreshToken,
@@ -156,7 +223,11 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 	})
 	if (outcome._tag === "Failed") return failed(returnTo, outcome.code)
 	return seeOther(buildRedirectUrl(returnTo, provider.value, "success"))
-})
+}).pipe(
+	Effect.catchTag("InternalServerError", () =>
+		Effect.succeed(HttpServerResponse.text("Failed", { status: 500 })),
+	),
+)
 
 /** Relayed bodies are the providers' own webhook bodies. */
 const MAX_WEBHOOK_BYTES = 1_000_000
@@ -219,6 +290,11 @@ export const OAuthBrokerRoutes = HttpRouter.use((router) =>
 			"POST",
 			"/integrations/:provider/broker-callback",
 			yield* routed(handleBrokerCallbackRoute),
+		)
+		yield* router.add(
+			"GET",
+			"/integrations/:provider/broker-callback",
+			yield* routed(handleBrokerFinishRoute),
 		)
 		yield* router.add("POST", "/webhooks/:provider/brokered", yield* routed(handleBrokeredWebhookRoute))
 	}),

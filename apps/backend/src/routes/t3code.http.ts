@@ -9,7 +9,6 @@
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser, InternalServerError, UnauthorizedError } from "@hazel/domain"
 import {
-	InvalidOAuthStateError,
 	T3CodeAccessResponse,
 	T3CodeConnection,
 	T3CodeConnectionResponse,
@@ -42,6 +41,7 @@ import {
 	UpdateT3CodeSharingCall,
 } from "../worker/objects/org/t3code"
 import { validateBotToken } from "./bot-commands.http"
+import { invalidConnectLinkPage } from "./connect-page"
 import { requireMember } from "./integration-resources.http"
 import { orInternalServerError } from "../lib/infra-errors"
 
@@ -262,7 +262,7 @@ export const checkCallback = (
 	return { _tag: "ok", code: query.code }
 }
 
-const handleCallback = Effect.fn("t3code.callback")(function* (query: {
+export const handleCallback = Effect.fn("t3code.callback")(function* (query: {
 	readonly code?: string | undefined
 	readonly state?: string | undefined
 	readonly iss?: string | undefined
@@ -273,7 +273,7 @@ const handleCallback = Effect.fn("t3code.callback")(function* (query: {
 	const raw = request.cookies[PENDING_COOKIE]
 	const pending = raw === undefined ? Option.none() : yield* openPending(raw)
 	if (Option.isNone(pending) || Date.now() - pending.value.createdAt > Duration.toMillis(PENDING_MAX_AGE)) {
-		return yield* new InvalidOAuthStateError({ message: "The T3 Code sign-in expired. Start it again." })
+		return invalidConnectLinkPage
 	}
 	const flow = pending.value
 	const finish = (outcome: { readonly error: CallbackError } | "success") => {

@@ -17,51 +17,23 @@ const expectInvalidBaseUrl = async (url: string) => {
 
 describe("integration connect API key helpers", () => {
 	describe("parseOAuthStateParam", () => {
-		const baseState = {
+		const state = {
+			id: "flow",
 			organizationId: "73f6777d-9ce4-4f88-88d4-33591ca59b7b",
-			userId: "673a6dab-30df-40b4-b9df-be14e4b97c21",
 			returnTo: "http://localhost:3000/hazel2/my-settings/linked-accounts",
 			environment: "production" as const,
-			level: "user" as const,
 		}
+		const json = JSON.stringify(state)
 
-		it("parses raw JSON state", () => {
-			const parsed = Option.getOrThrow(parseOAuthStateParam(JSON.stringify(baseState)))
-			expect(parsed.organizationId).toBe(baseState.organizationId)
-			expect(parsed.userId).toBe(baseState.userId)
-			expect(parsed.level).toBe(baseState.level)
+		it("parses the state raw, and URL-encoded once or twice", () => {
+			for (const raw of [json, encodeURIComponent(json), encodeURIComponent(encodeURIComponent(json))])
+				expect(Option.getOrThrow(parseOAuthStateParam(raw))).toEqual(state)
 		})
 
-		it("parses URL-encoded JSON state", () => {
-			const parsed = Option.getOrThrow(
-				parseOAuthStateParam(encodeURIComponent(JSON.stringify(baseState))),
-			)
-			expect(parsed.organizationId).toBe(baseState.organizationId)
-			expect(parsed.userId).toBe(baseState.userId)
-			expect(parsed.level).toBe(baseState.level)
-		})
-
-		it("parses double URL-encoded JSON state (legacy)", () => {
-			const parsed = Option.getOrThrow(
-				parseOAuthStateParam(encodeURIComponent(encodeURIComponent(JSON.stringify(baseState)))),
-			)
-			expect(parsed.organizationId).toBe(baseState.organizationId)
-			expect(parsed.userId).toBe(baseState.userId)
-			expect(parsed.level).toBe(baseState.level)
-		})
-
-		it("defaults level to organization when missing", () => {
-			const parsed = Option.getOrThrow(
-				parseOAuthStateParam(
-					JSON.stringify({
-						organizationId: baseState.organizationId,
-						userId: baseState.userId,
-						returnTo: baseState.returnTo,
-						environment: baseState.environment,
-					}),
-				),
-			)
-			expect(parsed.level).toBe("organization")
+		it("parses a state from before flows had an id, which leads back to its page", () => {
+			const { id: _, ...earlier } = state
+			const raw = JSON.stringify({ ...earlier, userId: "someone", level: "user" })
+			expect(Option.getOrThrow(parseOAuthStateParam(raw))).toEqual(earlier)
 		})
 	})
 
