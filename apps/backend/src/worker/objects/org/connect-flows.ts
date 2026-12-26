@@ -10,7 +10,7 @@ import { Duration, Effect, Option, Schema } from "effect"
 import { isAdminOrOwner } from "../../../lib/policy-utils"
 import { defineCall } from "../calls"
 import { readObjectMeta, writeObjectMeta } from "../meta"
-import { requireOrganizationId } from "./integrations"
+import { isPersonalConnection, requireOrganizationId } from "./integrations"
 
 /** How long someone has to come back from the provider. */
 export const FLOW_MAX_AGE = Duration.minutes(15)
@@ -92,9 +92,7 @@ const requireConnector = Effect.fn("OrgObject.requireConnector")(function* (
 			.limit(1),
 	)
 	if (Option.isNone(member)) return yield* new ConnectFlowRefusedError({ reason: "not_a_member" })
-	// A GitHub App installation is the organization's at either level.
-	const personal = flow.level === "user" && flow.provider !== "github"
-	if (!personal && !isAdminOrOwner(member.value.role)) {
+	if (!isPersonalConnection(flow.provider, flow.level) && !isAdminOrOwner(member.value.role)) {
 		return yield* new ConnectFlowRefusedError({ reason: "not_allowed" })
 	}
 })

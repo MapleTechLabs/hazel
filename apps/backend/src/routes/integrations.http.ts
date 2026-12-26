@@ -44,10 +44,12 @@ import {
 	FLOW_MAX_AGE,
 	StartConnectFlowCall,
 } from "../worker/objects/org/connect-flows"
+import { IsOrgAdminCall } from "../worker/objects/org/api-v1"
 import {
 	ConnectIntegrationCall,
 	DisconnectIntegrationCall,
 	IntegrationConnectionCall,
+	isPersonalConnection,
 } from "../worker/objects/org/integrations"
 
 /**
@@ -918,6 +920,25 @@ export const completeConnection = Effect.fn("integrations.completeConnection")(f
 	return { _tag: "Connected", connectionId: connectResult.success.connectionId } satisfies ConnectionOutcome
 })
 
+const notAllowed = (action: "connect" | "disconnect") =>
+	new UnauthorizedError({
+		message: `Only admins and owners can ${action} this for the organization`,
+		detail: "not_allowed",
+	})
+
+/** The caller is a member, and for the organization's own connection its admin or owner. */
+const requireConnector = Effect.fn("integrations.requireConnector")(function* (
+	action: "connect" | "disconnect",
+	orgId: OrganizationId,
+	provider: IntegrationConnection.IntegrationProvider,
+	level: IntegrationConnection.ConnectionLevel,
+) {
+	yield* requireMember(orgId)
+	if (isPersonalConnection(provider, level)) return
+	const { id: userId } = yield* CurrentUser.Context
+	if (!(yield* callObject(IsOrgAdminCall, orgTarget(orgId), { userId }))) return yield* notAllowed(action)
+})
+
 /**
  * Connect an integration using an API key (non-OAuth providers like Craft).
  * Validates the token by calling the provider's API, then stores the connection.
@@ -933,7 +954,7 @@ const handleConnectApiKey = Effect.fn("integrations.connectApiKey")(function* (
 	const { orgId, provider } = path
 	const { token, baseUrl } = payload
 
-	yield* requireMember(orgId)
+	yield* requireConnector("connect", orgId, provider, "organization")
 
 	// Validate credentials by calling the provider's API
 	let externalAccountName: string | null = null
@@ -1074,7 +1095,7 @@ const handleDisconnect = Effect.fn("integrations.disconnect")(function* (
 	// A T3 Code link is a member's own, with its own routes (`./t3code.http.ts`).
 	if (provider === "t3code") return yield* new UnsupportedProviderError({ provider })
 
-	yield* requireMember(orgId)
+	yield* requireConnector("disconnect", orgId, provider, level)
 
 	// Tokens, the connection and (for a user link) re-attribution, in the org's object.
 	const connection = yield* callObject(DisconnectIntegrationCall, orgTarget(orgId), {
@@ -1132,10 +1153,12 @@ export const HttpIntegrationLive = HttpApiBuilder.group(HazelApi, "integrations"
 				objectErrors,
 				Effect.catchTag("IntegrationConnectFailedError", (error) =>
 					Effect.fail(
-						InternalServerError.withCause({
-							message: "Failed to save the connection",
-							cause: error,
-						}),
+						error.stage === "not_allowed"
+							? notAllowed("connect")
+							: InternalServerError.withCause({
+									message: "Failed to save the connection",
+									cause: error,
+								}),
 					),
 				),
 			),
