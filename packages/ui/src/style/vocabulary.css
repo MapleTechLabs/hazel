@@ -4,6 +4,10 @@
  * Styles the 70 Tessera UI vocabulary DOM primitives ([data-ts="..."], [data-ts-part="..."],
  * [data-ts-slot="..."]) and @keyframes motion bindings on top of Tessera v4 design tokens
  * generated from hazelAppTokens (src/style/hazel.ts).
+ *
+ * `--ts-explicit-*` beats `--ts-role-*` in any order. So a rule that sets a type role on an element
+ * where an earlier rule set an explicit line height also sets `--ts-explicit-line-height: initial`, or
+ * the earlier one would stay.
  */
 
 /* Compatibility aliases for @mapletechlabs/tessera/ui built-in web renderers */
@@ -1437,6 +1441,7 @@
 	--ts-role-font-size: var(--ts-text-size-micro);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-micro);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-micro);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -1472,6 +1477,7 @@
 	--ts-role-font-size: var(--ts-text-size-caption);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-caption);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-caption);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2287,6 +2293,7 @@
 	--ts-role-font-size: var(--ts-text-size-body);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-body);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-body);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2338,6 +2345,7 @@
 	--ts-role-font-size: var(--ts-text-size-body);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-body);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-body);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2389,6 +2397,7 @@
 	--ts-role-font-size: var(--ts-text-size-body);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-body);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-body);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2438,6 +2447,7 @@
 	--ts-role-font-size: var(--ts-text-size-label);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-label);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-label);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2473,6 +2483,7 @@
 		--ts-role-font-size: var(--ts-text-size-caption);
 		font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 		--ts-role-line-height: var(--ts-text-lh-caption);
+		--ts-explicit-line-height: initial;
 		line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 		--ts-role-letter-spacing: var(--ts-text-ls-caption);
 		letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2510,6 +2521,7 @@
 	--ts-role-font-size: var(--ts-text-size-label);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-label);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-label);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2550,6 +2562,7 @@
 		--ts-role-font-size: var(--ts-text-size-caption);
 		font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 		--ts-role-line-height: var(--ts-text-lh-caption);
+		--ts-explicit-line-height: initial;
 		line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 		--ts-role-letter-spacing: var(--ts-text-ls-caption);
 		letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2700,6 +2713,7 @@
 		--ts-role-font-size: var(--ts-text-size-label);
 		font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 		--ts-role-line-height: var(--ts-text-lh-label);
+		--ts-explicit-line-height: initial;
 		line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 		--ts-role-letter-spacing: var(--ts-text-ls-label);
 		letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2758,6 +2772,7 @@
 		--ts-role-font-size: var(--ts-text-size-label);
 		font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 		--ts-role-line-height: var(--ts-text-lh-label);
+		--ts-explicit-line-height: initial;
 		line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 		--ts-role-letter-spacing: var(--ts-text-ls-label);
 		letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -2887,6 +2902,7 @@
 		--ts-role-font-size: var(--ts-text-size-caption);
 		font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 		--ts-role-line-height: var(--ts-text-lh-caption);
+		--ts-explicit-line-height: initial;
 		line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 		--ts-role-letter-spacing: var(--ts-text-ls-caption);
 		letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -9346,6 +9362,7 @@
 	--ts-role-font-size: var(--ts-text-size-label);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-label);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-label);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -12829,6 +12846,7 @@
 	--ts-role-font-size: var(--ts-text-size-title);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-title);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-title);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -14538,6 +14556,7 @@
 		--ts-role-font-size: var(--ts-text-size-label);
 		font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 		--ts-role-line-height: var(--ts-text-lh-label);
+		--ts-explicit-line-height: initial;
 		line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 		--ts-role-letter-spacing: var(--ts-text-ls-label);
 		letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
@@ -15608,6 +15627,7 @@
 	--ts-role-font-size: var(--ts-text-size-code);
 	font-size: var(--ts-explicit-font-size, var(--ts-role-font-size, inherit));
 	--ts-role-line-height: var(--ts-text-lh-code);
+	--ts-explicit-line-height: initial;
 	line-height: var(--ts-explicit-line-height, var(--ts-role-line-height, inherit));
 	--ts-role-letter-spacing: var(--ts-text-ls-code);
 	letter-spacing: var(--ts-explicit-letter-spacing, var(--ts-role-letter-spacing, inherit));
