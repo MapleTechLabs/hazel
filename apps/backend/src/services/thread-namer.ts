@@ -119,27 +119,18 @@ export class ThreadNamer extends Context.Service<
 				if (response.status < 200 || response.status >= 300) {
 					// A refused key, request or model (one OpenRouter retired) answers the same next time,
 					// and the outbox retries a failure for good: the thread keeps its name.
-					const body = yield* response.text.pipe(
-						Effect.catchTag("HttpClientError", () => Effect.succeed("")),
-					)
+					// The answer can quote the messages: it is not read.
 					yield* Effect.logWarning("Thread naming was refused", {
 						status: response.status,
 						model: MODEL,
-						body: body.slice(0, 300),
 					})
 					return Option.none<string>()
 				}
+				// Neither error is kept as the cause: both can quote the answer.
+				const unexpected = () =>
+					Effect.fail(new ThreadNamingError({ message: "Unexpected OpenRouter answer" }))
 				const completion = yield* HttpClientResponse.schemaBodyJson(Completion)(response).pipe(
-					Effect.catchTags({
-						HttpClientError: (cause) =>
-							Effect.fail(
-								new ThreadNamingError({ message: "OpenRouter request failed", cause }),
-							),
-						SchemaError: (cause) =>
-							Effect.fail(
-								new ThreadNamingError({ message: "Unexpected OpenRouter answer", cause }),
-							),
-					}),
+					Effect.catchTags({ HttpClientError: unexpected, SchemaError: unexpected }),
 				)
 				return Option.some(cleanThreadName(completion.choices[0]?.message.content ?? ""))
 			})

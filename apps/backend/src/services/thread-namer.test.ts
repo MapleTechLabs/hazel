@@ -1,4 +1,4 @@
-import { ConfigProvider, Effect, Exit, Layer, Option, Tracer } from "effect"
+import { Cause, ConfigProvider, Effect, Exit, Layer, Logger, Option, Tracer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { describe, expect, it } from "vitest"
@@ -85,5 +85,43 @@ describe("ThreadNamer", () => {
 		// A rate limit or a provider error passes: retried.
 		expect(Exit.isFailure(await refused(429))).toBe(true)
 		expect(Exit.isFailure(await refused(503))).toBe(true)
+	})
+
+	it("logs a refusal by its status and model, and leaves the answer unread", async () => {
+		const logged: Array<unknown> = []
+		const logger = Logger.layer([Logger.make(({ message }) => void logged.push(message))])
+		const answer = Response.json({ error: { message: "in: Shall we ship Friday?" } }, { status: 400 })
+		const { layer } = namerWith(() => answer)
+		expect(await name(layer.pipe(Layer.provideMerge(logger)))).toEqual(Exit.succeed(Option.none()))
+		expect(logged).toEqual([
+			["Thread naming was refused", { status: 400, model: "anthropic/claude-haiku-5.5" }],
+		])
+		expect(answer.bodyUsed).toBe(false)
+	})
+
+	it.each([
+		["is not JSON", "Friday ship plan"],
+		["has another shape", JSON.stringify({ choices: "Friday ship plan" })],
+	])("fails without quoting an answer that %s", async (_, body) => {
+		const spans: Array<Tracer.NativeSpan> = []
+		const tracer = Tracer.make({
+			span: (options) => {
+				const span = new Tracer.NativeSpan(options)
+				spans.push(span)
+				return span
+			},
+		})
+		const { layer } = namerWith(() => new Response(body))
+		const exit = await name(layer.pipe(Layer.provideMerge(Layer.succeed(Tracer.Tracer, tracer))))
+		// What the outbox stores and logs.
+		const failure = Exit.isFailure(exit) ? Cause.pretty(exit.cause) : ""
+		expect(failure).toContain("Unexpected OpenRouter answer")
+		const ended = spans.map((span) =>
+			span.status._tag === "Ended" && Exit.isFailure(span.status.exit)
+				? Cause.pretty(span.status.exit.cause)
+				: "",
+		)
+		expect(ended.join()).toContain("Unexpected OpenRouter answer")
+		expect(failure + ended.join()).not.toMatch(/Friday|ship/)
 	})
 })
