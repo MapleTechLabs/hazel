@@ -102,6 +102,14 @@ export const mountsOf = (conversationId: ConnectConversationId) =>
 		),
 	)
 
+/** The host channel whose object holds a guest mount's messages; null for a channel of this org's own. */
+export const hostChannelOf = Effect.fn("OrgObject.hostChannelOf")(function* (channelId: ChannelId) {
+	const mount = yield* activeMountOf(channelId)
+	if (Option.isNone(mount) || mount.value.role !== "guest") return null
+	const conversation = yield* conversationOf(mount.value.conversationId)
+	return Option.isSome(conversation) ? conversation.value.hostChannelId : null
+})
+
 const isLive = (mount: schema.ConnectConversationChannel) => mount.isActive && mount.deletedAt === null
 
 const upsertMount = (row: schema.ConnectConversationChannel) =>

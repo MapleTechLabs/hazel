@@ -226,7 +226,8 @@ describe("a mount that ends", () => {
 				const thirdId = yield* shareAgain(world)
 				yield* deliver(world, earlier)
 				expect(mountsOf(world).map((mount) => mount.isActive)).toEqual([0, 0, 1])
-				expect(indexed(world, thirdId)).toBe(1)
+				// The message the thread is on, and the agenda.
+				expect(indexed(world, thirdId)).toBe(2)
 			}),
 		))
 
