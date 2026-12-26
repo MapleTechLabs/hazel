@@ -43,6 +43,7 @@ import {
 } from "../../worker/objects/connect-wire"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
 import { orgTarget } from "../../worker/objects/kinds"
+import { endFormerMemberRings } from "../../worker/objects/org/call-ring"
 import { syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { dropMountedSearch } from "../../worker/objects/org/message-search"
 import {
@@ -735,6 +736,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							)
 							if (Option.isSome(membership)) {
 								yield* channelMemberRepo.deleteById(membership.value.id)
+								yield* endFormerMemberRings(userId, channel.organizationId, membership.value)
 							}
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isSome(mount) && mount.value.role === "host") {
