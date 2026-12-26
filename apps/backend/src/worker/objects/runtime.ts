@@ -85,6 +85,7 @@ import { assistantDeadlines, AssistantTickCall } from "./org/assistant"
 import { exportDeadlines, OrgExportTickCall } from "./org/exports"
 import { accessCheck } from "./org/access-check"
 import { discordServerCheck, DiscordServerCheckCall } from "./org/discord-servers"
+import { memberCheck } from "./org/member-check"
 import { shareCheck } from "./org/share-check"
 import { fillChannelActivity } from "./org/channel-activity"
 import { fillDmLastMessages } from "./org/dm-last-message"
@@ -168,6 +169,7 @@ type AlarmTimer =
 	| "accessCheck"
 	| "discordServerCheck"
 	| "shareCheck"
+	| "memberCheck"
 
 /** How long a failing alarm timer waits before its next run: 5 s doubling, capped at 10 min. */
 export const timerBackoffMs = (failures: number) =>
@@ -338,6 +340,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				withTimerBackoff("accessCheck", accessCheck.deadlines),
 				withTimerBackoff("discordServerCheck", discordServerCheck.deadlines),
 				withTimerBackoff("shareCheck", shareCheck.deadlines),
+				withTimerBackoff("memberCheck", memberCheck.deadlines),
 			]),
 			(lists) => lists.flat(),
 		)
@@ -377,7 +380,9 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 		// OrgObject: the checks that run once, on the alarm (`./org/one-time-count.ts`, `./org/discord-servers.ts`).
 		if (kind === "org") {
 			const start = migrated.applied.includes("0001_initial")
-				? Effect.all([accessCheck.skip, discordServerCheck.skip, shareCheck.skip], { discard: true })
+				? Effect.all([accessCheck.skip, discordServerCheck.skip, shareCheck.skip, memberCheck.skip], {
+						discard: true,
+					})
 				: synced.schedule
 			yield* run(start).pipe(
 				Effect.catch((error) => Effect.logError("One-time checks not started", error)),
@@ -712,6 +717,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 						undefined,
 					)
 					yield* runTimer("shareCheck", run(shareCheck.step(persisted)), undefined)
+					yield* runTimer("memberCheck", run(memberCheck.step(persisted)), undefined)
 					// A timer that failed after the rearm keeps the alarm `synced.alarm` armed (an
 					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
 				}
