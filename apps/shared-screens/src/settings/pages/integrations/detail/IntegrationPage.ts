@@ -20,7 +20,7 @@ import { and, eq, not } from "@tanstack/db"
 import { DateTime, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
 import { Leave, Navigate } from "../../../../app/requests"
-import { Session } from "../../../../app/session"
+import { Session, type SessionMember } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../../modals/feedback"
 import {
@@ -1034,14 +1034,23 @@ const header = (h: H, integration: Integration, isConnected: boolean | null) =>
 			),
 		)
 
+type Role = SessionMember["role"] | undefined
+
+/** The workspace's connection is its admins' and owners' to change; members see it. */
+const canManage = (role: Role) => role === "admin" || role === "owner"
+
+/** What only admins and owners get: nothing for a member, and that it loads until the role is known. */
+const forManagers = <V>(h: H, role: Role, view: () => V) => {
+	if (role === undefined) return h.progress.key("role").appearance("spinner").label("Loading...")
+	return canManage(role) ? view() : null
+}
+
 const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => {
 	const hasOrganization = h.props.session.organization !== null
 	const role = h.props.session.member?.role
-	// The workspace's connection is its admins' and owners' to change; members see it.
-	const canManage = role === "admin" || role === "owner"
 	const isConnected = model.connection?.isActive === true
 	if (integration.connectionType === "environment") return t3CodeColumn(h, integration, model)
-	if (integration.id === "maple") return mapleColumn(h, model, canManage)
+	if (integration.id === "maple") return mapleColumn(h, model, role)
 	// Webhook integrations are set up per channel (channel settings), so their page has no panel here.
 	if (WEBHOOK_INTEGRATIONS.includes(integration.id) || !hasOrganization) return []
 	if (integration.connectionType === "api-key")
@@ -1053,10 +1062,9 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 				sectionBody(
 					h,
 					isConnected
-						? connectedState(h, integration, model, { canManage, canConfigure: false })
-						: canManage
-							? apiKeyForm(h, integration, model)
-							: notConnectedState(h, integration, role),
+						? connectedState(h, integration, model, { role, canConfigure: false })
+						: (forManagers(h, role, () => apiKeyForm(h, integration, model)) ??
+								notConnectedState(h, integration)),
 				),
 			),
 		]
@@ -1071,10 +1079,10 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 				isVerifying
 					? verifyingState(h, integration)
 					: isConnected
-						? connectedState(h, integration, model, { canManage, canConfigure: true })
-						: canManage
-							? disconnectedState(h, integration, model.activity === "Connecting")
-							: notConnectedState(h, integration, role),
+						? connectedState(h, integration, model, { role, canConfigure: true })
+						: (forManagers(h, role, () =>
+								disconnectedState(h, integration, model.activity === "Connecting"),
+							) ?? notConnectedState(h, integration)),
 			),
 		),
 		isConnected
@@ -1122,13 +1130,13 @@ const disconnectedState = (h: H, integration: Integration, isConnecting: boolean
 				.on("press", M.PressedConnect()),
 		)
 
-/** What a member sees before an admin or owner has connected it; no role while the member loads. */
-const notConnectedState = (h: H, integration: Integration, role: "member" | undefined) =>
+/** What a member sees before an admin or owner has connected it. */
+const notConnectedState = (h: H, integration: Integration) =>
 	h.emptyState
 		.key("not-connected")
 		.icon("link")
 		.title(`${integration.name} is not connected`)
-		.description(role === undefined ? "" : "Only admins and owners can connect it for this workspace.")
+		.description("Only admins and owners can connect it for this workspace.")
 
 /** The second step of a workspace-wide removal: what it does, Cancel and the danger button. */
 const removalConfirm = (
@@ -1161,7 +1169,7 @@ const connectedState = (
 	h: H,
 	integration: Integration,
 	model: IntegrationModel,
-	{ canManage, canConfigure }: Readonly<{ canManage: boolean; canConfigure: boolean }>,
+	{ role, canConfigure }: Readonly<{ role: Role; canConfigure: boolean }>,
 ) => {
 	const connection = model.connection
 	const isConnecting = model.activity === "Connecting"
@@ -1206,7 +1214,7 @@ const connectedState = (
 						: null,
 				),
 			h.spacer,
-			canManage ? action : null,
+			forManagers(h, role, () => action),
 		)
 }
 
@@ -1601,7 +1609,7 @@ const euLink = (h: H, label: string, href: string) =>
 			h.link.label(label).tone("inline").href(href),
 		)
 
-const agentPanel = (h: H, model: IntegrationModel, canManage: boolean) => {
+const agentPanel = (h: H, model: IntegrationModel, role: Role) => {
 	const install = model.mapleInstall
 	const isUninstallingMaple = model.uninstallMaple._tag === "Running"
 	if (install === null)
@@ -1651,17 +1659,19 @@ const agentPanel = (h: H, model: IntegrationModel, canManage: boolean) => {
 				.wrap()
 				.children(
 					mapleLink(h, "Manage in Maple", mapleIntegrationUrl(region ?? "us")),
-					model.uninstallMaple._tag === "Confirming" || !canManage
-						? null
-						: h.button
-								.label(isUninstallingMaple ? "Removing..." : "Remove from workspace")
-								.variant("outline")
-								.size("small")
-								.loading(isUninstallingMaple)
-								.disabled(isUninstallingMaple)
-								.on("press", M.PressedUninstallMaple()),
+					forManagers(h, role, () =>
+						model.uninstallMaple._tag === "Confirming"
+							? null
+							: h.button
+									.label(isUninstallingMaple ? "Removing..." : "Remove from workspace")
+									.variant("outline")
+									.size("small")
+									.loading(isUninstallingMaple)
+									.disabled(isUninstallingMaple)
+									.on("press", M.PressedUninstallMaple()),
+					),
 				),
-			model.uninstallMaple._tag === "Confirming" && canManage
+			model.uninstallMaple._tag === "Confirming" && canManage(role)
 				? removalConfirm(h, {
 						question: "Remove Maple from this workspace? @Maple stops answering in its channels.",
 						confirmLabel: "Remove Maple",
@@ -1693,7 +1703,7 @@ const alertsPanel = (h: H, region: MapleRegion | null) =>
 	)
 
 /** Maple's main column: the agent, then alerts. */
-const mapleColumn = (h: H, model: IntegrationModel, canManage: boolean) => [
-	agentPanel(h, model, canManage),
+const mapleColumn = (h: H, model: IntegrationModel, role: Role) => [
+	agentPanel(h, model, role),
 	alertsPanel(h, model.mapleInstall === null ? null : regionOf(model.mapleInstall)),
 ]

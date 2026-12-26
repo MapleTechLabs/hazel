@@ -162,21 +162,54 @@ describe("integration page", () => {
 		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
 	})
 
-	test.each(["linear", "craft", "maple"])("draws no buttons until the member has loaded: %s", (id) => {
-		const botId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
-		const s = Scene.start(IntegrationPageNoDeps, {
-			...props(id),
-			session: { ...session, member: null },
-		})
-		if (id === "maple")
-			s.subscription(
-				`mapleBot:"${orgId}"`,
-				M.UpdatedMapleInstall({ install: { botId, region: "us", botIds: [botId] } }),
-			)
-		else s.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection: null }))
-		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
-		s.props(props(id))
-		expect(Locator.all(s.root, Locator.tag("ts:button"))).toHaveLength(1)
+	/** The session of someone with this role; none while their row in the organization loads. */
+	const as = (role: "admin" | "member" | null) => ({
+		...session,
+		member: role === null ? null : session.member && { ...session.member, role },
+	})
+	const buttonsOf = (s: { readonly root: Locator.Node }) => Locator.all(s.root, Locator.tag("ts:button"))
+	const mapleId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
+	const installed = M.UpdatedMapleInstall({ install: { botId: mapleId, region: "us", botIds: [mapleId] } })
+	const loading = byProp("progress", "label", "Loading...")
+	const openAs = (id: string, role: "admin" | "member" | null, connection: typeof connected | null) => {
+		const s = Scene.start(IntegrationPageNoDeps, { ...props(id), session: as(role) })
+		return id === "maple"
+			? s.subscription(`mapleBot:"${orgId}"`, installed)
+			: s.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection }))
+	}
+
+	test.each([
+		["linear", null],
+		["linear", connected],
+		["craft", null],
+		["craft", { ...connected, provider: "craft" }],
+		["maple", null],
+	] as const)("says it is loading, without buttons, until the role is known: %s %o", (id, connection) => {
+		const s = openAs(id, null, connection)
+		s.expect(loading).toExist()
+		expect(buttonsOf(s)).toEqual([])
+		expect(Locator.textOf(s.root)).not.toContain("Only admins and owners")
+		s.props({ ...props(id), session: as("admin") })
+		s.expect(loading).toBeAbsent()
+		expect(buttonsOf(s)).toHaveLength(1)
+	})
+
+	test("an admin manages the connections as an owner does", () => {
+		openAs("linear", "admin", null)
+			.fire(button("Connect with Linear"), "press")
+			.expectExact(GetOAuthUrl.make({ orgId, provider: "linear" }))
+			.resolve(GetOAuthUrl, M.FailedGetOAuthUrl({ reason: "NotPermitted" }))
+		openAs("linear", "admin", connected).expect(button("Disconnect")).toExist()
+		openAs("craft", "admin", null).expect(button("Connect")).toExist()
+		openAs("maple", "admin", null).expect(button("Remove from workspace")).toExist()
+	})
+
+	test("Maple's open removal question closes for someone who is no longer an admin", () => {
+		const s = openAs("maple", "admin", null).fire(button("Remove from workspace"), "press")
+		s.expect(button("Remove Maple")).toExist()
+		s.props({ ...props("maple"), session: as("member") })
+		expect(buttonsOf(s)).toEqual([])
+		expect(Locator.textOf(s.root)).not.toContain("Remove Maple from this workspace?")
 	})
 
 	test("a member sees that Maple is installed, not its removal", () => {
