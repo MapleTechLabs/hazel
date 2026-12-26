@@ -1,7 +1,7 @@
 /**
  * The object side of `./calls.ts`: each kind's receivers, and `ObjectCalls`, which runs one call
  * over the services captured when the object's handlers were built (its `Database`, the app
- * services). The runtime provides `CurrentObject` and flushes after it.
+ * services). The runtime provides `CallInstance` and flushes after it.
  */
 import type { MessageRepo, IntegrationConnectionRepo } from "@hazel/backend-core"
 import type { Database } from "@hazel/db"
@@ -113,6 +113,7 @@ import {
 	updateT3CodeSharing,
 	UpdateT3CodeSharingCall,
 } from "./org/t3code"
+import type { InstallationTurn } from "./org/installation-index"
 import type { ObjectStubs } from "./protocol"
 
 /** What a receiver may use: the object's storage and platform, and the app services. */
@@ -132,9 +133,12 @@ export type CallServices =
 	| GitHub.GitHubAppJWTService
 	| OrgExports
 
+/** What the runtime provides with each call: which object it is, and its own turns. */
+export type CallInstance = CurrentObject | InstallationTurn
+
 interface Receiver {
 	readonly call: AnyObjectCall
-	readonly receive: (payload: any) => Effect.Effect<unknown, unknown, CallServices | CurrentObject>
+	readonly receive: (payload: any) => Effect.Effect<unknown, unknown, CallServices | CallInstance>
 }
 
 /**
@@ -146,7 +150,7 @@ const receiver = <C extends AnyObjectCall>(
 	call: C,
 	receive: (
 		payload: C["payload"]["Type"],
-	) => Effect.Effect<C["success"]["Type"], C["error"]["Type"] | InfraError, CallServices | CurrentObject>,
+	) => Effect.Effect<C["success"]["Type"], C["error"]["Type"] | InfraError, CallServices | CallInstance>,
 ): Receiver => ({ call, receive: (payload) => infraAsDefect(receive(payload)) })
 
 const byName = (receivers: ReadonlyArray<Receiver>) =>
@@ -206,11 +210,8 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 }
 
 export interface ObjectCallsShape {
-	/** Run one call; never fails, the outcome is the encoded exit. Needs `CurrentObject`. */
-	readonly run: (
-		kind: ObjectKind,
-		request: CallRequest,
-	) => Effect.Effect<CallResponse, never, CurrentObject>
+	/** Run one call; never fails, the outcome is the encoded exit. */
+	readonly run: (kind: ObjectKind, request: CallRequest) => Effect.Effect<CallResponse, never, CallInstance>
 }
 
 export class ObjectCalls extends Context.Service<ObjectCalls, ObjectCallsShape>()(

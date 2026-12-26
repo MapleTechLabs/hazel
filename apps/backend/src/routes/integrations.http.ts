@@ -874,18 +874,8 @@ export const completeConnection = Effect.fn("integrations.completeConnection")(f
 		}
 	}
 
-	// The installation is indexed before its connection is saved: of two organizations finishing at
-	// once, the one the row names has it, and the other saves nothing.
-	const installationId = input.metadata?.installationId
-	if (provider === "github" && typeof installationId === "string") {
-		const holder = yield* Effect.flatMap(Directory, (directory) =>
-			directory.claimIntegration({ provider, externalId: installationId, organizationId }),
-		).pipe(Effect.option)
-		if (Option.isNone(holder)) return failed("db_error")
-		if (holder.value !== organizationId) return failed("installation_in_use")
-	}
-
-	// Save the connection, its tokens and the org's integration bot in the org's `OrgObject`.
+	// Save the connection, its tokens and the org's integration bot in the org's `OrgObject`, which
+	// also reserves a GitHub installation: of two organizations finishing at once, one gets it.
 	const connectResult = yield* callObject(ConnectIntegrationCall, orgTarget(organizationId), {
 		provider,
 		userId: level === "user" ? userId : null,

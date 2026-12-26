@@ -9,7 +9,7 @@ import { CurrentUser, InvalidBearerTokenError } from "@hazel/domain"
 import { IntegrationGroup } from "@hazel/domain/http"
 import { GitHub } from "@hazel/integrations"
 import type { OrganizationId, UserId } from "@hazel/schema"
-import { ConfigProvider, Context, Effect, Layer, Option, Redacted, type Scope } from "effect"
+import { ConfigProvider, Context, Deferred, Effect, Fiber, Layer, Option, Redacted, type Scope } from "effect"
 import { Etag, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,7 +18,10 @@ import { Directory } from "../services/directory"
 import { HazelSession } from "../services/hazel-session"
 import { OAuthProviderRegistry } from "../services/oauth"
 import { generateStateKey, signBrokerState } from "../services/oauth-broker/crypto"
+import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
+import { GitHubInstallationCall } from "../worker/objects/org/github-webhooks"
+import { DisconnectIntegrationCall } from "../worker/objects/org/integrations"
 import { ObjectStubs } from "../worker/objects/protocol"
 import { makeTestObjects } from "../worker/objects/testing"
 import { HttpIntegrationLive } from "./integrations.http"
@@ -305,7 +308,7 @@ const makeWorld = (env: Record<string, string> = {}) =>
 			Effect.map(directory.integration("github", installationId), (row) =>
 				Option.getOrUndefined(Option.map(row, ({ organizationId }) => organizationId)),
 			)
-		return { acme, beta, directory, start, comeBack, index }
+		return { objects, acme, beta, directory, start, comeBack, index }
 	}).pipe(Effect.orDie)
 
 type World = Effect.Success<ReturnType<typeof makeWorld>>
@@ -837,6 +840,249 @@ describe("coming back from GitHub", () => {
 					message: START_AGAIN,
 				})
 				expectNothing(world)
+			}),
+		))
+})
+
+describe("an installation's organization", () => {
+	const changed = () => installations.set("42", new Date())
+	const row = (org: World["acme"]) => ({ provider: "github", externalId: "42", organizationId: org.id })
+	const connect = (
+		world: World,
+		org: World["acme"],
+		level: "organization" | "user" = "organization",
+		installationId = "42",
+	) =>
+		Effect.gen(function* () {
+			const { state } = yield* world.start(org.member, org, "github", level)
+			const back = yield* world.comeBack(
+				"github",
+				{ installation_id: installationId, setup_action: "update", state },
+				{ session: org.member },
+			)
+			return back.outcome
+		})
+	const disconnect = (world: World, org: World["acme"], userId: UserId | null = null) =>
+		callObject(DisconnectIntegrationCall, orgTarget(org.id), { provider: "github", userId }).pipe(
+			Effect.provideService(ObjectStubs, world.objects.stubs),
+			Effect.orDie,
+		)
+	/** Every new connection of the organization fails to save. */
+	const refuseSaves = (org: World["acme"]) =>
+		Effect.sync(() =>
+			org.object.storage.db.exec(
+				`CREATE TRIGGER refuse BEFORE INSERT ON integration_connections BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+			),
+		)
+	/** Delivers what the organization's outbox still holds, whenever it was due. */
+	const deliver = (org: World["acme"]) =>
+		Effect.gen(function* () {
+			org.object.storage.db.prepare(`UPDATE _outbox SET next_at = 0 WHERE status = 'pending'`).run()
+			yield* org.object.alarm
+		})
+
+	it("is not one whose first connection was not saved", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme, beta } = world
+				changed()
+				yield* refuseSaves(acme)
+				expect(yield* connect(world, acme)).toBe("db_error")
+				yield* deliver(acme)
+				expect(yield* world.index("42")).toBeUndefined()
+				expect(yield* connect(world, beta)).toBe("success")
+				expect(yield* world.index("42")).toBe(beta.id)
+			}),
+		))
+
+	it("stays when a later save fails", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme } = world
+				changed()
+				yield* world.directory.upsertIntegration(row(acme))
+				yield* refuseSaves(acme)
+				expect(yield* connect(world, acme)).toBe("db_error")
+				yield* deliver(acme)
+				expect(yield* world.index("42")).toBe(acme.id)
+			}),
+		))
+
+	it("stays when the save went through and its answer was lost", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme, beta } = world
+				changed()
+				const get = world.objects.stubs.get
+				const stubs = vi.spyOn(world.objects.stubs, "get").mockImplementation((target) => {
+					const stub = get(target)
+					return {
+						...stub,
+						call: (request) =>
+							request.name === "org.connectIntegration"
+								? Effect.andThen(stub.call(request), Effect.die("answer lost"))
+								: stub.call(request),
+					}
+				})
+				expect(yield* connect(world, acme).pipe(Effect.exit)).not.toMatchObject({ value: "success" })
+				stubs.mockRestore()
+				yield* deliver(acme)
+				expect(acme.connections()).toHaveLength(1)
+				expect(yield* world.index("42")).toBe(acme.id)
+				expect(yield* connect(world, beta)).toBe("installation_in_use")
+			}),
+		))
+
+	it("stays when it connects again before an earlier removal is delivered", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme, beta } = world
+				changed()
+				expect(yield* connect(world, acme)).toBe("success")
+				const remove = world.directory.deleteIntegration
+				const removal = vi
+					.spyOn(world.directory, "deleteIntegration")
+					.mockReturnValueOnce(Effect.die("the directory is away"))
+				yield* disconnect(world, acme)
+				expect(removal).toHaveBeenCalledTimes(1)
+				expect(yield* world.index("42")).toBe(acme.id)
+				expect(yield* connect(world, acme)).toBe("success")
+
+				// Another organization connects it next.
+				removal.mockImplementation((removed) =>
+					remove(removed).pipe(
+						Effect.andThen(world.directory.claimIntegration(row(beta))),
+						Effect.asVoid,
+					),
+				)
+				yield* deliver(acme)
+				expect(yield* world.index("42")).toBe(acme.id)
+				expect(acme.connections()).toHaveLength(1)
+				expect(acme.object.storage.db.prepare(`SELECT kind FROM _outbox`).all()).toEqual([])
+			}),
+		))
+
+	it("has a connection only while it has the installation, also during a removal", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme, beta } = world
+				changed()
+				expect(yield* connect(world, acme)).toBe("success")
+				const [reached, gate] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+				const remove = world.directory.deleteIntegration
+				vi.spyOn(world.directory, "deleteIntegration").mockImplementationOnce((removed) =>
+					Deferred.succeed(reached, undefined).pipe(
+						Effect.andThen(Deferred.await(gate)),
+						Effect.andThen(remove(removed)),
+						Effect.andThen(world.directory.claimIntegration(row(beta))),
+						Effect.asVoid,
+					),
+				)
+				// Calls answer without waiting for deliveries, as in production, while anything is held.
+				const held = world.objects.hold(orgTarget(uuid() as OrganizationId))
+				const removing = yield* Effect.forkChild(disconnect(world, acme))
+				yield* Deferred.await(reached)
+				const connecting = yield* Effect.forkChild(connect(world, acme))
+				yield* Effect.sleep("50 millis")
+				yield* Deferred.succeed(gate, undefined)
+				yield* Fiber.join(removing)
+				const outcome = yield* Fiber.join(connecting)
+				yield* held.release
+				expect(outcome).toBe("installation_in_use")
+				yield* deliver(acme)
+				expect(yield* world.index("42")).toBe(beta.id)
+				expect(acme.connections()).toEqual([])
+			}),
+		))
+
+	/** `org` disconnects, and the directory takes the removal but does not answer it until `answer`. */
+	const disconnectUnanswered = (world: World, org: World["acme"]) =>
+		Effect.gen(function* () {
+			const [reached, gate] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+			vi.spyOn(world.directory, "deleteIntegration").mockImplementationOnce(() =>
+				Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(gate)),
+			)
+			const held = world.objects.hold(orgTarget(uuid() as OrganizationId))
+			const removing = yield* Effect.forkChild(disconnect(world, org))
+			yield* Deferred.await(reached)
+			return {
+				answer: Deferred.succeed(gate, undefined).pipe(
+					Effect.andThen(Fiber.join(removing)),
+					Effect.andThen(held.release),
+				),
+			}
+		})
+	const inTime = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+		effect.pipe(Effect.timeoutOption("2 seconds"), Effect.map(Option.getOrElse(() => "no answer")))
+
+	it("connects while another organization's removal is under way", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme, beta } = world
+				changed()
+				installations.set("43", new Date())
+				expect(yield* connect(world, acme)).toBe("success")
+				const removal = yield* disconnectUnanswered(world, acme)
+				const outcome = yield* inTime(connect(world, beta, "organization", "43"))
+				yield* removal.answer
+				expect(outcome).toBe("success")
+				expect(yield* world.index("43")).toBe(beta.id)
+			}),
+		))
+
+	it("connects on a new instance whatever the last one was doing", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme } = world
+				changed()
+				expect(yield* connect(world, acme)).toBe("success")
+				const removal = yield* disconnectUnanswered(world, acme)
+				const object = yield* world.objects.reactivate(orgTarget(acme.id))
+				const outcome = yield* inTime(connect(world, acme))
+				yield* removal.answer
+				expect(outcome).toBe("success")
+				yield* deliver({ ...acme, object })
+				expect(yield* world.index("42")).toBe(acme.id)
+				expect(acme.connections()).toHaveLength(1)
+			}),
+		))
+
+	it("is none once GitHub says the app was uninstalled, connected or not", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme } = world
+				yield* world.directory.upsertIntegration(row(acme))
+				yield* callObject(GitHubInstallationCall, orgTarget(acme.id), {
+					action: "deleted",
+					installationId: "42",
+				}).pipe(Effect.provideService(ObjectStubs, world.objects.stubs), Effect.orDie)
+				expect(yield* world.index("42")).toBeUndefined()
+			}),
+		))
+
+	it("stays until its last connection to it is gone", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld()
+				const { acme } = world
+				changed()
+				expect(yield* connect(world, acme)).toBe("success")
+				expect(yield* connect(world, acme, "user")).toBe("success")
+				yield* disconnect(world, acme)
+				expect(yield* world.index("42")).toBe(acme.id)
+				expect(yield* connect(world, acme)).toBe("success")
+				yield* disconnect(world, acme, acme.member)
+				expect(yield* world.index("42")).toBe(acme.id)
+				yield* disconnect(world, acme)
+				expect(yield* world.index("42")).toBeUndefined()
 			}),
 		))
 })

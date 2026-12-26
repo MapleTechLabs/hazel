@@ -21,7 +21,19 @@
 import { Database, type StoreMigration, type StoreName, applyMigrations } from "@hazel/db"
 import { makeSyncedObject, type SyncObjectState, type SyncSocket, type SyncSource } from "@hazel/sync-do"
 import type { AlarmStorageLike, SqlStorageLike } from "@hazel/sync-do"
-import { Cause, Clock, Context, Effect, Exit, FiberSet, Layer, Option, Result, Schema } from "effect"
+import {
+	Cause,
+	Clock,
+	Context,
+	Effect,
+	Exit,
+	FiberSet,
+	Layer,
+	Option,
+	Result,
+	Schema,
+	Semaphore,
+} from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentObject } from "../../lib/current-object"
 import { takeIsolateCold } from "../cold-start"
@@ -68,6 +80,7 @@ import { makeOrgSource } from "./sources/org-source"
 import { makeUserSource } from "./sources/user-source"
 import { makeCustomersSource } from "./sources/customers-source"
 import { pollDueRssFeeds, rssDeadlines } from "./org/rss"
+import { InstallationTurn } from "./org/installation-index"
 import { assistantDeadlines, AssistantTickCall } from "./org/assistant"
 import { exportDeadlines, OrgExportTickCall } from "./org/exports"
 import { accessCheck } from "./org/access-check"
@@ -159,10 +172,19 @@ export const timerBackoffMs = (failures: number) =>
 export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 	Effect.gen(function* () {
 		const { kind } = options
-		const base = yield* Layer.build(
-			Database.layerSqlite.pipe(Layer.provideMerge(options.sql), Layer.provideMerge(options.platform)),
+		// Made here, so with the instance: one that is aborted never leaves its permit taken.
+		const installationTurn = yield* Semaphore.make(1)
+		const base = Context.add(
+			yield* Layer.build(
+				Database.layerSqlite.pipe(
+					Layer.provideMerge(options.sql),
+					Layer.provideMerge(options.platform),
+				),
+			),
+			InstallationTurn,
+			installationTurn,
 		)
-		const run = <A, E, R extends Database.Database | SqlClient | ObjectPlatform>(
+		const run = <A, E, R extends Database.Database | SqlClient | ObjectPlatform | InstallationTurn>(
 			effect: Effect.Effect<A, E, R>,
 		) => Effect.provideContext(effect, base as Context.Context<R>)
 
@@ -394,7 +416,10 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				const encoded = yield* Schema.encodeEffect(payloadCodec(call))(payload).pipe(Effect.orDie)
 				const response = yield* calls
 					.run(kind, { objectId: id, name: call.name, payload: encoded })
-					.pipe(Effect.provideService(CurrentObject, { kind, id }))
+					.pipe(
+						Effect.provideService(CurrentObject, { kind, id }),
+						Effect.provideService(InstallationTurn, installationTurn),
+					)
 				const exit = yield* Schema.decodeUnknownEffect(exitCodec(call))(response.exit).pipe(
 					Effect.orDie,
 				)
@@ -484,7 +509,10 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				if (request.name !== CustomersWebhookCall.name) yield* prepare
 				const response = yield* calls
 					.run(kind, request)
-					.pipe(Effect.provideService(CurrentObject, { kind, id }))
+					.pipe(
+						Effect.provideService(CurrentObject, { kind, id }),
+						Effect.provideService(InstallationTurn, installationTurn),
+					)
 				yield* Effect.annotateCurrentSpan({ "sync.seq": yield* answer })
 				return response
 			}).pipe(
