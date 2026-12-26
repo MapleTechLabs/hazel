@@ -5,7 +5,7 @@
  */
 import type { MessageRepo, IntegrationConnectionRepo } from "@hazel/backend-core"
 import type { Database } from "@hazel/db"
-import type { GitHub } from "@hazel/integrations"
+import type { Discord, GitHub } from "@hazel/integrations"
 import { Cause, Context, Effect, Exit, Layer, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import type { CurrentObject } from "../../lib/current-object"
@@ -32,6 +32,7 @@ import { assistantTick, AssistantTickCall } from "./org/assistant"
 import { agentNotifications, AgentNotificationsCall } from "./user/agent"
 import { exportPage, ChannelExportPageCall } from "./channel/export-page"
 import { liveAccess, LiveAccessCall } from "./channel/live-access"
+import { checkDiscordServers, DiscordServerCheckCall } from "./org/discord-servers"
 import { exportTick, OrgExportTickCall } from "./org/exports"
 import {
 	supportContext,
@@ -131,6 +132,7 @@ export type CallServices =
 	| ChatSyncAttributionReconciler
 	| ChannelAccessSyncService
 	| GitHub.GitHubAppJWTService
+	| Discord.DiscordApiClient
 	| OrgExports
 
 /** What the runtime provides with each call: which object it is, and its own turns. */
@@ -190,6 +192,8 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 		receiver(AssistantTickCall, () => assistantTick()),
 		// Organization data exports, one step per alarm.
 		receiver(OrgExportTickCall, () => exportTick()),
+		// One count of the links to Discord servers, on the alarm.
+		receiver(DiscordServerCheckCall, checkDiscordServers),
 	]),
 	channel: byName([
 		receiver(ListMessagesCall, listMessages),

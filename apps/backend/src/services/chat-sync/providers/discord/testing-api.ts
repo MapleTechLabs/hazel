@@ -33,8 +33,11 @@ const accounts = new Map<string, ReadonlyArray<AccountGuild>>()
 export const discordRequests: Array<string> = []
 /** The message of a failed answer: Discord's own words. */
 export const REFUSAL_TEXT = "said by Discord"
-/** What the next requests for an account's guilds do instead: a status, or no answer at all. */
-export const guildListFailures: Array<number | "offline"> = []
+/**
+ * What the next requests for an account's guilds do instead: a status, no answer at all, an answer
+ * that is no list, or nothing until the caller is gone.
+ */
+export const guildListFailures: Array<number | "offline" | "unreadable" | "pending"> = []
 
 export const stubDiscordApi = () =>
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -44,7 +47,11 @@ export const stubDiscordApi = () =>
 		if (path === "/users/@me/guilds") {
 			const failure = guildListFailures.shift()
 			if (failure === "offline") throw new TypeError("fetch failed")
-			if (failure !== undefined) return Response.json({ message: REFUSAL_TEXT }, { status: failure })
+			if (failure === "unreadable") return new Response(REFUSAL_TEXT)
+			if (failure === "pending") return Effect.runPromise(Effect.never)
+			if (failure !== undefined) {
+				return Response.json({ message: REFUSAL_TEXT, code: 50035 }, { status: failure })
+			}
 			const guilds = accounts.get(request.headers.get("authorization")?.replace("Bearer ", "") ?? "")
 			return guilds === undefined
 				? Response.json({ message: "401: Unauthorized" }, { status: 401 })
