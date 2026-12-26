@@ -236,7 +236,8 @@ const main = async () => {
 						: { run: name, id: c.id, outcome: "fail", detail: problems.join("; ") },
 				)
 			}
-			for (const error of new Set([...errors, ...(await windowErrorsOf(page))]))
+			const windowErrors = await windowErrorsOf(page)
+			for (const error of new Set([...errors, ...windowErrors]))
 				results.push({ run: name, id: "(page)", outcome: "fail", detail: error })
 			await context.close()
 		}

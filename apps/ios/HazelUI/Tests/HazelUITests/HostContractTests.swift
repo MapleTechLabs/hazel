@@ -790,6 +790,8 @@ final class HostContractTests: XCTestCase {
                     XCTAssertEqual(range.map { editor.offset(from: editor.beginningOfDocument, to: $0.start) }, 1)
                     XCTAssertEqual(range.map { editor.offset(from: editor.beginningOfDocument, to: $0.end) }, 3)
                 }
+                // Refused for its range, not answered by the time limit.
+                if request == 8 { XCTAssertEqual(result, .string("selection splits a character")) }
                 if request == 9 && success { XCTAssertFalse(editor.isFirstResponder) }
             }
         }

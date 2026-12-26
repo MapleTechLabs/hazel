@@ -88,29 +88,35 @@ const started = async (stage: InputStage, track: MediaStreamTrack) => {
 
 const TONE = 0.1
 
-/** An audio worklet that says how long its input went on after the `released` message. */
+/** An audio worklet that says how long its input was loud, and audible, after the `released` message. */
 const LISTENER = `
 registerProcessor("release-listener", class extends AudioWorkletProcessor {
 	constructor() {
 		super()
-		this.port.onmessage = () => (this.released = this.last = currentTime)
+		this.port.onmessage = () => (this.released = this.loud = this.audible = currentTime)
 	}
 	process([input]) {
 		if (this.released === undefined || this.done) return true
 		const peak = Math.max(0, ...(input[0] ?? []).map(Math.abs))
-		if (peak > ${TONE * 0.9}) this.last = currentTime + 128 / sampleRate
+		const end = currentTime + 128 / sampleRate
+		if (peak > ${TONE * 0.9}) this.loud = end
+		if (peak > 0) this.audible = end
 		if (currentTime - this.released < 1) return true
 		this.done = true
-		this.port.postMessage((this.last - this.released) * 1000)
+		this.port.postMessage({
+			loud: (this.loud - this.released) * 1000,
+			audible: (this.audible - this.released) * 1000,
+		})
 		return true
 	}
 })`
 
 /**
  * Releases the push-to-talk key and answers how long, in milliseconds of sound, the gate went on
- * sending the tone at full loudness. It listens on the gate itself, from before the release: a new
- * listener on the sent track hears nothing for its first tens of milliseconds, and one on the track
- * lags by an unknown time, so a gate that closed at once could look open to it.
+ * sending the tone at full loudness (`loud`), and anything of it (`audible`). It listens on the gate
+ * itself, from before the release: a new listener on the sent track hears nothing for its first tens
+ * of milliseconds, and one on the track lags by an unknown time, so a gate that closed at once could
+ * look open to it.
  */
 const openAfterRelease = async (stage: InputStage) => {
 	const gate = stage["graph"]?.gate
@@ -122,16 +128,16 @@ const openAfterRelease = async (stage: InputStage) => {
 	// Connected through to the speakers so that it runs; its own output is silent.
 	gate.connect(listener).connect(context.destination)
 	await played(context, 100)
-	const open = new Promise<number>((resolve) => {
-		listener.port.onmessage = (event: MessageEvent<number>) => resolve(event.data)
+	const open = new Promise<{ readonly loud: number; readonly audible: number }>((resolve) => {
+		listener.port.onmessage = (event) => resolve(event.data)
 	})
 	// Both messages go to the audio thread together, the release first: the time is never too long.
 	stage.setGate({ kind: "held", held: false })
 	listener.port.postMessage("released")
-	const ms = await open
+	const times = await open
 	gate.disconnect(listener)
 	listener.disconnect()
-	return ms
+	return times
 }
 
 /** Longer than the gate takes to close after its hold. */
@@ -167,11 +173,13 @@ describe.runIf(inBrowser)("the input stage", () => {
 		stage.setGate({ kind: "held", held: true })
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
 		// Still open for the release delay, so a word's end is not cut, and closed after it.
-		const open = await openAfterRelease(stage)
+		const { loud: open, audible } = await openAfterRelease(stage)
 		// A fixed floor too: the limits below move with the constant.
 		expect(open).toBeGreaterThan(100)
 		expect(open).toBeGreaterThan(TALK_RELEASE_MS * 0.8)
 		expect(open).toBeLessThan(TALK_RELEASE_MS + RELEASE_MS)
+		// Silent soon after: the fade is as short as it should be.
+		expect(audible).toBeLessThan(TALK_RELEASE_MS + RELEASE_MS + 60)
 		expect(await heard(stage.processedTrack)).toBe(0)
 	})
 
