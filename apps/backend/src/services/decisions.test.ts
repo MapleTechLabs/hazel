@@ -1,4 +1,4 @@
-import { ConfigProvider, Effect, Exit, Layer, Option } from "effect"
+import { Cause, ConfigProvider, Effect, Exit, Layer, Option, Tracer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { describe, expect, it } from "vitest"
@@ -105,5 +105,36 @@ describe("Decisions", () => {
 		expect(await failing(400)).toMatchObject({ _tag: "DecisionsError", retryable: false })
 		const garbled = failureOf(await ask(clientWith(() => Response.json({ nothing: true })).layer))
 		expect(garbled).toMatchObject({ _tag: "DecisionsError", retryable: false })
+	})
+
+	it.each([
+		["a refusal", 400, JSON.stringify({ error: { message: "in: yup" } }), false],
+		["a provider error", 503, "in: yup", true],
+		["an answer that is not JSON", 200, "in: yup", true],
+		["an answer of another shape", 200, JSON.stringify({ answers: "in: yup" }), false],
+	])("reports %s without its text", async (_, status, body, retryable) => {
+		const spans: Array<Tracer.NativeSpan> = []
+		const tracer = Tracer.make({
+			span: (options) => {
+				const span = new Tracer.NativeSpan(options)
+				spans.push(span)
+				return span
+			},
+		})
+		const { layer } = clientWith(() => new Response(body, { status }))
+		const exit = await ask(layer.pipe(Layer.provideMerge(Layer.succeed(Tracer.Tracer, tracer))))
+		const error = failureOf(exit)
+		expect(error).toMatchObject({ _tag: "DecisionsError", retryable })
+		if (status !== 200) {
+			expect(error).toMatchObject({
+				message: `Decisions request failed (${status}, ${DECISION_MODEL})`,
+			})
+		}
+		// What the outbox logs and stores, the error as a log would write it, and the spans.
+		const failures = [exit, ...spans.flatMap((s) => (s.status._tag === "Ended" ? [s.status.exit] : []))]
+			.map((ended) => (Exit.isFailure(ended) ? Cause.pretty(ended.cause) : ""))
+			.join()
+		expect(failures).toContain("DecisionsError")
+		expect(failures + JSON.stringify(error)).not.toContain("yup")
 	})
 })
