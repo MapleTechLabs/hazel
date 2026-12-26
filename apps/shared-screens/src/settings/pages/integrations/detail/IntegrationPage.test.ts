@@ -160,6 +160,43 @@ describe("integration page", () => {
 		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
 	})
 
+	test.each(["linear", "craft", "maple"])("draws no buttons until the member has loaded: %s", (id) => {
+		const botId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
+		const s = Scene.start(IntegrationPageNoDeps, {
+			...props(id),
+			session: { ...session, member: null },
+		})
+		if (id === "maple")
+			s.subscription(
+				`mapleBot:"${orgId}"`,
+				M.UpdatedMapleInstall({ install: { botId, region: "us", botIds: [botId] } }),
+			)
+		else s.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection: null }))
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+		s.props(props(id))
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toHaveLength(1)
+	})
+
+	test("a member sees that Maple is installed, not its removal", () => {
+		const botId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
+		const member = session.member && { ...session.member, role: "member" as const }
+		const s = Scene.start(IntegrationPageNoDeps, {
+			...props("maple"),
+			session: { ...session, member },
+		}).subscription(
+			`mapleBot:"${orgId}"`,
+			M.UpdatedMapleInstall({ install: { botId, region: "us", botIds: [botId] } }),
+		)
+		s.expect(
+			byProp(
+				"banner",
+				"description",
+				"Maple is installed in this workspace. Mention @Maple in any channel and it answers in a thread.",
+			),
+		).toExist()
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+	})
+
 	test("an API key connection checks its fields before sending", () => {
 		const s = Scene.start(IntegrationPageNoDeps, props("craft"))
 			.subscription(`connection:"${orgId}","craft"`, M.UpdatedConnection({ connection: null }))

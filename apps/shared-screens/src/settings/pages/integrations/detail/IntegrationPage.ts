@@ -1014,11 +1014,12 @@ const header = (h: H, integration: Integration, isConnected: boolean | null) =>
 
 const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => {
 	const hasOrganization = h.props.session.organization !== null
+	const role = h.props.session.member?.role
 	// The workspace's connection is its admins' and owners' to change; members see it.
-	const canManage = h.props.session.member?.role !== "member"
+	const canManage = role === "admin" || role === "owner"
 	const isConnected = model.connection?.isActive === true
 	if (integration.connectionType === "environment") return t3CodeColumn(h, integration, model)
-	if (integration.id === "maple") return mapleColumn(h, model)
+	if (integration.id === "maple") return mapleColumn(h, model, canManage)
 	// Webhook integrations are set up per channel (channel settings), so their page has no panel here.
 	if (WEBHOOK_INTEGRATIONS.includes(integration.id) || !hasOrganization) return []
 	if (integration.connectionType === "api-key")
@@ -1033,7 +1034,7 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 						? connectedState(h, integration, model, { canManage, canConfigure: false })
 						: canManage
 							? apiKeyForm(h, integration, model)
-							: notConnectedState(h, integration),
+							: notConnectedState(h, integration, role),
 				),
 			),
 		]
@@ -1051,7 +1052,7 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 						? connectedState(h, integration, model, { canManage, canConfigure: true })
 						: canManage
 							? disconnectedState(h, integration, model.activity === "Connecting")
-							: notConnectedState(h, integration),
+							: notConnectedState(h, integration, role),
 			),
 		),
 		isConnected
@@ -1099,13 +1100,13 @@ const disconnectedState = (h: H, integration: Integration, isConnecting: boolean
 				.on("press", M.PressedConnect()),
 		)
 
-/** What a member sees before an admin or owner has connected it. */
-const notConnectedState = (h: H, integration: Integration) =>
+/** What a member sees before an admin or owner has connected it; no role while the member loads. */
+const notConnectedState = (h: H, integration: Integration, role: "member" | undefined) =>
 	h.emptyState
 		.key("not-connected")
 		.icon("link")
 		.title(`${integration.name} is not connected`)
-		.description("Only admins and owners can connect it for this workspace.")
+		.description(role === undefined ? "" : "Only admins and owners can connect it for this workspace.")
 
 /** The second step of a workspace-wide removal: what it does, Cancel and the danger button. */
 const removalConfirm = (
@@ -1578,7 +1579,7 @@ const euLink = (h: H, label: string, href: string) =>
 			h.link.label(label).tone("inline").href(href),
 		)
 
-const agentPanel = (h: H, model: IntegrationModel) => {
+const agentPanel = (h: H, model: IntegrationModel, canManage: boolean) => {
 	const install = model.mapleInstall
 	const isUninstallingMaple = model.uninstallMaple._tag === "Running"
 	if (install === null)
@@ -1628,7 +1629,7 @@ const agentPanel = (h: H, model: IntegrationModel) => {
 				.wrap()
 				.children(
 					mapleLink(h, "Manage in Maple", mapleIntegrationUrl(region ?? "us")),
-					model.uninstallMaple._tag === "Confirming"
+					model.uninstallMaple._tag === "Confirming" || !canManage
 						? null
 						: h.button
 								.label(isUninstallingMaple ? "Removing..." : "Remove from workspace")
@@ -1638,7 +1639,7 @@ const agentPanel = (h: H, model: IntegrationModel) => {
 								.disabled(isUninstallingMaple)
 								.on("press", M.PressedUninstallMaple()),
 				),
-			model.uninstallMaple._tag === "Confirming"
+			model.uninstallMaple._tag === "Confirming" && canManage
 				? removalConfirm(h, {
 						question: "Remove Maple from this workspace? @Maple stops answering in its channels.",
 						confirmLabel: "Remove Maple",
@@ -1670,7 +1671,7 @@ const alertsPanel = (h: H, region: MapleRegion | null) =>
 	)
 
 /** Maple's main column: the agent, then alerts. */
-const mapleColumn = (h: H, model: IntegrationModel) => [
-	agentPanel(h, model),
+const mapleColumn = (h: H, model: IntegrationModel, canManage: boolean) => [
+	agentPanel(h, model, canManage),
 	alertsPanel(h, model.mapleInstall === null ? null : regionOf(model.mapleInstall)),
 ]
