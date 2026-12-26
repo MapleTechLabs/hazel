@@ -12,7 +12,8 @@ const KlipyRawSearchResponse = Schema.Struct({ result: Schema.Boolean, data: Kli
 
 const KlipyRawCategoriesResponse = Schema.Struct({ result: Schema.Boolean, data: KlipyCategoriesResponse })
 
-const fetchKlipy = (
+/** One Klipy request; its errors and span name the path and status. */
+export const fetchKlipy = (
 	httpClient: HttpClient.HttpClient,
 	apiKey: Option.Option<string>,
 	path: string,
@@ -26,25 +27,22 @@ const fetchKlipy = (
 	const queryString = searchParams.toString()
 	const url = `${KLIPY_BASE_URL}/${apiKey.value}${path}${queryString ? `?${queryString}` : ""}`
 
-	return httpClient.get(url).pipe(
-		Effect.flatMap((response) => {
-			if (response.status >= 400) {
-				return response.text.pipe(
-					Effect.flatMap((body) =>
-						Effect.fail(
-							new KlipyApiError({
-								message: `Klipy API error: ${response.status} ${body}`,
-							}),
-						),
-					),
-				)
-			}
-			return response.json
-		}),
+	return Effect.gen(function* () {
+		const response = yield* httpClient.get(url)
+		if (response.status >= 400) {
+			return yield* new KlipyApiError({ message: `Klipy API error: ${response.status}` })
+		}
+		return yield* response.json
+	}).pipe(
 		Effect.scoped,
+		Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
 		Effect.catchTag("HttpClientError", (error) =>
-			Effect.fail(new KlipyApiError({ message: `Klipy request failed: ${String(error)}` })),
+			Effect.fail(new KlipyApiError({ message: `Klipy request failed (${error.reason._tag})` })),
 		),
+		Effect.withSpan("Klipy.request", {
+			kind: "client",
+			attributes: { "peer.service": "klipy", "server.address": "api.klipy.com", "url.path": path },
+		}),
 	)
 }
 
