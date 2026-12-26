@@ -222,6 +222,82 @@ describe("channel.createThread starts on a message of the channel", () => {
 			}),
 		))
 
+	it("a message marked as deleted is not found", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeAdminWorld()
+				const { org, owner, parent, parentId, threadId } = world
+				const messageId = yield* messageIn(parent, parentId, owner)
+				// As chat sync leaves a message deleted at the provider: the row stays.
+				parent.storage.db
+					.prepare(`UPDATE messages SET deletedAt = ? WHERE id = ?`)
+					.run(Date.now(), messageId)
+				expect(refusal(yield* start(org, owner, { messageId, channelId: parentId }))).toEqual(
+					refusedAs("MessageNotFoundError"),
+				)
+				expect(threadsIn(org, parentId)).toEqual([threadId])
+				expect(linkOf(world, messageId)).toEqual([{ threadChannelId: null }])
+			}),
+		))
+
+	it("a thread id names a thread of the same channel, or a new one", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeAdminWorld()
+				const { objects, org, owner, follower, threadId, parentId } = world
+				const openId = uuid() as ChannelId
+				yield* org.as(owner, "channel.create", {
+					id: openId,
+					name: "open",
+					icon: null,
+					type: "public",
+					organizationId: org.id,
+					parentChannelId: null,
+					sectionId: null,
+				})
+				const open = yield* objects.get(channelTarget(openId))
+				const messageId = yield* messageIn(open, openId, owner)
+				yield* removeFromParent(world, owner)
+				const channels = () => rows(org.object, `SELECT * FROM channels ORDER BY id`)
+				const before = channels()
+
+				// A thread of a channel the caller is not in, and that channel itself.
+				for (const id of [threadId, parentId])
+					expect(
+						refusal(yield* start(org, follower, { id, messageId, channelId: openId })),
+					).toEqual(refusedAs("InvalidChannelRequestError"))
+				expect(channels()).toEqual(before)
+				expect(accessOf(org.object, threadId)).not.toContain(follower)
+				expect(rows(open, `SELECT threadChannelId FROM messages WHERE id = ?`, messageId)).toEqual([
+					{ threadChannelId: null },
+				])
+			}),
+		))
+
+	it("a thread id is new in every organization", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, beta, owner, guestOwner, parent, parentId, mountId } = yield* makeSharedWorld
+				const channelId = uuid() as ChannelId
+				yield* beta.as(guestOwner, "channel.create", {
+					id: channelId,
+					name: "theirs",
+					icon: null,
+					type: "public",
+					organizationId: beta.id,
+					parentChannelId: null,
+					sectionId: null,
+				})
+				const messageId = yield* messageIn(parent, parentId, owner)
+				const before = threadsIn(org, parentId)
+				for (const id of [channelId, mountId])
+					expect(refusal(yield* start(org, owner, { id, messageId, channelId: parentId }))).toEqual(
+						refusedAs("InvalidChannelRequestError"),
+					)
+				expect(threadsIn(org, parentId)).toEqual(before)
+			}),
+		))
+
 	/** Runs `between` while the next request waits for the channel's answer about its message. */
 	const whileAsking = <A, E>(channel: TestObject, between: Effect.Effect<A, E>) => {
 		const answer = channel.call
