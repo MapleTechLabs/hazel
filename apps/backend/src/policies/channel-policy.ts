@@ -18,7 +18,7 @@ export class ChannelPolicy extends Context.Service<ChannelPolicy>()("ChannelPoli
 		const channelRepo = yield* ChannelRepo
 		const channelMemberRepo = yield* ChannelMemberRepo
 
-		/** A direct message, and a thread of one, is renamed by someone in it. */
+		/** A direct message, and a thread of one, is changed by someone in it. */
 		const requireInDirectMessage = Effect.fn("ChannelPolicy.requireInDirectMessage")(function* (
 			channel: Pick<Channel.Type, "id" | "type" | "parentChannelId">,
 		) {
@@ -75,7 +75,7 @@ export class ChannelPolicy extends Context.Service<ChannelPolicy>()("ChannelPoli
 							policyEntity,
 							"delete",
 						),
-					),
+					).pipe(Effect.andThen(requireInDirectMessage(channel))),
 				),
 			)
 

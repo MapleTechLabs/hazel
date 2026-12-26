@@ -104,6 +104,7 @@ describe("changing a direct message", () => {
 					expect(refusal(yield* ask(other, "channel.update", { id: dmId, name: "x" }))).toEqual(
 						unauthorized,
 					)
+					expect(refusal(yield* ask(other, "channel.delete", { id: dmId }))).toEqual(unauthorized)
 					expect(channel(dmId)).toEqual(before)
 
 					const renamed = ok(yield* ask(owner, "channel.update", { id: dmId, name: "lunch" }))
@@ -130,6 +131,7 @@ describe("changing a direct message", () => {
 					}),
 				)).data.id
 				expect(refusal(yield* ask(other, "channel.update", { id, name: "x" }))).toEqual(unauthorized)
+				expect(refusal(yield* ask(other, "channel.delete", { id }))).toEqual(unauthorized)
 				ok(yield* ask(owner, "channel.update", { id, name: "x" }))
 			}),
 		))
