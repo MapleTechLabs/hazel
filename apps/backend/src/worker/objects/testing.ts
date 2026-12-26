@@ -7,7 +7,7 @@
 import { ViewerGrantWaitMs } from "../../services/channel-viewers"
 import type { BotGatewayEnvelope } from "@hazel/domain"
 import type { StoreMigration } from "@hazel/db"
-import { layerMemory } from "@hazel/db/node"
+import { layerChecked, layerMemory } from "@hazel/db/node"
 import type { BotId } from "@hazel/schema"
 import { type FakeStorage, makeFakeState, makeFakeStorage, sqliteClientLayer } from "@hazel/sync-do/testing"
 import {
@@ -480,7 +480,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 				kind: target.kind,
 				storage,
 				state,
-				sql: sqliteClientLayer(storage),
+				sql: layerChecked(sqliteClientLayer(storage)),
 				handlers: objectHandlersLive.pipe(Layer.provide(appPlatform), Layer.orDie),
 				platform,
 				...(options.migrations?.[target.kind] === undefined

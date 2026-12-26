@@ -130,7 +130,9 @@ export const githubInstallation = Effect.fn("OrgObject.githubInstallation")(func
 					})
 					.where(($) => [
 						$.provider.eq("github"),
-						SQLite.jsonText($.metadata, "installationId").eq(payload.installationId),
+						SQLite.jsonText($.metadata, "installationId").eq(
+							SQLite.bound(payload.installationId),
+						),
 						$.deletedAt.isNull(),
 					])
 					.returning(),

@@ -141,9 +141,7 @@ export class ThreadNamer extends Context.Service<
 							),
 					}),
 				)
-				const generated = cleanThreadName(completion.choices[0]?.message.content ?? "")
-				yield* Effect.annotateCurrentSpan({ "thread.generated_name": generated })
-				return Option.some(generated)
+				return Option.some(cleanThreadName(completion.choices[0]?.message.content ?? ""))
 			})
 
 			return { name }
