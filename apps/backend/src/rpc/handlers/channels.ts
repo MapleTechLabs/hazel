@@ -343,7 +343,14 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 					// Asked of the other stores before the transaction, which then looks again.
 					const found = yield* existingThread
 					if (Option.isNone(found.thread)) {
-						yield* requireUnusedChannelId(threadId)
+						yield* requireUnusedChannelId(threadId).pipe(
+							// Taken by this very thread, when another request opened it meanwhile.
+							Effect.catchTag("InvalidChannelRequestError", (taken) =>
+								Effect.flatMap(existingThread, ({ thread }) =>
+									Option.isSome(thread) ? Effect.void : Effect.fail(taken),
+								),
+							),
+						)
 						yield* requireMessage(parentChannelId, messageId, user.id)
 					}
 

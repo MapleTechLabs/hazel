@@ -3,8 +3,9 @@ import { CreateDmChannelRequest, CreateThreadRequest } from "@hazel/domain/rpc"
 import type { ApiScope } from "@hazel/domain/scopes"
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
 import type { ChannelId, MessageId, UserId } from "@hazel/schema"
-import { Cause, Effect, Exit, Option } from "effect"
+import { Cause, Context, Effect, Exit, Option } from "effect"
 import { describe, expect, it, vi } from "vitest"
+import { Directory } from "../../services/directory"
 import { accessOf, makeSharedWorld } from "./access-testing"
 import { channelTarget } from "./kinds"
 import type { TestObject } from "./testing"
@@ -320,6 +321,32 @@ describe("channel.createThread starts on a message of the channel", () => {
 				const created: ChannelId = ok(yield* start(org, owner, on)).data.id
 				expect(seen).toEqual([created])
 				expect(threadsIn(org, parentId).sort()).toEqual([threadId, created].sort())
+			}),
+		))
+
+	it("a request whose thread was opened while its id was looked up returns that thread", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeAdminWorld()
+				const { objects, org, owner, other, parent, parentId, threadId } = world
+				const messageId = yield* messageIn(parent, parentId, owner)
+				const on = { messageId, channelId: parentId }
+				const id = yield* derivedThreadChannelId(messageId)
+				const directory = Context.get(objects.directory, Directory)
+				const lookup = directory.channel
+				let first: ChannelId | undefined
+				vi.spyOn(directory, "channel").mockImplementation((channelId) =>
+					Effect.gen(function* () {
+						if (channelId === id && first === undefined) {
+							first = id
+							first = ok(yield* Effect.orDie(start(org, other, on))).data.id
+						}
+						return yield* lookup(channelId)
+					}),
+				)
+				expect(ok(yield* start(org, owner, on)).data.id).toBe(id)
+				expect(first).toBe(id)
+				expect(threadsIn(org, parentId).sort()).toEqual([threadId, id].sort())
 			}),
 		))
 
