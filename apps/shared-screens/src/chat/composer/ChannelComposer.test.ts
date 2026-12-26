@@ -19,7 +19,8 @@ import {
 	WaitForHeartbeatInterval,
 	WaitForTypingTimeout,
 } from "./ChannelComposer"
-import { attachmentsOf, canSend, optionsOf, replaceTrigger, type SuggestionData } from "./model"
+import { EMOJI_DATA } from "../../lib/emoji-shortcode-map"
+import { attachmentsOf, canSend, optionsOf, replaceTrigger, stepActive, type SuggestionData } from "./model"
 import * as Typing from "./typing"
 
 const channelId = ChannelId.make("00000000-0000-4000-8000-000000000001")
@@ -256,6 +257,22 @@ describe("composer rules", () => {
 	it(": needs two letters, custom emojis first", () => {
 		assert.deepStrictEqual(optionsOf({ kind: ":", query: "s" }, data), [])
 		assert.strictEqual(optionsOf({ kind: ":", query: "sh" }, data)[0]?.suggestion.label, ":shipit:")
+	})
+
+	it(": lists each emoji once, so the arrow keys reach every row", () => {
+		for (const query of ["cake", "dash", "dizzy", "relieved"]) {
+			const options = optionsOf({ kind: ":", query }, data)
+			const ids = options.map((option) => option.suggestion.id)
+			assert.deepStrictEqual(ids, [...new Set(ids)])
+			let active: string | null = null
+			const reached = options.map(() => (active = stepActive(options, active, 1)))
+			assert.strictEqual(new Set(reached).size, options.length)
+		}
+		const listed = EMOJI_DATA.map(([, name]) => name)
+		assert.deepStrictEqual(
+			listed.filter((name, index) => listed.indexOf(name) !== index),
+			[],
+		)
 	})
 
 	it("replaces the trigger at a word start only", () => {
