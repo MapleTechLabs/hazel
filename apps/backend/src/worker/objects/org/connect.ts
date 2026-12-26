@@ -102,6 +102,8 @@ export const mountsOf = (conversationId: ConnectConversationId) =>
 		),
 	)
 
+const isLive = (mount: schema.ConnectConversationChannel) => mount.isActive && mount.deletedAt === null
+
 const upsertMount = (row: schema.ConnectConversationChannel) =>
 	Effect.flatMap(Database.Database, (db) => {
 		const { id: _id, ...set } = row
@@ -566,9 +568,11 @@ export const endConversation = Effect.fn("OrgObject.connectEndConversation")(fun
 })
 
 /**
- * Guest: the host's conversation and mounts replace the copies here; the mounted channel follows
- * the host channel's name, icon and type. When the org's own mount went inactive (or came back),
- * its channel is reprojected (its own `ChannelObject` again, or the host's).
+ * Guest: the host's conversation and mounts replace the copies here. This org may have mounted the
+ * conversation more than once: a mount is live or ended by itself. A live one's channel follows the
+ * host channel's name, icon and type; one that ends takes what it brought with it (readers, search,
+ * the call), and its channel is this org's own again. A mount that ended here stays ended, whatever
+ * a snapshot sent before the host heard of it says: sharing again makes a new mount.
  */
 export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnapshot")(function* (
 	payload: ConversationSnapshotPayload,
@@ -583,31 +587,43 @@ export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnap
 						.select("id", "name", "icon", "type")
 						.where(($) => [$.id.in_(...channelIds)]),
 				)
-	const own = payload.mounts.find((m) => local.some((channel) => channel.id === m.channelId))
 	// Not mounted here (a stray delivery): keep nothing.
-	if (own === undefined) return
-	const before = yield* activeMountOf(own.channelId)
+	if (local.length === 0) return
+	const known = yield* mountsOf(payload.conversation.id)
+	const ended = new Set(known.filter((mount) => mount.deletedAt !== null).map((mount) => mount.id))
+	const wasLive = new Set(known.filter(isLive).map((mount) => mount.channelId))
 
 	yield* upsertConversation(fromConversationWire(payload.conversation))
-	yield* Effect.forEach(payload.mounts, (mount) => upsertMount(fromMountWire(mount)), { discard: true })
+	// Ended ones first: an org has one live mount of a conversation at a time.
+	const mounts = payload.mounts
+		.map(fromMountWire)
+		.filter((mount) => !(ended.has(mount.id) && isLive(mount)))
+		.sort((a, b) => Number(isLive(a)) - Number(isLive(b)))
+	yield* Effect.forEach(mounts, upsertMount, { discard: true })
 
-	const channel = local.find((row) => row.id === own.channelId)!
-	const host = payload.hostChannel
-	const renamed = host !== null && (host.name !== channel.name || host.icon !== channel.icon)
-	const retyped = host !== null && host.type !== channel.type
-	if (host !== null && (renamed || retyped)) {
-		yield* db.run(
-			SQLite.update(schema.channelsTable)
-				.set({ name: host.name, icon: host.icon, type: host.type, updatedAt: new Date() })
-				.where(($) => [$.id.eq(own.channelId)]),
-		)
-	}
-	const activeNow = own.isActive && own.deletedAt === null && payload.conversation.deletedAt === null
-	if (retyped || Option.isSome(before) !== activeNow) yield* syncSharedChannel(own.channelId)
-	// Removed by the host (or the conversation ended): the host channel's messages leave search.
-	if (Option.isSome(before) && !activeNow) {
-		yield* dropMountedSearch(own.channelId)
-		yield* dropMountedVoice(own.channelId)
+	const live = new Set(
+		(yield* mountsOf(payload.conversation.id)).filter(isLive).map((mount) => mount.channelId),
+	)
+	for (const channel of local) {
+		const before = wasLive.has(channel.id)
+		const now = live.has(channel.id) && payload.conversation.deletedAt === null
+		if (!before && !now) continue
+		const host = payload.hostChannel
+		const renamed = host !== null && (host.name !== channel.name || host.icon !== channel.icon)
+		const retyped = host !== null && host.type !== channel.type
+		if (host !== null && (renamed || retyped)) {
+			yield* db.run(
+				SQLite.update(schema.channelsTable)
+					.set({ name: host.name, icon: host.icon, type: host.type, updatedAt: new Date() })
+					.where(($) => [$.id.eq(channel.id)]),
+			)
+		}
+		if (retyped || before !== now) yield* syncSharedChannel(channel.id)
+		// Removed by the host (or the conversation ended): the host channel's messages leave search.
+		if (before && !now) {
+			yield* dropMountedSearch(channel.id)
+			yield* dropMountedVoice(channel.id)
+		}
 	}
 })
 
