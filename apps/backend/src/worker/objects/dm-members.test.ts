@@ -54,6 +54,34 @@ const makeDmWorld = (type: "single" | "direct" = "single") =>
 		return { ...world, dmId, dm, expectPeople, ask }
 	})
 
+/** A thread on a message in the direct message. */
+const threadIn = ({ org, owner, dm, dmId }: Effect.Success<ReturnType<typeof makeDmWorld>>) =>
+	Effect.gen(function* () {
+		const messageId: MessageId = ok(
+			yield* call(
+				dm,
+				dmId,
+				"message.create",
+				{
+					channelId: dmId,
+					content: "a message",
+					embeds: null,
+					replyToMessageId: null,
+					threadChannelId: null,
+					authorId: owner,
+					deletedAt: null,
+				},
+				owner,
+			),
+		).data.id
+		const thread = yield* org.as(
+			owner,
+			"channel.createThread",
+			new CreateThreadRequest({ messageId, channelId: dmId, organizationId: org.id }),
+		)
+		return thread.data.id as ChannelId
+	})
+
 describe("who is added to a direct message", () => {
 	for (const type of ["single", "direct"] as const)
 		it(`goes by who is in it, whatever their role (${type})`, () =>
@@ -119,36 +147,20 @@ describe("who is added to a direct message", () => {
 			}),
 		))
 
-	it("its threads are followed by the people in it", () =>
+	it("its threads are followed by the people in it, whatever their role", () =>
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeDmWorld()
-				const { org, owner, follower, other, dm, dmId, ask } = world
-				const messageId: MessageId = ok(
-					yield* call(
-						dm,
-						dmId,
-						"message.create",
-						{
-							channelId: dmId,
-							content: "a message",
-							embeds: null,
-							replyToMessageId: null,
-							threadChannelId: null,
-							authorId: owner,
-							deletedAt: null,
-						},
-						owner,
-					),
-				).data.id
-				const threadId: ChannelId = (yield* org.as(
-					owner,
-					"channel.createThread",
-					new CreateThreadRequest({ messageId, channelId: dmId, organizationId: org.id }),
-				)).data.id
+				const { org, owner, follower, other, ask } = world
+				const threadId = yield* threadIn(world)
 				const followed = yield* ask(other, "channelMember.create", { channelId: threadId })
 				expect(refusal(followed)).toEqual(unauthorized)
+				yield* org.as(owner, "organizationMember.update", {
+					id: orgMemberOf(org.object, follower),
+					role: "member",
+				})
 				ok(yield* ask(follower, "channelMember.create", { channelId: threadId }))
+				expect(membershipOf(world, threadId, follower)).toBeDefined()
 			}),
 		))
 
@@ -209,6 +221,46 @@ describe("a direct message shared with another organization", () => {
 				expectPeople()
 				ok(yield* ask(follower, "connectShare.member.add", add))
 				expectPeople([owner, follower, other])
+			}),
+		))
+
+	it("an ordinary member in it leaves adding people to the admins in it", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, owner, follower, other, dmId, expectPeople, ask } =
+					yield* makeDmWorld("direct")
+				const outsider = uuid() as UserId
+				yield* directoryUser(objects, outsider)
+				yield* makeOrg(objects, "elsewhere", outsider, [])
+				ok(yield* ask(owner, "connectShare.invite.create", share(dmId)))
+				yield* org.as(owner, "organizationMember.update", {
+					id: orgMemberOf(org.object, follower),
+					role: "member",
+				})
+				const add = { channelId: dmId, userId: other }
+				expect(refusal(yield* ask(follower, "connectShare.member.add", add))).toEqual(unauthorized)
+				expectPeople()
+			}),
+		))
+
+	it("an admin bot in it, with the scope, does what an admin in it does", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeDmWorld("direct")
+				const { objects, org, owner, follower: bot, other, dmId, expectPeople, ask } = world
+				const outsider = uuid() as UserId
+				yield* directoryUser(objects, outsider)
+				yield* makeOrg(objects, "elsewhere", outsider, [])
+				ok(yield* ask(owner, "connectShare.invite.create", share(dmId)))
+				const threadId = yield* threadIn(world)
+				const askAsBot = (tag: HazelRpcTag, payload: unknown) =>
+					call(org.object, org.id, tag, payload, bot, ["channel-members:write"])
+
+				const again = ok(yield* askAsBot("channelMember.create", { channelId: dmId }))
+				expect(again.data.id).toBe(membershipOf(world, dmId, bot))
+				ok(yield* askAsBot("channelMember.create", { channelId: threadId }))
+				ok(yield* askAsBot("connectShare.member.add", { channelId: dmId, userId: other }))
+				expectPeople([owner, bot, other])
 			}),
 		))
 })
