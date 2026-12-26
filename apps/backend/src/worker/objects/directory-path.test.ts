@@ -816,6 +816,119 @@ describe("directory path", () => {
 		))
 })
 
+describe("how a bot becomes a member", () => {
+	/** An org with a public link and `#general`, and a bot of another org that is not installed in it. */
+	const makeWorld = Effect.gen(function* () {
+		const objects = yield* makeTestObjects
+		const home = yield* seed(objects)
+		const { seed: s, org } = yield* seed(objects)
+		yield* createChannel(org, s, "general")
+		const slug = `public-${s.orgId}`
+		org.storage.db.prepare(`UPDATE organizations SET slug = ?, isPublic = 1`).run(slug)
+		yield* Effect.flatMap(Directory, (directory) =>
+			directory.upsertOrg({ id: s.orgId, slug, name: "Acme", isPublic: true, deletedAt: null }),
+		).pipe(Effect.provideContext(objects.directory), Effect.orDie)
+		const created = ok<{ data: { id: BotId; userId: UserId } }>(
+			yield* call(
+				home.org,
+				home.seed.orgId,
+				"bot.create",
+				{
+					name: "Helper",
+					scopes: ["organizations:write"],
+					organizationId: home.seed.orgId,
+					isPublic: true,
+				},
+				home.seed.owner,
+			),
+		)
+		const bot = created.data
+		/** `userId`'s membership in the org and in the directory's index. */
+		const membershipOf = (userId: UserId) =>
+			Effect.map(
+				directoryRows<{ deletedAt: string | null }>(
+					objects,
+					`SELECT "deletedAt" FROM membership_index WHERE "userId" = '${userId}' AND "organizationId" = '${s.orgId}'`,
+				),
+				(indexed) => ({
+					member: org.storage.db
+						.prepare(
+							`SELECT count(*) AS n FROM organization_members WHERE userId = ? AND deletedAt IS NULL`,
+						)
+						.get(userId),
+					indexed: indexed.filter((row) => row.deletedAt === null).length,
+				}),
+			)
+		const join = (userId: UserId) =>
+			objects.invokeDirectory("organization.joinViaPublicInvite", { slug }, principalOf(userId))
+		const install = (tag: "bot.installById" | "bot.uninstall") =>
+			call(org, s.orgId, tag, { botId: bot.id, organizationId: s.orgId }, s.owner)
+		return { objects, seed: s, org, bot, join, install, membershipOf }
+	})
+	const OUT = { member: { n: 0 }, indexed: 0 }
+	const IN = { member: { n: 1 }, indexed: 1 }
+
+	it("an install adds it, the public link is for people", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, bot, join, install, membershipOf } = yield* makeWorld
+
+				expect(errorTag(yield* join(bot.userId))).toBe("UnauthorizedError")
+				expect(yield* membershipOf(bot.userId)).toEqual(OUT)
+				expect(org.storage.db.prepare(`SELECT id FROM users WHERE id = ?`).get(bot.userId)).toBe(
+					undefined,
+				)
+
+				ok(yield* install("bot.installById"))
+				expect(yield* membershipOf(bot.userId)).toEqual(IN)
+				expect(errorTag(yield* join(bot.userId))).toBe("AlreadyMemberError")
+
+				// Uninstalled, its former membership does not come back by the link; an install brings it.
+				ok(yield* install("bot.uninstall"))
+				expect(errorTag(yield* join(bot.userId))).toBe("UnauthorizedError")
+				expect(yield* membershipOf(bot.userId)).toEqual(OUT)
+				ok(yield* install("bot.installById"))
+				expect(yield* membershipOf(bot.userId)).toEqual(IN)
+
+				const person = uuid() as UserId
+				yield* insertDirectoryUser(objects, person, `${person}@example.com`).pipe(Effect.orDie)
+				ok(yield* join(person))
+				expect(yield* membershipOf(person)).toEqual(IN)
+			}),
+		))
+
+	it("an email invitation is for people, and stays open", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, seed: s, bot, membershipOf } = yield* makeWorld
+				const token = "invite-token-for-a-bot"
+				const hash = Hex.encode(
+					new Uint8Array(
+						yield* Effect.promise(() =>
+							crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)),
+						),
+					),
+				)
+				yield* objects.directorySql
+					.unsafe(
+						`INSERT INTO organization_invitations (id, "organizationId", email, role, "tokenHash", "invitedBy", "expiresAt")
+						VALUES ('${uuid()}', '${s.orgId}', 'helper@example.com', 'admin', '${hash}', '${s.owner}', '${new Date(Date.now() + 60_000).toISOString()}')`,
+					)
+					.pipe(Effect.orDie)
+				const accepted = yield* objects.invokeDirectory(
+					"invitation.accept",
+					{ token },
+					principalOf(bot.userId, "helper@example.com"),
+				)
+				expect(errorTag(accepted)).toBe("UnauthorizedError")
+				expect(yield* membershipOf(bot.userId)).toEqual(OUT)
+				expect(yield* directoryRows(objects, `SELECT status FROM organization_invitations`)).toEqual([
+					{ status: "pending" },
+				])
+			}),
+		))
+})
+
 describe("invitation.accept racing a revoke", () => {
 	/** A pending invitation for `email` with a known token; returns its id and token. */
 	const invite = (objects: TestObjects, s: Seed, email: string) =>
