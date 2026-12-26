@@ -343,6 +343,8 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 					// Asked of the other stores before the transaction, which then looks again.
 					const found = yield* existingThread
 					if (Option.isNone(found.thread)) {
+						yield* requireMessage(parentChannelId, messageId, user.id)
+						// Last, so little time passes between this answer and the transaction.
 						yield* requireUnusedChannelId(threadId).pipe(
 							// Taken by this very thread, when another request opened it meanwhile.
 							Effect.catchTag("InvalidChannelRequestError", (taken) =>
@@ -351,7 +353,6 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 								),
 							),
 						)
-						yield* requireMessage(parentChannelId, messageId, user.id)
 					}
 
 					return yield* db.transaction(
