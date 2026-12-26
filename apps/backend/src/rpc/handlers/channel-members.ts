@@ -12,6 +12,7 @@ import { UserEffects } from "../../worker/objects/effects/user-effects"
 import { userTarget } from "../../worker/objects/kinds"
 import { syncMemberAccess } from "../../worker/objects/org/channel-access"
 import { markChannelsRead } from "../../worker/objects/org/channel-activity"
+import { requireSettledMount } from "../../worker/objects/org/connect"
 
 /**
  * Channel member RPC handlers. Run in the channel's `OrgObject` (`rpc/routing.ts`): membership
@@ -112,6 +113,7 @@ export const ChannelMemberRpcLive = ChannelMemberRpcs.toLayer(
 									transactionId: yield* generateTransactionId(),
 								})
 							}
+							yield* requireSettledMount(payload.channelId)
 							const createdChannelMember = yield* channelMemberRepo
 								.insert({
 									channelId: payload.channelId,
