@@ -31,6 +31,8 @@ export const ownedGuild = (id: string): AccountGuild => ({
 const accounts = new Map<string, ReadonlyArray<AccountGuild>>()
 /** The requests Discord got, as their path. */
 export const discordRequests: Array<string> = []
+/** The message of a failed answer: Discord's own words. */
+export const REFUSAL_TEXT = "said by Discord"
 /** What the next requests for an account's guilds do instead: a status, or no answer at all. */
 export const guildListFailures: Array<number | "offline"> = []
 
@@ -42,7 +44,7 @@ export const stubDiscordApi = () =>
 		if (path === "/users/@me/guilds") {
 			const failure = guildListFailures.shift()
 			if (failure === "offline") throw new TypeError("fetch failed")
-			if (failure !== undefined) return Response.json({ message: "no" }, { status: failure })
+			if (failure !== undefined) return Response.json({ message: REFUSAL_TEXT }, { status: failure })
 			const guilds = accounts.get(request.headers.get("authorization")?.replace("Bearer ", "") ?? "")
 			return guilds === undefined
 				? Response.json({ message: "401: Unauthorized" }, { status: 401 })

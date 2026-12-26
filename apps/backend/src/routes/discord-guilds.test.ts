@@ -8,7 +8,7 @@ import { CurrentUser } from "@hazel/domain"
 import { IntegrationResourceGroup } from "@hazel/domain/http"
 import { Discord, GitHub, Slack } from "@hazel/integrations"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Cause, ConfigProvider, Context, Effect, Exit, Layer, Option, Redacted } from "effect"
+import { Cause, ConfigProvider, Context, Effect, Exit, Layer, Logger, Option, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, Etag } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,6 +18,7 @@ import {
 	discordRequests,
 	guildListFailures,
 	ownedGuild,
+	REFUSAL_TEXT,
 	stubDiscordApi,
 } from "../services/chat-sync/providers/discord/testing-api"
 import { callRpc, ok, rows, runScoped, userOf } from "../services/chat-sync/testing-world"
@@ -286,6 +287,21 @@ describe("an organization's Discord servers", () => {
 			),
 		20_000,
 	)
+
+	it("are logged by kind and status when Discord does not list them", () => {
+		const logged: Array<unknown> = []
+		const logger = Logger.make(({ message, cause }) => void logged.push([message, Cause.pretty(cause)]))
+		return runScoped(
+			Effect.gen(function* () {
+				const { connect } = yield* makeWorld
+				guildListFailures.push(400)
+				yield* connect(OWN)
+				const text = JSON.stringify(logged)
+				expect(text).toContain(`"error":"DiscordApiError","status":400`)
+				expect(text).not.toContain(REFUSAL_TEXT)
+			}).pipe(Effect.provide(Logger.layer([logger]))),
+		)
+	})
 
 	it("need Discord connected again once it refuses the account's token", () =>
 		runScoped(

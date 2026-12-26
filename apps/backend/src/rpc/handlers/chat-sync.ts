@@ -185,10 +185,12 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 			if (Option.isNone(integration) || integration.value.status !== "active") {
 				return yield* notConnected
 			}
-			const unavailable = (cause: unknown) =>
-				Effect.logWarning("Discord did not list an account's servers", { cause: String(cause) }).pipe(
-					Effect.andThen(new ChatSyncProviderUnavailableError({ provider })),
-				)
+			// Logged by its kind and status: a refusal's message is Discord's own text.
+			const unavailable = (error: { readonly _tag: string; readonly status?: number | undefined }) =>
+				Effect.logWarning("Discord did not list an account's servers", {
+					error: error._tag,
+					status: error.status,
+				}).pipe(Effect.andThen(new ChatSyncProviderUnavailableError({ provider })))
 			const guilds = yield* integrationTokens.getValidToken(integration.value.id).pipe(
 				Effect.flatMap(({ accessToken }) => managedGuilds(accessToken)),
 				Effect.provideService(Discord.DiscordApiClient, discordApi),
