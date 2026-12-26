@@ -45,6 +45,7 @@ import {
 import { Discord } from "@hazel/integrations"
 import { Effect, Option, Schema } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
+import { ChannelMemberPolicy } from "../../policies/channel-member-policy"
 import { IntegrationConnectionPolicy } from "../../policies/integration-connection-policy"
 import { indexedLinkOwner, indexedLinkOwners } from "../../services/chat-sync/chat-sync-index"
 import { indexChatSync, publishChatSyncLinks, threadLinksUnder } from "../../services/chat-sync/chat-sync-org"
@@ -96,6 +97,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 		const channelRepo = yield* ChannelRepo
 		const channelMemberRepo = yield* ChannelMemberRepo
 		const organizationMemberRepo = yield* OrganizationMemberRepo
+		const channelMemberPolicy = yield* ChannelMemberPolicy
 		const integrationTokens = yield* IntegrationTokenService
 		const discordApi = yield* Discord.DiscordApiClient
 
@@ -389,6 +391,9 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 										channelId: payload.hazelChannelId,
 									})
 								}
+
+								// Linked by who may add people: for a direct message, someone in it.
+								yield* channelMemberPolicy.canCreate(channel.value.id)
 
 								const existingHazel = yield* channelLinkRepo.findByHazelChannel(
 									payload.syncConnectionId,
