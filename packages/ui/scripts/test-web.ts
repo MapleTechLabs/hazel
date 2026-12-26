@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { chromium, type Page } from "playwright"
+import { chromium, type BrowserContext, type Page } from "playwright"
 import { createServer } from "vite"
 import { galleryConfig } from "../src/gallery/vite.config.ts"
 import { expectedCases, checkMatrix } from "./fixture-matrix.ts"
@@ -53,6 +53,36 @@ const unnamedControls = (page: Page, id: string) =>
 			.map((node) => node.localName + " " + (node.getAttribute("data-ts-part") ?? "unnamed"))
 	}, id)
 
+/** The gallery drawn and still: transitions finish before a shot. */
+const settle = async (page: Page) => {
+	await page.waitForSelector("html[data-ready]", { timeout: 120_000 })
+	await page.addStyleTag({
+		content: "*, *::before, *::after { transition: none !important; }",
+	})
+}
+
+/**
+ * The shot of a case larger than the window, on a page of its own. Chromium captures it beyond the
+ * viewport, which puts the scrolled tracks on its page back to their start: on the shared page an open
+ * viewer would then show its first picture in its own shot.
+ */
+const shootAlone = async (
+	context: BrowserContext,
+	gallery: string,
+	c: { readonly id: string; readonly tag: string },
+	onError: (message: string) => void,
+) => {
+	const page = await context.newPage()
+	page.on("pageerror", (error) => onError(error.message))
+	try {
+		await page.goto(`${gallery}&tags=${c.tag}`)
+		await settle(page)
+		return await page.locator(`[data-case="${c.id}"]`).screenshot({ animations: "disabled" })
+	} finally {
+		await page.close()
+	}
+}
+
 const main = async () => {
 	const expected = expectedCases(lane, tagsArg)
 	const server = await createServer(galleryConfig())
@@ -66,13 +96,9 @@ const main = async () => {
 	try {
 		for (const run of runs) {
 			const name = `${run.theme}-${run.sizeClass}`
-			const context = await browser.newContext({
-				viewport: {
-					width: run.sizeClass === "compact" ? 402 : 820,
-					height: run.sizeClass === "compact" ? 874 : 1180,
-				},
-				deviceScaleFactor: 2,
-			})
+			const viewport =
+				run.sizeClass === "compact" ? { width: 402, height: 874 } : { width: 820, height: 1180 }
+			const context = await browser.newContext({ viewport, deviceScaleFactor: 2 })
 			const page = await context.newPage()
 			const errors: Array<string> = []
 			// The dev server catches ResizeObserver delivery errors before Playwright's
@@ -90,10 +116,7 @@ const main = async () => {
 			})
 			page.on("pageerror", (error) => errors.push(error.message))
 			await page.goto(`${base}primitives.html?capture=1&theme=${run.theme}${query ? `&${query}` : ""}`)
-			await page.waitForSelector("html[data-ready]", { timeout: 120_000 })
-			await page.addStyleTag({
-				content: "*, *::before, *::after { transition: none !important; }",
-			})
+			await settle(page)
 			const outcomes = await page.evaluate(() => window.__hazelCases ?? [])
 			const dir = resolve(shotsDir, name)
 			mkdirSync(dir, { recursive: true })
@@ -183,7 +206,16 @@ const main = async () => {
 						await live.close()
 					}
 				} else {
-					shot = await frame.screenshot({ animations: "disabled" })
+					const box = await frame.boundingBox()
+					const fits = box !== null && box.width <= viewport.width && box.height <= viewport.height
+					shot = fits
+						? await frame.screenshot({ animations: "disabled" })
+						: await shootAlone(
+								context,
+								`${base}primitives.html?capture=1&theme=${run.theme}`,
+								c,
+								(message) => errors.push(message),
+							)
 				}
 				writeFileSync(resolve(dir, webShotName(c.id)), shot)
 				const detail = "drawn"
