@@ -130,9 +130,11 @@ export const shortcutRecorderExtension = webExtension(
 			if (recording) {
 				const dot = partSpan(document, "dot")
 				applyWebStyle(dot, hazelAppStyles.shortcutRecorderDot)
+				// What the ping pins to.
+				dot.classList.add("relative")
 				const ping = partSpan(document, "dotPing")
 				applyWebStyle(ping, hazelAppStyles.shortcutRecorderDotPing)
-				ping.classList.add("motion-reduce:hidden")
+				ping.classList.add("animate-ping", "motion-reduce:hidden")
 				const core = partSpan(document, "dotCore")
 				applyWebStyle(core, hazelAppStyles.shortcutRecorderDotCore)
 				dot.append(ping, core)

@@ -256,6 +256,10 @@ export const hazelAppStyles = hazelApp.createStyles({
 		hover: { background: t.color["field-hover"] },
 		focusWithin: { background: t.color["field-hover"] },
 	},
+	gifSearchIcon: {
+		shrink: 0,
+		size: t.space[4],
+	},
 	gifSearchInput: {
 		grow: 1,
 		minWidth: t.space[0],

@@ -49,9 +49,18 @@ export const htmlRenderExtension = webExtension(HtmlRender, (container, initial,
 	const fullscreen = initial.mode === "fullscreen"
 	const root = partEl("div", "root")
 	root.toggleAttribute("data-open", fullscreen)
-	if (!fullscreen) root.style.marginLeft = `calc(${CONTENT_INSET} - 0.5rem)`
+	if (fullscreen) root.style.height = "75dvh"
+	else {
+		// The page keeps 8px around its content (`BASE_CSS`, `@hazel/domain/html-render`): the frame is that
+		// much wider on each side, so the content lines up with the message's text.
+		root.style.marginLeft = `calc(${CONTENT_INSET} - 0.5rem)`
+		root.style.marginRight = "-0.5rem"
+	}
 	const viewport = partEl("div", "viewport")
 	applyWebStyle(viewport, hazelAppStyles.htmlRenderViewport)
+	// What the status pins to.
+	viewport.classList.add("relative")
+	if (fullscreen) viewport.style.height = "100%"
 	const status = partEl("div", "status")
 	const controls = partEl("div", "controls")
 	applyWebStyle(controls, hazelAppStyles.htmlRenderControls)
@@ -77,10 +86,10 @@ export const htmlRenderExtension = webExtension(HtmlRender, (container, initial,
 		const { fitted, isTall, shown } = heights()
 		if (!fullscreen) {
 			viewport.style.height = `${shown}px`
-			viewport.className = isTall && !isExpanded ? "mask-b-from-[calc(100%-4rem)]" : ""
+			viewport.classList.toggle("mask-b-from-[calc(100%-4rem)]", isTall && !isExpanded)
 		}
 		if (frame !== null) {
-			if (!fullscreen) frame.style.height = `${fitted}px`
+			frame.style.height = fullscreen ? "100%" : `${fitted}px`
 			frame.style.colorScheme = isLoaded ? readDocumentTheme().appearance : ""
 			frame.style.visibility = isLoaded ? "" : "hidden"
 		}
