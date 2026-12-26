@@ -28,7 +28,8 @@ export const fetchKlipy = (
 	const url = `${KLIPY_BASE_URL}/${apiKey.value}${path}${queryString ? `?${queryString}` : ""}`
 
 	return Effect.gen(function* () {
-		const response = yield* httpClient.get(url)
+		// In this request's scope: an answer that is not read is closed with it.
+		const response = yield* HttpClient.withScope(httpClient).get(url)
 		if (response.status >= 400) {
 			return yield* new KlipyApiError({ message: `Klipy API error: ${response.status}` })
 		}

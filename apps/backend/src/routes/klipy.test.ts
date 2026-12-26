@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { fetchKlipy } from "./klipy.http"
 
 /** One request through the real client over `fetch`, with its result and every span's fields. */
-const request = async (fetch: () => Promise<Response>) => {
+const request = async (fetch: (init?: RequestInit) => Promise<Response>) => {
 	const urls: Array<string> = []
 	const spans: Array<Tracer.NativeSpan> = []
 	const tracer = Tracer.make({
@@ -21,9 +21,9 @@ const request = async (fetch: () => Promise<Response>) => {
 			Layer.mergeAll(
 				FetchHttpClient.layer,
 				Layer.succeed(Tracer.Tracer, tracer),
-				Layer.succeed(FetchHttpClient.Fetch, ((input: RequestInfo | URL) => {
+				Layer.succeed(FetchHttpClient.Fetch, ((input: RequestInfo | URL, init?: RequestInit) => {
 					urls.push(String(input))
-					return fetch()
+					return fetch(init)
 				}) as typeof globalThis.fetch),
 			),
 		),
@@ -67,5 +67,16 @@ describe("Klipy requests", () => {
 		const { exit, recorded } = await request(fetch)
 		expect(messageOf(exit)).toBe(message)
 		expect(recorded + JSON.stringify(exit)).not.toContain("the-key")
+	})
+
+	it("closes a refusal without reading it", async () => {
+		let signal: AbortSignal | null | undefined
+		const { exit } = await request(async (init) => {
+			signal = init?.signal
+			// Never ends: reading it would wait for ever.
+			return new Response(new ReadableStream(), { status: 503 })
+		})
+		expect(messageOf(exit)).toBe("Klipy API error: 503")
+		expect(signal?.aborted).toBe(true)
 	})
 })
