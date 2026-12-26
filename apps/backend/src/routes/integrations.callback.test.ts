@@ -105,8 +105,11 @@ const providers = new Map<string, (request: Request) => Promise<object>>([
 	["https://api.github.com/app", async () => ({ id: 7, name: "Hazel" })],
 ])
 
+/** Runs whenever a provider is asked. */
+let onAsked: () => Promise<void> = async () => {}
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 	const request = new Request(input, init)
+	await onAsked()
 	const answer = providers.get(request.url.split("?")[0] ?? "")
 	if (answer !== undefined) return Response.json(await answer(request))
 	const installation = /^https:\/\/api\.github\.com\/app\/installations\/(\d+)(\/access_tokens)?$/.exec(
@@ -124,6 +127,7 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 	})
 })
 beforeEach(() => {
+	onAsked = async () => {}
 	installations.clear()
 	exchanged.length = 0
 })
@@ -569,6 +573,31 @@ describe("coming back from a provider", () => {
 				expect(yield* back(owner.state)).toMatchObject({ outcome: "success" })
 			}),
 		))
+
+	it.each(["linear", "github"] as const)(
+		"saves the organization's connection with the role the person has by then: %s",
+		(provider) =>
+			run(
+				Effect.gen(function* () {
+					const world = yield* makeWorld()
+					const { acme } = world
+					installations.set("42", new Date())
+					const code: Record<string, string> =
+						provider === "github" ? { installation_id: "42" } : { code: "code" }
+					const { state } = yield* world.start(acme.member, acme, provider)
+					onAsked = () => Effect.runPromise(acme.setRole(acme.member, "member").pipe(Effect.orDie))
+					expect(
+						yield* world.comeBack(provider, { ...code, state }, { session: acme.member }),
+					).toMatchObject({ page: settingsOf("acme", provider), outcome: "not_allowed" })
+					expect([acme.connections(), acme.tokens()]).toEqual([[], []])
+					acme.object.storage.db
+						.prepare(`UPDATE _outbox SET next_at = 0 WHERE status = 'pending'`)
+						.run()
+					yield* acme.object.alarm
+					expect(yield* world.index("42")).toBeUndefined()
+				}),
+			),
+	)
 
 	it("says so when the person declines at the provider", () =>
 		run(

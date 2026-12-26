@@ -21,6 +21,7 @@ import { CurrentObject } from "../../../lib/current-object"
 import { defineCall } from "../calls"
 import { DirectoryEffects } from "../effects/directory-effects"
 import { enqueueEffect } from "../effects/registry"
+import { isOrgAdmin } from "./api-v1"
 import { changingInstallations, installationIdOf } from "./installation-index"
 
 /** The organization of the `OrgObject` a call runs in. */
@@ -49,9 +50,16 @@ export class IntegrationConnectFailedError extends Schema.TaggedError<
 	IntegrationConnectFailedError,
 	{ readonly brand: unique symbol }
 >()("IntegrationConnectFailedError", {
-	stage: Schema.Literals(["db_error", "encryption_error", "installation_in_use"]),
+	stage: Schema.Literals(["db_error", "encryption_error", "installation_in_use", "not_allowed"]),
 	message: Schema.String,
 }) {}
+
+/**
+ * Whether a connection is a member's own; any other is the organization's, its admins' and owners' to
+ * make and remove. A GitHub App installation is the organization's at either level.
+ */
+export const isPersonalConnection = (provider: Provider, level: IntegrationConnection.ConnectionLevel) =>
+	level === "user" && provider !== "github"
 
 const Level = Schema.Struct({
 	provider: Provider,
@@ -221,6 +229,16 @@ export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(func
 
 	const save = db.transaction(
 		Effect.gen(function* () {
+			if (!isPersonalConnection(payload.provider, insert.level)) {
+				const isAdmin = yield* isOrgAdmin({ userId: payload.connectedBy }).pipe(
+					Effect.catchTag("DatabaseError", failed("db_error")),
+				)
+				if (!isAdmin) {
+					return yield* failed("not_allowed")({
+						message: "Only admins and owners can connect this for the organization",
+					})
+				}
+			}
 			const previous = yield* findConnection(organizationId, payload).pipe(
 				Effect.catchTag("DatabaseError", failed("db_error")),
 			)
