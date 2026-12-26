@@ -97,5 +97,6 @@ if (import.meta.main) {
 			},
 		),
 	)
-	if (gaps.length > 0) throw new Error(gaps.join("\n"))
+	if (gaps.length > 0)
+		throw new Error(gaps.map((gap) => (typeof gap === "string" ? gap : JSON.stringify(gap))).join("\n"))
 }
