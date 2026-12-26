@@ -15,6 +15,7 @@ import {
 import { Discord, GitHub, Slack } from "@hazel/integrations"
 import { Config, Effect, Option, Predicate, Redacted } from "effect"
 import { HazelApi } from "../api"
+import { isTokenRefused, isUnavailable, managedGuilds } from "../services/chat-sync/providers/discord/guilds"
 import { Directory } from "../services/directory"
 import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
@@ -337,45 +338,78 @@ const handleGetGitHubRepositories = Effect.fn("integration-resources.getGitHubRe
 	})
 })
 
+/** A Discord failure; `reason` tells one that can be tried again from a refusal. */
+const discordFailure = (
+	url: string,
+	error: { readonly _tag: string; readonly message: string; readonly status?: number | undefined },
+) =>
+	isUnavailable(error)
+		? new IntegrationResourceError({
+				url,
+				message: error.message,
+				provider: "discord",
+				reason: "Unavailable",
+			})
+		: new IntegrationResourceError({ url, message: error.message, provider: "discord" })
+
+/** The Discord servers the org can sync: those its connected account manages. */
+const discordGuildsOf = Effect.fn("IntegrationResources.discordGuildsOf")(function* (
+	orgId: OrganizationId,
+	url: string,
+) {
+	const notConnected = new IntegrationNotConnectedForPreviewError({ provider: "discord" })
+	yield* requireMember(orgId)
+	const token = yield* callObject(IntegrationAccessTokenCall, orgTarget(orgId), {
+		provider: "discord",
+	}).pipe(
+		Effect.catchTags({
+			IntegrationTokenUnavailableError: (error) =>
+				error.transient === true ? discordFailure(url, error) : notConnected,
+			ObjectCallError: (error) =>
+				Effect.fail(
+					InternalServerError.withCause({
+						message: "The organization is unavailable",
+						cause: error,
+					}),
+				),
+		}),
+	)
+	if (token === null) return yield* notConnected
+	return yield* managedGuilds(token.accessToken).pipe(
+		Effect.mapError((error) => (isTokenRefused(error) ? notConnected : discordFailure(url, error))),
+	)
+})
+
 const handleGetDiscordGuilds = Effect.fn("integration-resources.getDiscordGuilds")(function* (path: {
 	orgId: OrganizationId
 }) {
-	const { orgId } = path
-	const accessToken = yield* requireToken(orgId, "discord")
-
-	const discordApiClient = yield* Discord.DiscordApiClient
-	const guilds = yield* discordApiClient.listGuilds(accessToken).pipe(
-		Effect.mapError(
-			(error) =>
-				new IntegrationResourceError({
-					url: "discord://guilds",
-					message: error.message,
-					provider: "discord",
-				}),
-		),
-	)
-
-	return new DiscordGuildsResponse({ guilds })
+	const guilds = yield* discordGuildsOf(path.orgId, "discord://guilds")
+	return new DiscordGuildsResponse({
+		guilds: guilds.map(({ id, name, icon, owner }) => ({ id, name, icon, owner })),
+	})
 })
 
 const handleGetDiscordGuildChannels = Effect.fn("integration-resources.getDiscordGuildChannels")(
 	function* (path: { orgId: OrganizationId; guildId: string }) {
 		const { orgId, guildId } = path
-		// Only for an org with an active Discord connection.
-		yield* requireToken(orgId, "discord")
+		const url = `discord://guilds/${guildId}/channels`
+
+		// The bot reads the channels of a server the org's Discord account manages.
+		const guilds = yield* discordGuildsOf(orgId, url)
+		if (!guilds.some((guild) => guild.id === guildId)) {
+			return yield* new IntegrationResourceError({
+				url,
+				message: "The connected Discord account does not manage this server",
+				provider: "discord",
+				reason: "NotManaged",
+			})
+		}
 
 		const botToken = yield* Config.Redacted("DISCORD_BOT_TOKEN")
 		const discordApiClient = yield* Discord.DiscordApiClient
-		const channels = yield* discordApiClient.listGuildChannels(guildId, Redacted.value(botToken)).pipe(
-			Effect.mapError(
-				(error) =>
-					new IntegrationResourceError({
-						url: `discord://guilds/${guildId}/channels`,
-						message: error.message,
-						provider: "discord",
-					}),
-			),
-		)
+		const channels = yield* discordApiClient
+			.listGuildChannels(guildId, Redacted.value(botToken))
+			.pipe(Effect.mapError((error) => discordFailure(url, error)))
 
 		return new DiscordGuildChannelsResponse({
 			channels: channels.map((c) => ({

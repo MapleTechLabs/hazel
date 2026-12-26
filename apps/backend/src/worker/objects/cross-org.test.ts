@@ -11,6 +11,11 @@ import { Cause, Context, Effect, Exit, Option, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
 import { requireMember } from "../../routes/integration-resources.http"
+import {
+	connectDiscordAccount,
+	ownedGuild,
+	stubDiscordApi,
+} from "../../services/chat-sync/providers/discord/testing-api"
 import { Directory } from "../../services/directory"
 import { directoryReceivers } from "./effects/directory-effects"
 import { CurrentEffectSender, type EffectSender } from "./effects/registry"
@@ -265,6 +270,9 @@ describe("cross-org channel isolation", () => {
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
+				stubDiscordApi()
+				const guild = ownedGuild("111111111111111111")
+				yield* connectDiscordAccount(world.objects, world.b.id, world.b.owner, [guild])
 				const connection = (yield* ok(
 					yield* call(
 						world.b.object,
@@ -273,7 +281,7 @@ describe("cross-org channel isolation", () => {
 						{
 							organizationId: world.b.id,
 							provider: "discord",
-							externalWorkspaceId: "111111111111111111",
+							externalWorkspaceId: guild.id,
 							externalWorkspaceName: "Guild",
 						},
 						world.b.owner,

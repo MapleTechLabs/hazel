@@ -28,6 +28,8 @@ import {
 	ChatSyncChannelLinkResponse,
 	ChatSyncConnectionExistsError,
 	ChatSyncIntegrationNotConnectedError,
+	ChatSyncProviderUnavailableError,
+	ChatSyncWorkspaceNotManagedError,
 	ChatSyncConnectionListResponse,
 	ChatSyncConnectionNotFoundError,
 	ChatSyncConnectionResponse,
@@ -40,6 +42,7 @@ import {
 	EMAIL_CHAT_SYNC_PROVIDER,
 	type EmailMailboxSettings,
 } from "@hazel/domain/rpc"
+import { Discord } from "@hazel/integrations"
 import { Effect, Option, Schema } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { IntegrationConnectionPolicy } from "../../policies/integration-connection-policy"
@@ -54,8 +57,10 @@ import { normalizeChannelLinkSettings } from "../../services/chat-sync/chat-sync
 import { isChatSyncProviderId } from "../../services/chat-sync/provider"
 import { chatSyncProviders } from "../../services/chat-sync/providers"
 import { emailSettingsOf } from "../../services/chat-sync/providers/email/client"
+import { isTokenRefused, managedGuilds } from "../../services/chat-sync/providers/discord/guilds"
 import { newMailboxId } from "../../services/chat-sync/providers/email/definition"
 import { EmailDomainsConfig, inboundAddressOf } from "../../services/email/config"
+import { IntegrationTokenService } from "../../services/integration-token-service"
 import { BotGatewayEffects } from "../../worker/objects/effects/bot-gateway-effects"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
 import { syncChannelAccess } from "../../worker/objects/org/channel-access"
@@ -86,6 +91,8 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 		const channelRepo = yield* ChannelRepo
 		const channelMemberRepo = yield* ChannelMemberRepo
 		const organizationMemberRepo = yield* OrganizationMemberRepo
+		const integrationTokens = yield* IntegrationTokenService
+		const discordApi = yield* Discord.DiscordApiClient
 
 		const addMember = (channelId: ChannelId, userId: UserId) =>
 			channelMemberRepo.insert({
@@ -160,10 +167,62 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 			return link!
 		})
 
+		/**
+		 * Requires that the org can sync a provider's workspace, asked before a transaction: a Discord
+		 * server is one the org's connected Discord account manages, which Discord says. The other
+		 * providers' workspaces are checked where they are saved.
+		 */
+		const requireSyncable = Effect.fn("ChatSyncRpc.requireSyncable")(function* (workspace: {
+			readonly organizationId: OrganizationId
+			readonly provider: string
+			readonly externalWorkspaceId: string
+		}) {
+			const { organizationId, provider, externalWorkspaceId } = workspace
+			yield* integrationConnectionPolicy.canInsert(organizationId)
+			if (provider !== "discord") return
+			const notConnected = new ChatSyncIntegrationNotConnectedError({ organizationId, provider })
+			const integration = yield* integrationConnectionRepo.findOrgConnection(organizationId, "discord")
+			if (Option.isNone(integration) || integration.value.status !== "active") {
+				return yield* notConnected
+			}
+			const unavailable = (cause: unknown) =>
+				Effect.logWarning("Discord did not list an account's servers", { cause: String(cause) }).pipe(
+					Effect.andThen(new ChatSyncProviderUnavailableError({ provider })),
+				)
+			const guilds = yield* integrationTokens.getValidToken(integration.value.id).pipe(
+				Effect.flatMap(({ accessToken }) => managedGuilds(accessToken)),
+				Effect.provideService(Discord.DiscordApiClient, discordApi),
+				Effect.catchTags({
+					// No usable token: the org has to connect Discord again.
+					TokenNotFoundError: () => notConnected,
+					ConnectionNotFoundError: () => notConnected,
+					IntegrationEncryptionError: () => notConnected,
+					KeyVersionNotFoundError: () => notConnected,
+					TokenRefreshError: (error) =>
+						error.transient === true ? unavailable(error) : notConnected,
+					DiscordApiError: (error) => (isTokenRefused(error) ? notConnected : unavailable(error)),
+					HttpClientError: unavailable,
+					TimeoutError: unavailable,
+				}),
+			)
+			if (!guilds.some((guild) => guild.id === externalWorkspaceId)) {
+				return yield* new ChatSyncWorkspaceNotManagedError({ provider, externalWorkspaceId })
+			}
+		})
+
+		/** `requireSyncable` for a saved connection's workspace; one that is gone passes. */
+		const requireSyncableConnection = Effect.fn("ChatSyncRpc.requireSyncableConnection")(function* (
+			syncConnectionId: SyncConnectionId,
+		) {
+			const connection = yield* connectionRepo.findById(syncConnectionId)
+			if (Option.isSome(connection)) yield* requireSyncable(connection.value)
+		})
+
 		return {
 			"chatSync.connection.create": (payload) =>
-				db
-					.transaction(
+				Effect.gen(function* () {
+					yield* requireSyncable(payload)
+					return yield* db.transaction(
 						Effect.gen(function* () {
 							yield* integrationConnectionPolicy.canInsert(payload.organizationId)
 							const currentUser = yield* CurrentUser.Context
@@ -240,7 +299,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 							})
 						}),
 					)
-					.pipe(withRemapDbErrors("ChatSyncConnection", "create")),
+				}).pipe(withRemapDbErrors("ChatSyncConnection", "create")),
 
 			"chatSync.connection.list": ({ organizationId }) =>
 				Effect.gen(function* () {
@@ -284,106 +343,114 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 					.pipe(withRemapDbErrors("ChatSyncConnection", "delete")),
 
 			"chatSync.channelLink.create": (payload) =>
-				db
-					.transaction(
-						Effect.gen(function* () {
-							const connectionOption = yield* connectionRepo.findById(payload.syncConnectionId)
-							if (Option.isNone(connectionOption)) {
-								return yield* new ChatSyncConnectionNotFoundError({
-									syncConnectionId: payload.syncConnectionId,
-								})
-							}
-							const connection = connectionOption.value
-							yield* integrationConnectionPolicy.canInsert(connection.organizationId)
-							// A mailbox has its one link, made with it (`chatSync.email.create`).
-							if (connection.provider === EMAIL_CHAT_SYNC_PROVIDER) {
-								return yield* new ChatSyncConnectionNotFoundError({
-									syncConnectionId: payload.syncConnectionId,
-								})
-							}
+				requireSyncableConnection(payload.syncConnectionId).pipe(
+					Effect.andThen(
+						db.transaction(
+							Effect.gen(function* () {
+								const connectionOption = yield* connectionRepo.findById(
+									payload.syncConnectionId,
+								)
+								if (Option.isNone(connectionOption)) {
+									return yield* new ChatSyncConnectionNotFoundError({
+										syncConnectionId: payload.syncConnectionId,
+									})
+								}
+								const connection = connectionOption.value
+								yield* integrationConnectionPolicy.canInsert(connection.organizationId)
+								// A mailbox has its one link, made with it (`chatSync.email.create`).
+								if (connection.provider === EMAIL_CHAT_SYNC_PROVIDER) {
+									return yield* new ChatSyncConnectionNotFoundError({
+										syncConnectionId: payload.syncConnectionId,
+									})
+								}
 
-							// Only a live channel of the connection's own org (this OrgObject's), not a thread:
-							// a thread syncs through its channel's link.
-							const channel = yield* db.first(
-								SQLite.from(schema.channelsTable)
-									.select("id", "type")
-									.where(($) => [
-										$.id.eq(payload.hazelChannelId),
-										$.organizationId.eq(connection.organizationId),
-										$.deletedAt.isNull(),
-									])
-									.limit(1),
-							)
-							if (Option.isNone(channel) || channel.value.type === "thread") {
-								return yield* new ChannelNotFoundError({ channelId: payload.hazelChannelId })
-							}
+								// Only a live channel of the connection's own org (this OrgObject's), not a thread:
+								// a thread syncs through its channel's link.
+								const channel = yield* db.first(
+									SQLite.from(schema.channelsTable)
+										.select("id", "type")
+										.where(($) => [
+											$.id.eq(payload.hazelChannelId),
+											$.organizationId.eq(connection.organizationId),
+											$.deletedAt.isNull(),
+										])
+										.limit(1),
+								)
+								if (Option.isNone(channel) || channel.value.type === "thread") {
+									return yield* new ChannelNotFoundError({
+										channelId: payload.hazelChannelId,
+									})
+								}
 
-							const existingHazel = yield* channelLinkRepo.findByHazelChannel(
-								payload.syncConnectionId,
-								payload.hazelChannelId,
-							)
-							if (Option.isSome(existingHazel)) {
-								return yield* new ChatSyncChannelLinkExistsError({
-									syncConnectionId: payload.syncConnectionId,
+								const existingHazel = yield* channelLinkRepo.findByHazelChannel(
+									payload.syncConnectionId,
+									payload.hazelChannelId,
+								)
+								if (Option.isSome(existingHazel)) {
+									return yield* new ChatSyncChannelLinkExistsError({
+										syncConnectionId: payload.syncConnectionId,
+										hazelChannelId: payload.hazelChannelId,
+										externalChannelId: payload.externalChannelId,
+									})
+								}
+
+								const existingExternal = yield* channelLinkRepo.findByExternalChannel(
+									payload.syncConnectionId,
+									payload.externalChannelId,
+								)
+								// Another org syncs that channel already (first link wins): one install can
+								// serve several orgs, and none may take another's channel.
+								const owner = yield* indexedLinkOwner(
+									connection.provider,
+									connection.externalWorkspaceId,
+									payload.externalChannelId,
+								)
+								if (
+									Option.isSome(existingExternal) ||
+									(Option.isSome(owner) && owner.value !== connection.organizationId)
+								) {
+									return yield* new ChatSyncChannelLinkExistsError({
+										syncConnectionId: payload.syncConnectionId,
+										hazelChannelId: payload.hazelChannelId,
+										externalChannelId: payload.externalChannelId,
+									})
+								}
+
+								const link = yield* insertLink(connection, {
 									hazelChannelId: payload.hazelChannelId,
 									externalChannelId: payload.externalChannelId,
+									externalChannelName: payload.externalChannelName ?? null,
+									direction: payload.direction ?? "both",
+									settings: payload.settings,
+									history: {
+										remaining: Math.min(
+											payload.historyLimit ?? 0,
+											isChatSyncProviderId(connection.provider)
+												? chatSyncProviders[connection.provider].history.maxMessages
+												: 0,
+										),
+										since: null,
+									},
 								})
-							}
 
-							const existingExternal = yield* channelLinkRepo.findByExternalChannel(
-								payload.syncConnectionId,
-								payload.externalChannelId,
-							)
-							// Another org syncs that channel already (first link wins): one install can
-							// serve several orgs, and none may take another's channel.
-							const owner = yield* indexedLinkOwner(
-								connection.provider,
-								connection.externalWorkspaceId,
-								payload.externalChannelId,
-							)
-							if (
-								Option.isSome(existingExternal) ||
-								(Option.isSome(owner) && owner.value !== connection.organizationId)
-							) {
-								return yield* new ChatSyncChannelLinkExistsError({
-									syncConnectionId: payload.syncConnectionId,
-									hazelChannelId: payload.hazelChannelId,
-									externalChannelId: payload.externalChannelId,
+								const brandedLink = {
+									...link,
+									externalChannelId: link.externalChannelId as ExternalChannelId,
+								}
+								const txid = yield* generateTransactionId()
+								return new ChatSyncChannelLinkResponse({
+									data: brandedLink,
+									transactionId: txid,
 								})
-							}
-
-							const link = yield* insertLink(connection, {
-								hazelChannelId: payload.hazelChannelId,
-								externalChannelId: payload.externalChannelId,
-								externalChannelName: payload.externalChannelName ?? null,
-								direction: payload.direction ?? "both",
-								settings: payload.settings,
-								history: {
-									remaining: Math.min(
-										payload.historyLimit ?? 0,
-										isChatSyncProviderId(connection.provider)
-											? chatSyncProviders[connection.provider].history.maxMessages
-											: 0,
-									),
-									since: null,
-								},
-							})
-
-							const brandedLink = {
-								...link,
-								externalChannelId: link.externalChannelId as ExternalChannelId,
-							}
-							const txid = yield* generateTransactionId()
-							return new ChatSyncChannelLinkResponse({
-								data: brandedLink,
-								transactionId: txid,
-							})
-						}),
-					)
-					.pipe(withRemapDbErrors("ChatSyncChannelLink", "create")),
+							}),
+						),
+					),
+					withRemapDbErrors("ChatSyncChannelLink", "create"),
+				),
 
 			"chatSync.migrate": (payload) =>
 				Effect.gen(function* () {
+					yield* requireSyncableConnection(payload.syncConnectionId)
 					// Who syncs each channel already, read from the directory before the transaction:
 					// a D1 round trip per channel would hold the org's transaction open meanwhile.
 					const preview = yield* connectionRepo.findById(payload.syncConnectionId)

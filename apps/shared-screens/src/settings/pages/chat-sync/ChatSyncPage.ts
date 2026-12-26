@@ -33,6 +33,7 @@ import {
 	PROVIDER_ORDER,
 	PROVIDERS,
 	ResourceFailure,
+	providerFailureCopy,
 	resourceFailureCopy,
 	STATUS,
 	supportAddressError,
@@ -524,18 +525,15 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 		FailedCreateConnection: ($, { reason }) => {
 			const add = $.model.add
 			if (add === null) return $.model
-			const { name, copy } = PROVIDERS[add.provider]
+			const { copy } = PROVIDERS[add.provider]
 			return $.evolve({ add: () => ({ ...add, submitting: false }) }).run(
 				showToast(
 					errorToast(
 						toFailureMessage(reason, {
+							...providerFailureCopy(add.provider),
 							AlreadyExists: {
 								title: "Connection already exists",
 								description: copy.alreadyConnected,
-							},
-							NotConnected: {
-								title: `${name} not connected`,
-								description: copy.createNotConnected,
 							},
 						}),
 					),
