@@ -184,6 +184,8 @@ export class IntegrationResourceError extends Schema.TaggedError<
 	url: Schema.String,
 	message: Schema.String,
 	provider: IntegrationProvider,
+	/** Why, when known: no answer from the provider, or a workspace the connected account does not manage. */
+	reason: Schema.optional(Schema.Literals(["Unavailable", "NotManaged"])),
 }) {}
 
 // API Group for integration resources

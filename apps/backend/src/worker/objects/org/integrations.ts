@@ -37,7 +37,12 @@ type Connection = IntegrationConnection.Type
 export class IntegrationTokenUnavailableError extends Schema.TaggedError<
 	IntegrationTokenUnavailableError,
 	{ readonly brand: unique symbol }
->()("IntegrationTokenUnavailableError", { provider: Provider, message: Schema.String }) {}
+>()("IntegrationTokenUnavailableError", {
+	provider: Provider,
+	message: Schema.String,
+	/** The provider did not answer the refresh: a later call can succeed without a reconnect. */
+	transient: Schema.optional(Schema.Boolean),
+}) {}
 
 /** Saving a connection failed; `stage` names the step (the OAuth callback's error code). */
 export class IntegrationConnectFailedError extends Schema.TaggedError<
@@ -165,14 +170,15 @@ export const integrationAccessToken = Effect.fn("OrgObject.integrationAccessToke
 		userId: null,
 	})
 	if (Option.isNone(connection) || connection.value.status !== "active") return null
-	const unavailable = (message: string) =>
-		Effect.fail(new IntegrationTokenUnavailableError({ provider: payload.provider, message }))
+	const unavailable = (message: string, transient = false) =>
+		Effect.fail(new IntegrationTokenUnavailableError({ provider: payload.provider, message, transient }))
 	return yield* tokens.getValidToken(connection.value.id).pipe(
 		Effect.map((token) => ({ ...token, connection: connection.value })),
 		Effect.catchTags({
 			TokenNotFoundError: () => Effect.succeed(null),
 			ConnectionNotFoundError: () => Effect.succeed(null),
-			TokenRefreshError: () => unavailable(`Failed to refresh ${payload.provider} token`),
+			TokenRefreshError: (error) =>
+				unavailable(`Failed to refresh ${payload.provider} token`, error.transient),
 			IntegrationEncryptionError: () => unavailable(`Failed to decrypt ${payload.provider} token`),
 			KeyVersionNotFoundError: () => unavailable(`Encryption key version not found`),
 			DatabaseError: () => unavailable("Database error while reading the token"),

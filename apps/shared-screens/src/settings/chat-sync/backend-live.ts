@@ -10,7 +10,7 @@ import { IntegrationResourceError } from "@hazel/domain/http"
 import type { ChatSyncChannelLink, ChatSyncConnection } from "@hazel/domain/models"
 import { EMAIL_CHAT_SYNC_PROVIDER, EmailMailboxMetadata, EmailMailboxSettings } from "@hazel/domain/rpc"
 import type { OrganizationId } from "@hazel/schema"
-import { Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Effect, Layer, Match, Option, Predicate, Schema } from "effect"
 import { AppRequest, AppRequests } from "../../app/requests"
 import { ChatMigrationBackend, type ListFailure, type OAuthReturn } from "../../chat/migration/backend"
 import type { Problem } from "../../chat/migration/model"
@@ -24,7 +24,9 @@ import {
 	type EmailInbox,
 	type ExternalChannel,
 	isChatSyncProvider,
+	providerFailureCopy,
 	PROVIDERS,
+	resourceFailureCopy,
 	SyncDirection,
 	WebhookPermission,
 	type Workspace,
@@ -168,6 +170,23 @@ const fetchChannels = (
 				),
 			)
 
+type ProviderFailure = "NotConnected" | "NotManaged" | "ProviderUnavailable"
+
+const resourceFailureOf = (error: IntegrationResourceError) =>
+	Match.value(error.reason).pipe(
+		Match.when("Unavailable", () => "ProviderUnavailable" as const),
+		Match.when("NotManaged", () => "NotManaged" as const),
+		Match.when(undefined, () => "ProviderError" as const),
+		Match.exhaustive,
+	)
+
+/** Why the server did not save a connection or link to a provider's workspace. */
+const providerFailures = {
+	ChatSyncIntegrationNotConnectedError: () => Effect.fail("NotConnected" as const),
+	ChatSyncWorkspaceNotManagedError: () => Effect.fail("NotManaged" as const),
+	ChatSyncProviderUnavailableError: () => Effect.fail("ProviderUnavailable" as const),
+}
+
 const byName = (channels: ReadonlyArray<ExternalChannel>) =>
 	[...channels].sort((a, b) => a.name.localeCompare(b.name))
 
@@ -190,7 +209,7 @@ export const chatSyncBackendLayer = Layer.effect(
 		const resourceFailures = <A, R>(effect: Effect.Effect<A, ResourceError, R>) =>
 			Effect.catchTags(effect, {
 				IntegrationNotConnectedForPreviewError: () => Effect.fail("NotConnected" as const),
-				IntegrationResourceError: () => Effect.fail("ProviderError" as const),
+				IntegrationResourceError: (error) => Effect.fail(resourceFailureOf(error)),
 			})
 		return {
 			list: (organizationId) =>
@@ -220,16 +239,16 @@ export const chatSyncBackendLayer = Layer.effect(
 			listWorkspaces: (organizationId, provider) =>
 				fetchWorkspaces(api, organizationId, provider).pipe(
 					resourceFailures,
-					failCommon<"NotConnected" | "ProviderError">(),
+					failCommon<ProviderFailure | "ProviderError">(),
 				),
 			createConnection: (payload) =>
 				rpc("chatSync.connection.create", payload).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						...providerFailures,
 						ChatSyncConnectionExistsError: () => Effect.fail("AlreadyExists" as const),
-						ChatSyncIntegrationNotConnectedError: () => Effect.fail("NotConnected" as const),
 					}),
-					failCommon<"AlreadyExists" | "NotConnected">(),
+					failCommon<"AlreadyExists" | ProviderFailure>(),
 				),
 			deleteConnection: (organizationId, syncConnectionId) =>
 				rpc("chatSync.connection.delete", { organizationId, syncConnectionId }).pipe(
@@ -267,7 +286,7 @@ export const chatSyncBackendLayer = Layer.effect(
 				fetchChannels(api, organizationId, provider, workspaceId).pipe(
 					Effect.map(byName),
 					resourceFailures,
-					failCommon<"NotConnected" | "ProviderError">(),
+					failCommon<ProviderFailure | "ProviderError">(),
 				),
 			listChannelLinks: (organizationId, syncConnectionId) =>
 				rpc("chatSync.channelLink.list", { organizationId, syncConnectionId }).pipe(
@@ -281,12 +300,13 @@ export const chatSyncBackendLayer = Layer.effect(
 				rpc("chatSync.channelLink.create", payload).pipe(
 					Effect.asVoid,
 					Effect.catchTags({
+						...providerFailures,
 						ChatSyncConnectionNotFoundError: () => Effect.fail("ConnectionNotFound" as const),
 						ChatSyncChannelLinkExistsError: () => Effect.fail("AlreadyLinked" as const),
 						// The picker lists only this org's channels; another org's id is refused.
 						ChannelNotFoundError: () => Effect.fail("Unexpected" as const),
 					}),
-					failCommon<"ConnectionNotFound" | "AlreadyLinked" | "Unexpected">(),
+					failCommon<"ConnectionNotFound" | "AlreadyLinked" | "Unexpected" | ProviderFailure>(),
 				),
 			updateChannelLink: ({ organizationId, syncChannelLinkId, change }) =>
 				rpc(
@@ -317,6 +337,26 @@ export const chatSyncBackendLayer = Layer.effect(
 		}
 	}),
 )
+
+const providerProblem = (provider: ChatSyncProvider, failure: ProviderFailure): Problem => ({
+	...providerFailureCopy(provider)[failure],
+	canRetry: failure === "ProviderUnavailable",
+})
+
+/** `providerProblem` for the provider a failed migration names. */
+const migrateProblem = (provider: string, failure: ProviderFailure): Problem =>
+	isChatSyncProvider(provider) ? providerProblem(provider, failure) : commonProblem("Unexpected")
+
+/** A provider list that failed, as the wizard says it. */
+const resourceProblem = (
+	provider: ChatSyncProvider,
+	error: IntegrationResourceError,
+	resource: string,
+): Problem => {
+	const failure = resourceFailureOf(error)
+	const { title, description } = resourceFailureCopy(provider, failure, resource)
+	return { title, description: description ?? "", canRetry: failure !== "NotManaged" }
+}
 
 const commonProblem = (reason: CommonReason): Problem => {
 	const copy = toFailureMessage(reason)
@@ -353,12 +393,10 @@ export const chatMigrationBackendLayer = Layer.effect(
 				fetchWorkspaces(api, organizationId, provider).pipe(
 					Effect.catchTags({
 						IntegrationNotConnectedForPreviewError: () => Effect.fail("NotConnected" as const),
-						IntegrationResourceError: () =>
-							Effect.fail<Problem>({
-								title: `Could not load ${PROVIDERS[provider].name} ${PROVIDERS[provider].workspacesResource}`,
-								description: PROVIDERS[provider].copy.providerError,
-								canRetry: true,
-							}),
+						IntegrationResourceError: (error) =>
+							Effect.fail(
+								resourceProblem(provider, error, PROVIDERS[provider].workspacesResource),
+							),
 					}),
 					failCommon<"NotConnected" | Problem>(),
 					Effect.mapError((failure): ListFailure =>
@@ -394,23 +432,19 @@ export const chatMigrationBackendLayer = Layer.effect(
 								canRetry: true,
 							}),
 						ChatSyncIntegrationNotConnectedError: () =>
-							Effect.fail<Problem>({
-								title: `${name} not connected`,
-								description: copy.createNotConnected,
-								canRetry: false,
-							}),
+							Effect.fail(providerProblem(provider, "NotConnected")),
+						ChatSyncWorkspaceNotManagedError: () =>
+							Effect.fail(providerProblem(provider, "NotManaged")),
+						ChatSyncProviderUnavailableError: () =>
+							Effect.fail(providerProblem(provider, "ProviderUnavailable")),
 						IntegrationNotConnectedForPreviewError: () =>
 							Effect.fail<Problem>({
 								title: `Connect ${name} first`,
 								description: copy.notConnected("channels"),
 								canRetry: false,
 							}),
-						IntegrationResourceError: () =>
-							Effect.fail<Problem>({
-								title: `Could not load ${name} channels`,
-								description: copy.providerError,
-								canRetry: true,
-							}),
+						IntegrationResourceError: (error) =>
+							Effect.fail(resourceProblem(provider, error, "channels")),
 					}),
 					failCommon<Problem>(),
 					Effect.mapError(problemOf),
@@ -451,6 +485,12 @@ export const chatMigrationBackendLayer = Layer.effect(
 								description: "The connection was removed meanwhile. Start again.",
 								canRetry: false,
 							}),
+						ChatSyncIntegrationNotConnectedError: ({ provider }) =>
+							Effect.fail(migrateProblem(provider, "NotConnected")),
+						ChatSyncWorkspaceNotManagedError: ({ provider }) =>
+							Effect.fail(migrateProblem(provider, "NotManaged")),
+						ChatSyncProviderUnavailableError: ({ provider }) =>
+							Effect.fail(migrateProblem(provider, "ProviderUnavailable")),
 					}),
 					failCommon<Problem>(),
 					Effect.mapError(problemOf),

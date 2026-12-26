@@ -33,6 +33,12 @@ import {
 } from "./chat-sync-channel"
 import type { ChatSyncInbound } from "./chat-sync-inbound"
 import { createDiscordGatewayDispatchHandlers } from "./providers/discord/gateway-dispatch"
+import {
+	connectDiscordAccount,
+	discordRequests,
+	guildListFailures,
+	ownedGuild,
+} from "./providers/discord/testing-api"
 import { callRpc, makeChatSyncOrg, makeChatSyncWorld, ok, rows, runScoped } from "./testing-world"
 
 const uuid = () => crypto.randomUUID()
@@ -147,6 +153,113 @@ describe("chat sync on the objects", () => {
 						{ organizationId: world.orgId, syncConnectionId: world.syncConnectionId },
 						world.owner,
 					),
+				)
+				expect(yield* world.index()).toEqual([])
+			}),
+		))
+
+	it("a saved link keeps syncing and can be changed whatever servers the account manages", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const rpc = (tag: Parameters<typeof call>[2], payload: Readonly<Record<string, unknown>>) =>
+					call(
+						world.org,
+						world.orgId,
+						tag,
+						{ organizationId: world.orgId, ...payload },
+						world.owner,
+					)
+				const failureOf = (exit: Exit.Exit<unknown, unknown>) =>
+					Exit.isFailure(exit)
+						? Option.getOrUndefined(Cause.findErrorOption(exit.cause))
+						: undefined
+				// The organization's account is in another server only.
+				yield* connectDiscordAccount(world.objects, world.orgId, world.owner, [
+					ownedGuild("999999999999999991"),
+				])
+				discordRequests.length = 0
+
+				/** Sends one message each way: whether it came in, how often it went out, and what is undelivered. */
+				let sent = 0
+				const copies = Effect.gen(function* () {
+					const id = `4444444444444450${++sent + 10}`
+					yield* world.inbound(discordCreate(id, `from discord ${sent}`))
+					yield* ok(
+						yield* call(
+							world.channel,
+							world.channelId,
+							"message.create",
+							{
+								channelId: world.channelId,
+								content: `from hazel ${sent}`,
+								embeds: null,
+								replyToMessageId: null,
+								threadChannelId: null,
+								authorId: world.owner,
+								deletedAt: null,
+							},
+							world.owner,
+						),
+					)
+					return {
+						in: (yield* world.transcript).some((line) => line.endsWith(`from discord ${sent}`)),
+						out: world.objects.chatSyncCalls.filter(
+							(each) => each.content === `from hazel ${sent}`,
+						).length,
+						waiting: chatSyncOutbox(world.channel),
+					}
+				})
+				const change = (to: Readonly<Record<string, unknown>>) =>
+					Effect.flatMap(
+						rpc("chatSync.channelLink.update", { syncChannelLinkId: world.channelLinkId, ...to }),
+						ok,
+					)
+
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+				yield* change({ isActive: false })
+				expect(yield* copies).toEqual({ in: false, out: 0, waiting: 0 })
+				yield* change({ isActive: true })
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+				yield* change({ direction: "external_to_hazel" })
+				expect(yield* copies).toEqual({ in: true, out: 0, waiting: 0 })
+				yield* change({ direction: "hazel_to_external" })
+				expect(yield* copies).toEqual({ in: false, out: 1, waiting: 0 })
+				yield* change({ direction: "both" })
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+				// None of it asks Discord which servers the account manages.
+				expect(discordRequests).toEqual([])
+
+				// A migration is refused before it changes anything, answered or not.
+				const saved = () =>
+					[
+						"chat_sync_connections",
+						"chat_sync_channel_links",
+						"channels",
+						"channel_members",
+						"_outbox",
+					].map((table) => rows(world.org, `SELECT * FROM ${table} ORDER BY rowid`))
+				const before = saved()
+				const migrate = rpc("chatSync.migrate", {
+					syncConnectionId: world.syncConnectionId,
+					channels: [
+						{ externalChannelId: DISCORD_CHANNEL, externalChannelName: "linked" },
+						{ externalChannelId: "777777777777777712", externalChannelName: "new" },
+					],
+					history: "30d",
+				})
+				expect(failureOf(yield* migrate)).toMatchObject({ _tag: "ChatSyncWorkspaceNotManagedError" })
+				guildListFailures.push(503)
+				expect(failureOf(yield* migrate)).toMatchObject({ _tag: "ChatSyncProviderUnavailableError" })
+				expect(saved()).toEqual(before)
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+
+				yield* ok(
+					yield* rpc("chatSync.channelLink.delete", { syncChannelLinkId: world.channelLinkId }),
+				)
+				expect(yield* copies).toEqual({ in: false, out: 0, waiting: 0 })
+				yield* ok(
+					yield* rpc("chatSync.connection.delete", { syncConnectionId: world.syncConnectionId }),
 				)
 				expect(yield* world.index()).toEqual([])
 			}),
