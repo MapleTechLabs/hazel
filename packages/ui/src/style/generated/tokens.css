@@ -14498,6 +14498,7 @@
 
 @media (width >= 48rem) {
 	[data-ts="searchField"] > [data-ts-part="shortcut"] {
+		--ts-visibility: initial;
 		--ts-layout: inline-flex;
 		display: var(--ts-visibility, var(--ts-clamp-display, var(--ts-layout, revert)));
 		flex-direction: row;
