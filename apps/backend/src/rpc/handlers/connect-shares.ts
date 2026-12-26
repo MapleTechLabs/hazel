@@ -129,10 +129,7 @@ export const validateInviteAcceptanceTarget = <E, R>({
 	})
 
 export const assertGuestMemberAddsAllowed = (
-	mount: {
-		role: "host" | "guest"
-		allowGuestMemberAdds: boolean
-	} | null,
+	mount: Pick<schema.ConnectConversationChannel, "role" | "allowGuestMemberAdds"> | null,
 ) =>
 	mount?.role === "guest" && !mount.allowGuestMemberAdds
 		? Effect.fail(
@@ -326,6 +323,8 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							const currentUser = yield* CurrentUser.Context
 							const channel = yield* findChannel(channelId)
 							yield* requireAdminOrOwner(channel.organizationId)
+							// A direct message is shared by an admin or owner who is in it.
+							yield* channelMemberPolicy.canCreate(channelId)
 							const existing = yield* activeMountOf(channel.id)
 							if (Option.isSome(existing) && existing.value.role === "guest") {
 								return yield* new PermissionError({
