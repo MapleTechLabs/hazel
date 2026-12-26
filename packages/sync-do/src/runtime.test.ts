@@ -212,6 +212,54 @@ describe("sync runtime", () => {
 		}).pipe(Effect.provide(t.layer))
 	})
 
+	it.effect("a dependency change whose tables name their keys sends those rows alone", () => {
+		const t = setup()
+		return Effect.gen(function* () {
+			t.storage.db.exec(SEED)
+			const projectsOf = (changes: ReadonlyArray<{ readonly pk: string }>) => () =>
+				changes.map((change) => change.pk.split(":")[0]!)
+			t.controls.affectedKeys = {
+				projects: projectsOf,
+				tasks: (changes) => () => (projectsOf(changes)().includes("sec") ? ["t2"] : []),
+			}
+			const { socket: bob } = yield* t.connect({ userId: "bob" })
+			yield* t.hello(bob, null)
+			yield* t.runtime.flush
+			bob.clear()
+
+			yield* t.exec(`INSERT INTO access (project_id, user_id) VALUES ('sec', 'bob')`)
+			yield* t.runtime.flush
+			expect(bob.frames()[0]).toEqual({ _tag: "Begin", reset: false })
+			expect(upsertIds(bob, "projects")).toEqual(["sec"])
+			expect(upsertIds(bob, "tasks")).toEqual(["t2"])
+
+			// Access lost: the same rows become deletes.
+			bob.clear()
+			yield* t.exec(`DELETE FROM access WHERE user_id = 'bob'`)
+			yield* t.runtime.flush
+			expect(tags(bob)).toEqual(["Begin", "Rows", "Rows", "Commit"])
+			expect(upsertIds(bob, "projects")).toEqual([])
+			expect(deleteKeys(bob, "projects")).toEqual(["sec"])
+			expect(deleteKeys(bob, "tasks")).toEqual(["t2"])
+
+			// One table that cannot name its keys: a snapshot, as before.
+			t.controls.affectedKeys = { projects: projectsOf }
+			bob.clear()
+			yield* t.exec(`INSERT INTO access (project_id, user_id) VALUES ('sec', 'bob')`)
+			yield* t.runtime.flush
+			expect(bob.frames()[0]).toEqual({ _tag: "Begin", reset: true })
+
+			// Still reauthorized: a refused principal gets no rows.
+			t.controls.affectedKeys = { projects: projectsOf, tasks: () => () => [] }
+			t.controls.banned.add("bob")
+			bob.clear()
+			yield* t.exec(`DELETE FROM access WHERE user_id = 'bob'`)
+			yield* t.runtime.flush
+			expect(bob.closed?.code).toBe(4003)
+			expect(rowsOf(bob, "projects")).toEqual([])
+		}).pipe(Effect.provide(t.layer))
+	})
+
 	it.effect("a catch-up across a dependency change for the principal resnapshots", () => {
 		const t = setup()
 		return Effect.gen(function* () {

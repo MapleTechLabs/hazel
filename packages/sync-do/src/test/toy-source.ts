@@ -5,7 +5,7 @@
  */
 import { Data, Effect } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
-import type { SyncSource } from "../source.ts"
+import type { SyncSource, SyncTable } from "../source.ts"
 
 export interface ToyPrincipal {
 	readonly userId: string
@@ -31,6 +31,8 @@ export interface ToyControls {
 	readonly failing: Set<string>
 	/** `load` calls, as `table:userId:keys|all`. */
 	readonly loads: Array<string>
+	/** `affectedKeys` for a table; unset, an affected principal resnapshots. */
+	affectedKeys?: Partial<Record<string, SyncTable<ToyPrincipal>["affectedKeys"]>>
 }
 
 export const makeToyControls = (): ToyControls => ({
@@ -62,6 +64,7 @@ export const makeToySource = (controls: ToyControls): SyncSource<ToyPrincipal, T
 				key: ["id"],
 				dependsOn: ["access"],
 				affectedPrincipals: accessToUsers,
+				affectedKeys: (changes) => controls.affectedKeys?.projects?.(changes) ?? (() => "all"),
 				load: (principal, keys) =>
 					Effect.gen(function* () {
 						yield* guard("projects", principal, keys)
@@ -82,6 +85,7 @@ export const makeToySource = (controls: ToyControls): SyncSource<ToyPrincipal, T
 				key: ["id"],
 				dependsOn: ["access"],
 				affectedPrincipals: accessToUsers,
+				affectedKeys: (changes) => controls.affectedKeys?.tasks?.(changes) ?? (() => "all"),
 				load: (principal, keys) =>
 					Effect.gen(function* () {
 						yield* guard("tasks", principal, keys)

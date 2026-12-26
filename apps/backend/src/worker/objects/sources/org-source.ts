@@ -9,14 +9,15 @@
 import { Database, SQLite, schema } from "@hazel/db"
 import type { Change, SqlStorageLike, SyncSource } from "@hazel/sync-do"
 import {
+	ChannelId,
 	ConnectConversationChannelId,
 	ConnectParticipantId,
 	OrganizationMemberId,
 	type UserId,
 } from "@hazel/schema"
-import { Effect } from "effect"
+import { Array as Arr, Effect } from "effect"
 import type { SyncPrincipal } from "../principal"
-import { type SyncTableSpec, syncTable } from "./rows"
+import { type ColumnAccessors, type SyncTableSpec, syncTable } from "./rows"
 
 /** The channels in `userId`'s `channel_access`. */
 const accessibleChannels = (userId: UserId) =>
@@ -138,6 +139,90 @@ const affectedWith =
 		return [...users]
 	}
 
+/**
+ * More channels than this gained or lost at once: the principal resnapshots (a delta of that many
+ * channels costs about what the snapshot does).
+ */
+const MAX_DELTA_CHANNELS = 100
+/** Ids per `IN (…)`: DO SQLite binds at most 100 parameters per statement. */
+const ID_BATCH = 50
+
+/**
+ * `affectedKeys` for a table that depends on `channel_access`: `keysIn` names its rows for the
+ * channels a user gained or lost. Any other dependency change in the batch (a membership, a Connect
+ * participant or mount) can move more than those channels' rows, so it answers `"all"`.
+ */
+const byChangedChannels =
+	(keysIn: (userId: UserId, channelIds: ReadonlyArray<ChannelId>) => ReadonlyArray<string> | "all") =>
+	(changes: ReadonlyArray<Change>) => {
+		if (changes.some((change) => change.tbl !== "channel_access")) return () => "all" as const
+		const channelsOf = new Map<string, Array<ChannelId>>()
+		for (const change of changes) {
+			const [userId, channelId] = change.pk.split(":") as [string, string]
+			const channels = channelsOf.get(userId)
+			if (channels === undefined) channelsOf.set(userId, [ChannelId.make(channelId)])
+			else channels.push(ChannelId.make(channelId))
+		}
+		return (pid: string) => {
+			const channelIds = channelsOf.get(pid) ?? []
+			return channelIds.length > MAX_DELTA_CHANNELS ? "all" : keysIn(pid as UserId, channelIds)
+		}
+	}
+
+/** The keys of `table`'s rows in each channel, read once per flush: many users gain the same channel. */
+const channelRowKeys =
+	(sql: SqlStorageLike, table: Spec["table"], channelColumn: string, key: ReadonlyArray<string>) =>
+	(changes: ReadonlyArray<Change>) => {
+		const read = new Map<ChannelId, ReadonlyArray<string>>()
+		const keysOf = (channelId: ChannelId) => {
+			const known = read.get(channelId)
+			if (known !== undefined) return known
+			const rows = SQLite.runSync(
+				sql,
+				SQLite.from(table)
+					.select(...(key as [string]))
+					.where((columns: unknown) => [
+						(columns as ColumnAccessors)[channelColumn]!.eq(channelId),
+					]),
+			) as ReadonlyArray<Record<string, unknown>>
+			const keys = rows.map((row) => key.map((column) => String(row[column])).join(":"))
+			read.set(channelId, keys)
+			return keys
+		}
+		return byChangedChannels((_userId, channelIds) => channelIds.flatMap(keysOf))(changes)
+	}
+
+/** A member sees every row whatever their channels are; a guest's rows follow their channels. */
+const nothingForMembers = (sql: SqlStorageLike) =>
+	byChangedChannels((userId) =>
+		SQLite.runSync(
+			sql,
+			SQLite.from(schema.organizationMembersTable)
+				.select("id")
+				.where(($) => [$.userId.eq(userId), $.deletedAt.isNull()])
+				.limit(1),
+		).length > 0
+			? []
+			: "all",
+	)
+
+/** No row moves unless one of the channels is, or was, a Connect mount. */
+const nothingWithoutMounts = (sql: SqlStorageLike) =>
+	byChangedChannels((_userId, channelIds) =>
+		Arr.chunksOf(channelIds, ID_BATCH).some(
+			(ids) =>
+				SQLite.runSync(
+					sql,
+					SQLite.from(schema.connectConversationChannelsTable)
+						.select("id")
+						.where(($) => [$.channelId.in_(...ids)])
+						.limit(1),
+				).length > 0,
+		)
+			? "all"
+			: [],
+	)
+
 const MEMBERSHIP = ["organization_members", "connect_participants"] as const
 const CHANNELS = ["channel_access"] as const
 
@@ -159,7 +244,7 @@ const byMembership =
 /** Rows of the member's channels; never a guest's (`isMember`). */
 const byChannel =
 	(table: Spec["table"], channelColumn: string, softDelete = true, key: ReadonlyArray<string> = ["id"]) =>
-	(affected: Affected): Spec => ({
+	(affected: Affected, sql: SqlStorageLike): Spec => ({
 		table,
 		key,
 		visible: (p, $) => [
@@ -169,22 +254,24 @@ const byChannel =
 		],
 		dependsOn: [...CHANNELS, ...MEMBERSHIP],
 		affectedPrincipals: affected,
+		affectedKeys: channelRowKeys(sql, table, channelColumn, key),
 	})
 
 /** Rows of a Connect conversation mounted in one of the principal's channels (members and guests). */
 const byConversation =
 	(table: Spec["table"], conversationColumn: string) =>
-	(affected: Affected): Spec => ({
+	(affected: Affected, sql: SqlStorageLike): Spec => ({
 		table,
 		visible: (p, $) => [$.deletedAt!.isNull(), conversationAccess(p.userId, $[conversationColumn]!)],
 		dependsOn: ["channel_access", "connect_conversation_channels"],
 		affectedPrincipals: affected,
+		affectedKeys: nothingWithoutMounts(sql),
 	})
 
 /** Every row to members; to a guest, the users it shares a channel with. */
 const toMembersAndPeers =
 	(table: Spec["table"], userColumn: string, softDelete: boolean) =>
-	(affected: Affected): Spec => ({
+	(affected: Affected, sql: SqlStorageLike): Spec => ({
 		table,
 		visible: (p, $) => [
 			softDelete ? $.deletedAt!.isNull() : undefined,
@@ -192,6 +279,7 @@ const toMembersAndPeers =
 		],
 		dependsOn: [...CHANNELS, ...MEMBERSHIP],
 		affectedPrincipals: affected,
+		affectedKeys: nothingForMembers(sql),
 	})
 
 /** The principal's own rows, and the rows their owner shared with the org; never a guest's. */
@@ -229,7 +317,7 @@ const ownRows =
 		affectedPrincipals: affected,
 	})
 
-const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
+const orgSyncTables: ReadonlyArray<(affected: Affected, sql: SqlStorageLike) => Spec> = [
 	byMembership(schema.organizationsTable, "id"),
 	byMembership(schema.organizationMembersTable, "organizationId"),
 	// Projections: users and presence of members and participants, the installed bots.
@@ -338,7 +426,7 @@ const authorize = (principal: SyncPrincipal) =>
 export const makeOrgSource = (sql: SqlStorageLike): SyncSource<SyncPrincipal, never, Database.Database> => {
 	const affected = affectedWith(sql)
 	return {
-		tables: orgSyncTables.map((spec) => syncTable(spec(affected))),
+		tables: orgSyncTables.map((spec) => syncTable(spec(affected, sql))),
 		dependencies: [{ name: "channel_access", key: ["userId", "channelId"] }],
 		authorize,
 		principalId: (principal) => principal.userId,

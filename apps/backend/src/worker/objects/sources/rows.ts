@@ -41,6 +41,8 @@ export interface SyncTableSpec<P> {
 	readonly visible: (principal: P, $: ColumnAccessors) => ReadonlyArray<SQLite.Condition | undefined>
 	readonly dependsOn?: ReadonlyArray<string>
 	readonly affectedPrincipals?: (changes: ReadonlyArray<Change>) => ReadonlyArray<string> | "all"
+	/** See `SyncTable.affectedKeys`. */
+	readonly affectedKeys?: (changes: ReadonlyArray<Change>) => (pid: string) => ReadonlyArray<string> | "all"
 }
 
 /**
@@ -55,6 +57,7 @@ export const syncTable = <P>(spec: SyncTableSpec<P>): SyncTable<P, never, Databa
 		key,
 		...(spec.dependsOn === undefined ? {} : { dependsOn: spec.dependsOn }),
 		...(spec.affectedPrincipals === undefined ? {} : { affectedPrincipals: spec.affectedPrincipals }),
+		...(spec.affectedKeys === undefined ? {} : { affectedKeys: spec.affectedKeys }),
 		load: (principal, keys) =>
 			keys !== "all" && keys.length === 0
 				? Effect.succeed([])
