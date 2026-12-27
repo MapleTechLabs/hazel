@@ -5,8 +5,9 @@
  * Uses HttpClient with proper schema validation and error handling.
  */
 
-import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
-import { Context, Duration, Effect, Layer, Schema, SchemaGetter } from "effect"
+import { Common } from "@hazel/integrations"
+import { FetchHttpClient, HttpBody, HttpClient, type HttpClientResponse } from "effect/http"
+import { Context, Duration, Effect, Layer, Option, Schema, SchemaGetter } from "effect"
 import type { OAuthIntegrationProvider } from "./provider-config"
 
 // ============================================================================
@@ -32,6 +33,20 @@ const OAuthTokenApiResponse = Schema.Struct({
 	),
 })
 
+/** The refusals OAuth 2.0 defines for a token request (RFC 6749, section 5.2). */
+const OAuthRefusal = Schema.fromJsonString(
+	Schema.Struct({
+		error: Schema.Literals([
+			"invalid_request",
+			"invalid_client",
+			"invalid_grant",
+			"unauthorized_client",
+			"unsupported_grant_type",
+			"invalid_scope",
+		]),
+	}),
+)
+
 // ============================================================================
 // Error Types
 // ============================================================================
@@ -41,6 +56,8 @@ export class OAuthHttpError extends Schema.TaggedError<OAuthHttpError, { readonl
 	{
 		message: Schema.String,
 		status: Schema.optional(Schema.Finite),
+		/** The OAuth error code of a refusal, when the answer had one. */
+		code: Schema.optional(Schema.String),
 		cause: Schema.optional(Schema.Unknown),
 	},
 ) {}
@@ -78,6 +95,46 @@ const encodeFormData = (params: Record<string, string>): string =>
 	Object.entries(params)
 		.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
 		.join("&")
+
+// ============================================================================
+// Reading an answer
+// ============================================================================
+
+/** The tokens of an answer, or an error with the step, the status and the OAuth error code. */
+const readTokens = Effect.fnUntraced(function* (
+	step: "Token exchange" | "Token refresh",
+	response: HttpClientResponse.HttpClientResponse,
+) {
+	if (response.status >= 400) {
+		const text = yield* response.text
+		const code = Option.getOrUndefined(Schema.decodeUnknownOption(OAuthRefusal)(text))?.error
+		const said = code === undefined ? "" : `, code ${code}`
+		return yield* new OAuthHttpError({
+			message: `${step} failed (status ${response.status}${said})${Common.transientHint(text)}`,
+			status: response.status,
+			code,
+		})
+	}
+
+	const data = yield* response.json.pipe(
+		Effect.flatMap(Schema.decodeUnknownEffect(OAuthTokenApiResponse)),
+		// No `status` field: an answer without tokens is no refusal of the grant.
+		Effect.mapError(
+			() =>
+				new OAuthHttpError({
+					message: `${step} answered ${response.status} with no readable token`,
+				}),
+		),
+	)
+
+	return {
+		accessToken: data.access_token,
+		refreshToken: data.refresh_token,
+		expiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : undefined,
+		scope: data.scope,
+		tokenType: data.token_type,
+	} satisfies OAuthTokenResult
+})
 
 // ============================================================================
 // OAuthHttpClient Service
@@ -123,32 +180,7 @@ export class OAuthHttpClient extends Context.Service<OAuthHttpClient>()("OAuthHt
 				})
 				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
 
-			if (response.status >= 400) {
-				const errorText = yield* response.text
-				return yield* new OAuthHttpError({
-					message: `Token exchange failed: ${response.status} ${errorText}`,
-					status: response.status,
-				})
-			}
-
-			const data = yield* response.json.pipe(
-				Effect.flatMap(Schema.decodeUnknownEffect(OAuthTokenApiResponse)),
-				Effect.mapError(
-					(error) =>
-						new OAuthHttpError({
-							message: `Failed to parse token response: ${String(error)}`,
-							cause: error,
-						}),
-				),
-			)
-
-			return {
-				accessToken: data.access_token,
-				refreshToken: data.refresh_token,
-				expiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : undefined,
-				scope: data.scope,
-				tokenType: data.token_type,
-			} satisfies OAuthTokenResult
+			return yield* readTokens("Token exchange", response)
 		})
 
 		/**
@@ -181,32 +213,7 @@ export class OAuthHttpClient extends Context.Service<OAuthHttpClient>()("OAuthHt
 				})
 				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
 
-			if (response.status >= 400) {
-				const errorText = yield* response.text
-				return yield* new OAuthHttpError({
-					message: `Token refresh failed: ${response.status} ${errorText}`,
-					status: response.status,
-				})
-			}
-
-			const data = yield* response.json.pipe(
-				Effect.flatMap(Schema.decodeUnknownEffect(OAuthTokenApiResponse)),
-				Effect.mapError(
-					(error) =>
-						new OAuthHttpError({
-							message: `Failed to parse token response: ${String(error)}`,
-							cause: error,
-						}),
-				),
-			)
-
-			return {
-				accessToken: data.access_token,
-				refreshToken: data.refresh_token,
-				expiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : undefined,
-				scope: data.scope,
-				tokenType: data.token_type,
-			} satisfies OAuthTokenResult
+			return yield* readTokens("Token refresh", response)
 		})
 
 		// Apply error handling for network/timeout errors
