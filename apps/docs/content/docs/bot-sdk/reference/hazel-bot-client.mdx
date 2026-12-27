@@ -24,7 +24,7 @@ const program = Effect.gen(function* () {
 
 Register a handler for new messages.
 
-A bot gets the messages of its organization's public channels, and of the private channels and direct messages it is a member of. A thread goes by the channel it is in. The same holds for `onMessageUpdate`, `onMessageDelete` and `onMention`. Commands and button presses always reach the bot they are for.
+A bot gets the messages of its organization's public channels, and of the private channels and direct messages it is a member of. A thread goes by the channel it is in. In a channel shared between organizations, messages go to the bots of the organization that hosts it, and a thread's messages to the bots of the organization that opened the thread. The same holds for `onMessageUpdate`, `onMessageDelete` and `onMention`. Commands and button presses always reach the bot they are for.
 
 ```typescript
 yield *

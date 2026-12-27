@@ -11,7 +11,7 @@ import { defineCall } from "../calls"
 import { requireOrganizationId } from "./integrations"
 
 export const MessageBotsCall = defineCall("org.messageBots", "org", {
-	/** The channel the messages are kept in: a shared channel's host. */
+	/** The channel the messages are kept in: for a shared channel its host's, for a thread the thread. */
 	payload: Schema.Struct({ channelId: ChannelId }),
 	/** With the region each is installed for (`bot_installations.region`, `null` for the default). */
 	success: Schema.Array(Schema.Struct({ botId: BotId, region: Schema.NullOr(Schema.String) })),

@@ -96,7 +96,10 @@ export const withRowDeliveryIds = (rowId: string) =>
 		),
 	)
 
-/** The channel whose object sends the event: for a shared channel its host's, whoever wrote the message. */
+/**
+ * The channel whose object sends the event, whoever wrote the message: a shared channel's messages are
+ * in its host's, those of a thread in the thread's, which is of the organization that opened it.
+ */
 const sendingChannel = Effect.flatMap(CurrentEffectSender, (sender) =>
 	sender.kind === "channel"
 		? Effect.succeed(ChannelId.make(sender.id))
