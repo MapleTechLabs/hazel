@@ -94,6 +94,10 @@ const CHANNELS_PAGE_SIZE = 200
 /** A guard against a cursor that never ends. */
 const MAX_CHANNEL_PAGES = 100
 
+/** Slack's error codes (`channel_not_found`): a word, never a sentence. */
+const isSlackErrorCode = (error: string | undefined): error is string =>
+	error !== undefined && /^[a-z0-9_]{1,64}$/.test(error)
+
 const SlackResponseStatus = Schema.Struct({
 	ok: Schema.Boolean,
 	error: Schema.optional(Schema.String),
@@ -221,7 +225,7 @@ export class SlackApiClient extends Context.Service<SlackApiClient>()("SlackApiC
 				if (response.status < 200 || response.status >= 300) {
 					const code = Result.isSuccess(body)
 						? Option.flatMap(Schema.decodeUnknownOption(SlackResponseStatus)(body.success), (b) =>
-								Option.fromNullishOr(b.error),
+								isSlackErrorCode(b.error) ? Option.some(b.error) : Option.none(),
 							)
 						: Option.none()
 					const retryAfterSeconds = parseRetryAfter(response.headers["retry-after"])
@@ -242,7 +246,7 @@ export class SlackApiClient extends Context.Service<SlackApiClient>()("SlackApiC
 					return yield* new SlackApiError({
 						method,
 						reason: "api",
-						message: status.error ?? "unknown_error",
+						message: isSlackErrorCode(status.error) ? status.error : "unknown_error",
 					})
 				}
 				return body.success

@@ -59,6 +59,14 @@ describe("the error an outbox row stores", () => {
 		expect(error.retryable).not.toBe(false)
 	})
 
+	it("names what the error came from, by its kind, status and code", async () => {
+		const cause = new ProviderError({ message: TEXT, status: 503 })
+		const error = await storedFor(Cause.fail(new ProviderError({ message: "Failed to store", cause })))
+		expect(error.message).toBe(
+			"botGateway.interaction failed: ProviderError: Failed to store (from ProviderError, status 503)",
+		)
+	})
+
 	it("names an answer that did not decode", async () => {
 		const error = await storedFor(Cause.fail(undecodable))
 		expect(error.message).toBe("botGateway.interaction failed: SchemaError")

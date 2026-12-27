@@ -139,11 +139,12 @@ export class T3CodeOAuthClient extends Context.Service<T3CodeOAuthClient>()("T3C
 				Effect.catchTags({
 					TimeoutError: (cause: unknown) =>
 						Effect.fail(new T3CodeOAuthError({ message: `${step} timed out`, cause })),
-					HttpClientError: (cause: unknown) =>
+					HttpClientError: (error: HttpClientError.HttpClientError) =>
 						Effect.fail(
 							new T3CodeOAuthError({
 								message: `${step}: the environment is unreachable`,
-								cause,
+								// An answer that could not be read is named by its step and status.
+								cause: error.response ? undefined : error,
 							}),
 						),
 					SchemaError: () =>
