@@ -53,7 +53,11 @@ import {
 	ChatSyncDeliveryEffects,
 	ChatSyncHistoryEffects,
 } from "../../services/chat-sync/chat-sync-effects"
-import { normalizeChannelLinkSettings } from "../../services/chat-sync/chat-sync-settings"
+import {
+	normalizeChannelLinkSettings,
+	toClientConnection,
+	toClientLink,
+} from "../../services/chat-sync/chat-sync-settings"
 import { isChatSyncProviderId } from "../../services/chat-sync/provider"
 import { chatSyncProviders } from "../../services/chat-sync/providers"
 import { emailSettingsOf } from "../../services/chat-sync/providers/email/client"
@@ -298,7 +302,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 
 							const txid = yield* generateTransactionId()
 							return new ChatSyncConnectionResponse({
-								data: connection,
+								data: toClientConnection(connection!),
 								transactionId: txid,
 							})
 						}),
@@ -309,7 +313,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 				Effect.gen(function* () {
 					yield* integrationConnectionPolicy.canSelect(organizationId)
 					const data = yield* connectionRepo.findByOrganization(organizationId)
-					return new ChatSyncConnectionListResponse({ data })
+					return new ChatSyncConnectionListResponse({ data: data.map(toClientConnection) })
 				}).pipe(withRemapDbErrors("ChatSyncConnection", "select")),
 
 			"chatSync.connection.delete": ({ syncConnectionId }) =>
@@ -443,7 +447,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 								}
 								const txid = yield* generateTransactionId()
 								return new ChatSyncChannelLinkResponse({
-									data: brandedLink,
+									data: toClientLink(brandedLink),
 									transactionId: txid,
 								})
 							}),
@@ -661,7 +665,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 					)
 					const threadLinkIds = new Set(threadLinks.map((link) => link.id))
 					const data = links.filter((link) => !threadLinkIds.has(link.id))
-					return new ChatSyncChannelLinkListResponse({ data })
+					return new ChatSyncChannelLinkListResponse({ data: data.map(toClientLink) })
 				}).pipe(withRemapDbErrors("ChatSyncChannelLink", "select")),
 
 			"chatSync.channelLink.delete": ({ syncChannelLinkId }) =>
@@ -757,7 +761,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 
 							const txid = yield* generateTransactionId()
 							return new ChatSyncChannelLinkResponse({
-								data: updatedOption.value,
+								data: toClientLink(updatedOption.value),
 								transactionId: txid,
 							})
 						}),
@@ -824,11 +828,11 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 								"chat_sync.provider": EMAIL_CHAT_SYNC_PROVIDER,
 							})
 							return new ChatSyncEmailMailboxResponse({
-								connection: connection!,
-								link: {
+								connection: toClientConnection(connection!),
+								link: toClientLink({
 									...link,
 									externalChannelId: link.externalChannelId as ExternalChannelId,
-								},
+								}),
 								inboundAddress,
 								transactionId: yield* generateTransactionId(),
 							})
@@ -891,11 +895,11 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 								Schema.Struct({ inboundAddress: Schema.String }),
 							)(connection!.metadata)
 							return new ChatSyncEmailMailboxResponse({
-								connection: connection!,
-								link: {
+								connection: toClientConnection(connection!),
+								link: toClientLink({
 									...updatedLink!,
 									externalChannelId: updatedLink!.externalChannelId as ExternalChannelId,
-								},
+								}),
 								inboundAddress: Option.match(metadata, {
 									onNone: () => link.externalChannelName ?? "",
 									onSome: (value) => value.inboundAddress,

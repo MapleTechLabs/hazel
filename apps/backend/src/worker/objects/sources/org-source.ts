@@ -15,6 +15,7 @@ import {
 	type UserId,
 } from "@hazel/schema"
 import { Effect } from "effect"
+import { toClientConnection, toClientLink } from "../../../services/chat-sync/chat-sync-settings"
 import { BLANK_BOT_SETTINGS } from "../directory-wire"
 import type { SyncPrincipal } from "../principal"
 import { type SyncTableSpec, syncTable } from "./rows"
@@ -238,7 +239,7 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 	toMembersAndPeers(schema.userPresenceStatusTable, "userId", false),
 	(affected) => ({
 		...toMembers(schema.botsTable, true)(affected),
-		replace: { ...BLANK_BOT_SETTINGS, apiTokenHash: "" },
+		toClient: (bot) => ({ ...bot, ...BLANK_BOT_SETTINGS, apiTokenHash: "" }),
 	}),
 	toMembers(schema.botCommandsTable, false),
 	byChannel(schema.channelsTable, "id"),
@@ -270,8 +271,14 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 		dependsOn: MEMBERSHIP,
 		affectedPrincipals: affected,
 	}),
-	byMembership(schema.chatSyncConnectionsTable, "organizationId"),
-	byChannel(schema.chatSyncChannelLinksTable, "hazelChannelId"),
+	(affected) => ({
+		...byMembership(schema.chatSyncConnectionsTable, "organizationId")(affected),
+		toClient: toClientConnection,
+	}),
+	(affected) => ({
+		...byChannel(schema.chatSyncChannelLinksTable, "hazelChannelId")(affected),
+		toClient: toClientLink,
+	}),
 	// A linked channel's customer: the org's members who see the channel, never a Connect guest.
 	byChannel(schema.channelCustomersTable, "channelId", false, ["channelId"]),
 	// Who writes in linked channels (customer, team): the org's members, never a Connect guest.
