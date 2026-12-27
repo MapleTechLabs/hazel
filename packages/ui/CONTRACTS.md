@@ -356,9 +356,9 @@ Values fixed in C1 for props the doc names without values (each needs your sign-
 
 Removed: G7's short row keys. Added in phase 1.5 and the parity pass: everything in `GAPS.md`.
 
-## C2: the wire (v2)
+## C2: the wire (v3)
 
-`{"v": 2, "seq": n, "ops": [...]}`, one batch per flush, `seq` gapless, ids from the host (0 is the root).
+`{"v": 3, "seq": n, "ops": [...]}`, one batch per flush, `seq` gapless, ids from the host (0 is the root).
 
 | Op        | Fields                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------ |
@@ -370,12 +370,13 @@ Removed: G7's short row keys. Added in phase 1.5 and the parity pass: everything
 | `events`  | id, event names                                                                                  |
 | `detach`  | id (kept alive outside the tree)                                                                 |
 | `command` | request, id, name (`focus blur scrollTo measure select`), args                                   |
+| `style`   | number, `{e}`: a style sent once; a `style` prop is its number, or `{s, d}` with values in `d`   |
 
 Back to JS, one JSON array per message to `__hazel.receive(json)`: `["fire", id, event, payload, seq]`
 and `["reply", request, ok, result]`. Delivery: `JSON.stringify(batch)` to `__native.post`, read in Swift
 as UTF-8 bytes (`WireBytes.utf8`, never through `String`). Goldens: `host-session` (mount, prop change,
 keyed reorder, removal; the native host must still emit it), `detach-reattach`, `structured-props`,
-`text-revision`, `commands`, `utf8`, `rejects`. Both sides print the same canonical text per op and the
+`text-revision`, `commands`, `utf8`, `styles`, `rejects`. Both sides print the same canonical text per op and the
 same tree outline per step.
 
 ## C3: style

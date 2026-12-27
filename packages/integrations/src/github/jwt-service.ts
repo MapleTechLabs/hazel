@@ -3,6 +3,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Config, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { transientHint } from "../common/transient-hint"
+import { GITHUB_USER_AGENT } from "./user-agent.ts"
 
 // ============================================================================
 // Error Types
@@ -251,6 +252,7 @@ export class GitHubAppJWTService extends Context.Service<GitHubAppJWTService>()(
 							Accept: "application/vnd.github+json",
 							Authorization: `Bearer ${appJwt}`,
 							"X-GitHub-Api-Version": "2022-11-28",
+							"User-Agent": GITHUB_USER_AGENT,
 						}),
 					),
 				)
@@ -336,6 +338,7 @@ export class GitHubAppJWTService extends Context.Service<GitHubAppJWTService>()(
 							Accept: "application/vnd.github+json",
 							Authorization: `Bearer ${jwt}`,
 							"X-GitHub-Api-Version": "2022-11-28",
+							"User-Agent": GITHUB_USER_AGENT,
 						},
 					})
 					.pipe(Effect.scoped)

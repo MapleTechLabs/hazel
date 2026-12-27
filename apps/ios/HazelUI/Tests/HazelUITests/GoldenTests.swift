@@ -87,8 +87,53 @@ struct GoldenTests {
     }
 
     @Test func decodesBooleansAndNumbersApart() throws {
-        let data = Data(#"{"v": 2, "seq": 1, "ops": [["props", 1, {"a": true, "b": 1, "c": 1.5, "d": 0}]]}"#.utf8)
+        let data = Data(#"{"v": 3, "seq": 1, "ops": [["props", 1, {"a": true, "b": 1, "c": 1.5, "d": 0}]]}"#.utf8)
         let batch = try WireDecoder.decode(data)
         #expect(batch.ops == [.props(id: 1, changed: ["a": .bool(true), "b": .number(1), "c": .number(1.5), "d": .number(0)])])
+    }
+
+    /// A style is declared once, before the first element with it. A batch that breaks this changes nothing.
+    @Test func refusesUnknownAndDuplicateStyles() throws {
+        let tree = Tree()
+        let padding: JSONValue = ["e": [["c": [:], "d": ["padding": 8]]]]
+        try tree.apply(Batch(seq: 1, ops: [
+            .style(number: 1, declared: padding), .create(id: 1, tag: "ts:box"),
+            .props(id: 1, changed: ["style": 1]), .insert(parent: 0, id: 1, before: nil),
+        ]))
+        let before = tree.outline()
+        #expect(throws: TreeError.unknownStyle(2)) {
+            try tree.apply(Batch(seq: 2, ops: [.create(id: 2, tag: "ts:box"), .props(id: 1, changed: ["style": 2])]))
+        }
+        #expect(throws: TreeError.duplicateStyle(1)) {
+            try tree.apply(Batch(seq: 2, ops: [.style(number: 1, declared: padding)]))
+        }
+        #expect(tree.outline() == before && tree.lastSeq == 1 && tree.count == 2)
+        // A reset holds every style: the ones from before it are gone, and its own use the same numbers.
+        #expect(throws: TreeError.unknownStyle(1)) {
+            try tree.apply(Batch(seq: 3, ops: [.create(id: 1, tag: "ts:box"), .props(id: 1, changed: ["style": 1])], reset: true))
+        }
+        let gap: JSONValue = ["e": [["c": [:], "d": ["gap": 4]]]]
+        try tree.apply(Batch(seq: 3, ops: [
+            .style(number: 1, declared: gap), .create(id: 1, tag: "ts:box"),
+            .props(id: 1, changed: ["style": 1]), .insert(parent: 0, id: 1, before: nil),
+        ], reset: true))
+        #expect(tree.node(1)?[prop: "style"] == gap)
+    }
+
+    /// `revisions.ts`: a second Model replacement of the same revision keeps only what was typed after it.
+    @Test func repeatedReplacementsKeepOnlyTheTypedSuffix() {
+        for (initial, typed, replacements, expected) in [
+            ("", "x", ["A", "B", ""], ["Ax", "Bx", "x"]),
+            ("old", "old!", ["new", "next"], ["new!", "next!"]),
+            ("abc", "ac", ["first", "second"], ["ac", "ac"]),
+        ] {
+            var field = TextRevisions()
+            _ = field.receive(.init(text: initial, rev: 0, edit: 0))
+            _ = field.edit(typed)
+            for (index, text) in replacements.enumerated() {
+                #expect(field.receive(.init(text: text, rev: 0, edit: index + 1))
+                    == .init(value: expected[index], rev: index + 2, edit: index + 1))
+            }
+        }
     }
 }

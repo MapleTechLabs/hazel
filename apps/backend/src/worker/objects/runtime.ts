@@ -84,9 +84,11 @@ import { InstallationTurn } from "./org/installation-index"
 import { assistantDeadlines, AssistantTickCall } from "./org/assistant"
 import { exportDeadlines, OrgExportTickCall } from "./org/exports"
 import { accessCheck } from "./org/access-check"
+import { botPermissionCheck } from "./org/bot-permission-check"
 import { discordServerCheck, DiscordServerCheckCall } from "./org/discord-servers"
 import { installationCheck } from "./org/installation-check"
 import { memberCheck } from "./org/member-check"
+import { readerCheck } from "./org/reader-check"
 import { shareCheck } from "./org/share-check"
 import { fillChannelActivity } from "./org/channel-activity"
 import { fillDmLastMessages } from "./org/dm-last-message"
@@ -172,6 +174,8 @@ type AlarmTimer =
 	| "shareCheck"
 	| "memberCheck"
 	| "installationCheck"
+	| "botPermissionCheck"
+	| "readerCheck"
 
 /** How long a failing alarm timer waits before its next run: 5 s doubling, capped at 10 min. */
 export const timerBackoffMs = (failures: number) =>
@@ -344,6 +348,8 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				withTimerBackoff("shareCheck", shareCheck.deadlines),
 				withTimerBackoff("memberCheck", memberCheck.deadlines),
 				withTimerBackoff("installationCheck", installationCheck.deadlines),
+				withTimerBackoff("botPermissionCheck", botPermissionCheck.deadlines),
+				withTimerBackoff("readerCheck", readerCheck.deadlines),
 			]),
 			(lists) => lists.flat(),
 		)
@@ -390,6 +396,8 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 							shareCheck.skip,
 							memberCheck.skip,
 							installationCheck.skip,
+							botPermissionCheck.skip,
+							readerCheck.skip,
 						],
 						{
 							discard: true,
@@ -731,6 +739,8 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					yield* runTimer("shareCheck", run(shareCheck.step(persisted)), undefined)
 					yield* runTimer("memberCheck", run(memberCheck.step(persisted)), undefined)
 					yield* runTimer("installationCheck", run(installationCheck.step(persisted)), undefined)
+					yield* runTimer("botPermissionCheck", run(botPermissionCheck.step(persisted)), undefined)
+					yield* runTimer("readerCheck", run(readerCheck.step(persisted)), undefined)
 					// A timer that failed after the rearm keeps the alarm `synced.alarm` armed (an
 					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
 				}

@@ -202,7 +202,7 @@ describe("Hazel host-mapped controls & full style kit", () => {
 			expect(menuOp).toBeDefined()
 			expect(sheetOp).toBeDefined()
 
-			// Fire native SwiftUI Toggle, DatePicker, and Menu events over wire v2!
+			// Fire native SwiftUI Toggle, DatePicker, and Menu events over the wire!
 			yield* native.receive(
 				JSON.stringify(["fire", toggleOp![1], "change", { checked: true }, batches[0]!.seq]),
 			)

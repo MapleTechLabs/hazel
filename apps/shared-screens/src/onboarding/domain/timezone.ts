@@ -63,25 +63,37 @@ export const UTC_OFFSETS: ReadonlyArray<{ readonly offset: number; readonly labe
 	...[6, 7, 8, 9, 10, 11, 12].map((offset) => ({ offset, label: `+${offset}` })),
 ]
 
-const hourMinuteAt = Option.liftThrowable((timezone: string, nowMs: number) =>
+const wallClockAt = Option.liftThrowable((timezone: string, nowMs: number) =>
 	new Intl.DateTimeFormat("en-US", {
 		timeZone: timezone,
+		year: "numeric",
+		month: "numeric",
+		day: "numeric",
 		hour: "numeric",
 		minute: "numeric",
 		hourCycle: "h23",
 	}).formatToParts(new Date(nowMs)),
 )
 
-/** `getTimezoneOffsetNumber` at `nowMs` instead of the wall clock; an unknown zone reads as UTC. */
+const MINUTE_MS = 60_000
+
+/**
+ * Hours ahead of UTC at `nowMs`; an unknown zone reads as UTC. The date counts: by the hour alone
+ * UTC+13 and UTC-11 look the same.
+ */
 export const offsetAt = (timezone: string, nowMs: number): number =>
-	Option.match(hourMinuteAt(timezone, nowMs), {
+	Option.match(wallClockAt(timezone, nowMs), {
 		onNone: () => 0,
 		onSome: (parts) => {
-			const now = new Date(nowMs)
 			const part = (type: string) => Number.parseInt(parts.find((p) => p.type === type)?.value || "0")
-			const hourDiff = part("hour") - now.getUTCHours()
-			const wrapped = hourDiff > 12 ? hourDiff - 24 : hourDiff < -12 ? hourDiff + 24 : hourDiff
-			return wrapped + (part("minute") - now.getUTCMinutes()) / 60
+			const wallMs = Date.UTC(
+				part("year"),
+				part("month") - 1,
+				part("day"),
+				part("hour"),
+				part("minute"),
+			)
+			return (wallMs / MINUTE_MS - Math.floor(nowMs / MINUTE_MS)) / 60
 		},
 	})
 
