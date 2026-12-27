@@ -1,6 +1,6 @@
 import { InvitationRepo, OrganizationRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
-import { CurrentUser, InternalServerError, withRemapDbErrors } from "@hazel/domain"
+import { CurrentUser, InternalServerError, UnauthorizedError, withRemapDbErrors } from "@hazel/domain"
 import {
 	Invitation,
 	InvitationAccepted,
@@ -23,6 +23,13 @@ import { orgTarget } from "../worker/objects/kinds"
 import { toUserProjection } from "../worker/objects/org/projections"
 import { Directory } from "./directory"
 import { InviteMailer } from "./invite-mailer"
+
+/** Links and invitations are for people; an admin installs a bot. */
+export const peopleOnly = () =>
+	new UnauthorizedError({
+		message: "Only people can join with a link or an invitation",
+		detail: "An organization's admin adds a bot by installing it",
+	})
 
 /** How long an invite link works. */
 const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
@@ -236,6 +243,7 @@ export class Invitations extends Context.Service<Invitations>()("Invitations", {
 							.limit(1),
 					)
 					if (Option.isNone(user)) return yield* new InvitationNotFoundError()
+					if (user.value.userType === "machine") return yield* peopleOnly()
 
 					// Claim it before joining: a revoke from here on finds it no longer pending, so nobody
 					// joins on a revoked invitation. Lost to a revoke (or another accept, or expiry) since

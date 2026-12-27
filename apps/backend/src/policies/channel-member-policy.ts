@@ -33,33 +33,28 @@ export class ChannelMemberPolicy extends Context.Service<ChannelMemberPolicy>()(
 									actor.id,
 								)
 
-								if (Option.isSome(orgMember) && isAdminOrOwner(orgMember.value.role)) {
-									return yield* Effect.succeed(true)
-								}
+								if (Option.isNone(orgMember)) return false
+
+								// A thread (Follow) goes by its parent channel.
+								const parent =
+									channel.type === "thread" && channel.parentChannelId !== null
+										? yield* channelRepo.findById(channel.parentChannelId)
+										: Option.none()
+								const source = Option.getOrElse(parent, () => channel)
 
 								// For public channels, any org member can join
-								if (channel.type === "public" && Option.isSome(orgMember)) {
-									return yield* Effect.succeed(true)
-								}
+								if (source.type === "public") return true
 
-								// A thread (Follow) is open to whoever is in its parent channel, or to any
-								// org member when the parent is public.
-								if (
-									channel.type === "thread" &&
-									channel.parentChannelId !== null &&
-									Option.isSome(orgMember)
-								) {
-									const parentId = channel.parentChannelId
-									const parent = yield* channelRepo.findById(parentId)
-									if (Option.isSome(parent) && parent.value.type === "public") return true
-									const inParent = yield* channelMemberRepo.findByChannelAndUser(
-										parentId,
-										actor.id,
-									)
-									return Option.isSome(inParent)
-								}
-
-								return yield* Effect.succeed(false)
+								const isAdmin = isAdminOrOwner(orgMember.value.role)
+								// Admins join private channels; a direct message is for the people in it.
+								if (isAdmin && source.type !== "single" && source.type !== "direct")
+									return true
+								if (!isAdmin && channel.type !== "thread") return false
+								const inSource = yield* channelMemberRepo.findByChannelAndUser(
+									source.id,
+									actor.id,
+								)
+								return Option.isSome(inSource)
 							}),
 						),
 					),

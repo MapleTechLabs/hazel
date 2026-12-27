@@ -37,6 +37,7 @@ import {
 	historyLimitOf,
 	isRetryable,
 	LinkFailure,
+	NOT_PERMITTED,
 	linkFailureCopy,
 	ListLinksFailure,
 	listLinksFailureCopy,
@@ -656,6 +657,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 								title: "Connection not found",
 								description: "This connection may have already been deleted.",
 							},
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -829,10 +831,13 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 						.run(showToast(successToast(title))),
 				reloadLinks,
 			),
-		FailedCreateLink: ($, { reason }) =>
-			$.evolve({ form: (form) => form && { ...form, submission: "Idle" as const } }).run(
-				showToast(errorToast(createLinkFailureCopy(reason))),
-			),
+		FailedCreateLink: ($, { reason }) => {
+			const connection = foundConnection($.model)
+			if (connection === null) return $.model
+			return $.evolve({ form: (form) => form && { ...form, submission: "Idle" as const } }).run(
+				showToast(errorToast(createLinkFailureCopy(connection.provider, reason))),
+			)
+		},
 	},
 	subscriptions: ({ props, model }) => {
 		const organizationId = props.session.organization?.id ?? null

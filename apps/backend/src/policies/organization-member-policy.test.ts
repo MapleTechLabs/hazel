@@ -35,6 +35,15 @@ const makeOrgMemberRepoLayer = (membersById: Record<string, MemberData>, orgMemb
 				const role = orgMembers[`${organizationId}:${userId}`]
 				return Effect.succeed(role ? Option.some({ organizationId, userId, role }) : Option.none())
 			},
+			hasOtherOwner: (organizationId: OrganizationId, userId: UserId) =>
+				Effect.succeed(
+					Object.entries(orgMembers).some(
+						([key, role]) =>
+							role === "owner" &&
+							key.startsWith(`${organizationId}:`) &&
+							key !== `${organizationId}:${userId}`,
+					),
+				),
 		}),
 	)
 
@@ -45,29 +54,23 @@ const makePolicyLayer = (membersById: Record<string, MemberData>, orgMembers: Re
 	)
 
 describe("OrganizationMemberPolicy", () => {
-	it("canCreate allows non-member to join", async () => {
-		const actor = makeActor()
-		const layer = makePolicyLayer({}, {})
+	it.each([undefined, "member", "admin", "owner"] as const)(
+		"canCreate denies a caller who is %s",
+		async (role) => {
+			const actor = makeActor()
+			const layer = makePolicyLayer(
+				{},
+				role === undefined ? {} : { [`${TEST_ORG_ID}:${actor.id}`]: role },
+			)
 
-		const result = await runWithActorEither(
-			OrganizationMemberPolicy.use((policy) => policy.canCreate(TEST_ORG_ID)),
-			layer,
-			actor,
-		)
-		expect(Result.isSuccess(result)).toBe(true)
-	})
-
-	it("canCreate denies already-existing member", async () => {
-		const actor = makeActor()
-		const layer = makePolicyLayer({}, { [`${TEST_ORG_ID}:${actor.id}`]: "member" })
-
-		const result = await runWithActorEither(
-			OrganizationMemberPolicy.use((policy) => policy.canCreate(TEST_ORG_ID)),
-			layer,
-			actor,
-		)
-		expect(Result.isFailure(result)).toBe(true)
-	})
+			const result = await runWithActorEither(
+				OrganizationMemberPolicy.use((policy) => policy.canCreate(TEST_ORG_ID)),
+				layer,
+				actor,
+			)
+			expect(Result.isFailure(result) && UnauthorizedError.is(result.failure)).toBe(true)
+		},
+	)
 
 	/** `canUpdate` for `actor`, who holds `actorRole`, on a target member holding `targetRole`. */
 	const update = (options: {
@@ -193,21 +196,42 @@ describe("OrganizationMemberPolicy", () => {
 		expect(Result.isSuccess(result)).toBe(true)
 	})
 
-	it("canDelete denies org owner (only admin allowed)", async () => {
-		const owner = makeActor({ id: OWNER_USER_ID })
-		const layer = makePolicyLayer(
-			{ [MEMBER_ID]: { userId: TARGET_USER_ID, organizationId: TEST_ORG_ID, role: "member" } },
-			{ [`${TEST_ORG_ID}:${OWNER_USER_ID}`]: "owner" },
-		)
-
-		const result = await runWithActorEither(
+	/** `canDelete` by a holder of `actorRole`, of themselves or of a member holding `targetRole`. */
+	const remove = (
+		actorRole: Role | undefined,
+		targetRole: Role | "self",
+		others: Record<string, Role> = {},
+	) => {
+		const actor = makeActor({ id: OWNER_USER_ID })
+		const self = targetRole === "self"
+		const userId = self ? actor.id : TARGET_USER_ID
+		const role = self ? (actorRole ?? "member") : targetRole
+		const roles = new Map<string, Role>([[`${TEST_ORG_ID}:${userId}`, role], ...Object.entries(others)])
+		if (actorRole !== undefined) roles.set(`${TEST_ORG_ID}:${actor.id}`, actorRole)
+		return runWithActorEither(
 			OrganizationMemberPolicy.use((policy) => policy.canDelete(MEMBER_ID)),
-			layer,
-			owner,
-		)
-		expect(Result.isFailure(result)).toBe(true)
-		if (Result.isFailure(result)) {
-			expect(UnauthorizedError.is(result.failure)).toBe(true)
+			makePolicyLayer(
+				{ [MEMBER_ID]: { userId, organizationId: TEST_ORG_ID, role } },
+				Object.fromEntries(roles),
+			),
+			actor,
+		).then(Result.isSuccess)
+	}
+
+	it("canDelete lets an owner remove anyone, and an admin anyone but an owner", async () => {
+		for (const target of ["member", "admin", "owner"] as const) {
+			expect([target, await remove("owner", target)]).toEqual([target, true])
+			expect([target, await remove("admin", target)]).toEqual([target, target !== "owner"])
+			expect([target, await remove("member", target)]).toEqual([target, false])
+			expect([target, await remove(undefined, target)]).toEqual([target, false])
 		}
+	})
+
+	it("canDelete lets everyone leave but the last owner", async () => {
+		expect(await remove("member", "self")).toBe(true)
+		expect(await remove("admin", "self")).toBe(true)
+		expect(await remove("owner", "self")).toBe(false)
+		expect(await remove("owner", "self", { [`${TEST_ORG_ID}:${ADMIN_USER_ID}`]: "admin" })).toBe(false)
+		expect(await remove("owner", "self", { [`${TEST_ORG_ID}:${ADMIN_USER_ID}`]: "owner" })).toBe(true)
 	})
 })

@@ -6,6 +6,7 @@ import { UiSchema } from "@effect/ui"
 import { ChannelId, HtmlRenderId, MessageId, UserId } from "@hazel/schema"
 import { Content, MessageAction } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
+import { CustomerAuthorInfo } from "../customers/data/chat-authors"
 import { ProfileAction, ProfilePresence } from "./components/ProfileCard"
 import { RichParts } from "./rich/embeds"
 import { LiveEvent } from "./rich/live-replies"
@@ -151,6 +152,8 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	UpdatedReactions: { reactions: Schema.Array(ChatReaction) },
 	UpdatedUsers: { users: Schema.Array(ChatUser) },
 	UpdatedBots: { bots: Schema.Array(Named) },
+	/** The org's classified authors while the channel (or a thread's parent) is linked to a customer; else null. */
+	UpdatedCustomerAuthors: { authors: Schema.NullOr(Schema.Array(CustomerAuthorInfo)) },
 	UpdatedAttachments: { attachments: Schema.Array(ChatAttachment) },
 	UpdatedThreadNames: { threads: Schema.Array(Named) },
 	UpdatedThreadMessages: { messages: Schema.Array(ThreadMessage) },

@@ -76,7 +76,7 @@ export const organizationProfile = Effect.fn("OrgObject.profile")(function* () {
 	return Option.getOrNull(row)
 })
 
-/** Public and private channels, for an active member of the org. */
+/** The channels an active member of the org sees in the app: `channel_access` decides, as there. */
 export const listChannels = Effect.fn("OrgObject.listChannels")(function* (payload: {
 	readonly userId: UserId
 }) {
@@ -100,12 +100,21 @@ export const listChannels = Effect.fn("OrgObject.listChannels")(function* (paylo
 		})
 	}
 	const rows = yield* db.run(
-		SQLite.from(schema.channelsTable)
-			.select("id", "name", "type", "organizationId")
+		SQLite.from(schema.channelsTable, "c")
+			.leftJoin(schema.channelAccessTable, "ca", (c, ca) =>
+				SQLite.and(ca.channelId.eq(c.id), ca.userId.eq(payload.userId)),
+			)
+			.select(($) => ({
+				id: $.id,
+				name: $.name,
+				type: $.type,
+				organizationId: $.organizationId,
+				viewerId: $.ca.userId,
+			}))
 			.where(($) => [$.organizationId.eq(organizationId), $.deletedAt.isNull()]),
 	)
 
-	return rows.flatMap((row) =>
-		row.type === "public" || row.type === "private" ? [{ ...row, type: row.type }] : [],
+	return rows.flatMap(({ viewerId, type, ...row }) =>
+		type === "public" || (type === "private" && viewerId !== null) ? [{ ...row, type }] : [],
 	)
 })

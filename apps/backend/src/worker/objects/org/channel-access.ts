@@ -27,7 +27,8 @@ import { readObjectMeta, writeObjectMeta } from "../meta"
 import { UserEffects } from "../effects/user-effects"
 import { ConnectOrgEffects } from "../connect-wire"
 import { channelTarget, orgTarget, userTarget } from "../kinds"
-import { activeMountOf, conversationOf, mountsOf } from "./connect"
+import { endFormerMemberRings } from "./call-ring"
+import { activeMountOf, conversationOf, dropFormerHostParticipant, mountsOf } from "./connect"
 import { publishCustomerMembers } from "./customer-members"
 import { toUserProjection } from "./projections"
 
@@ -82,7 +83,11 @@ export const channelViewersPayload = Effect.fn("OrgObject.channelViewersPayload"
 		: yield* db.run(
 				SQLite.from(schema.connectParticipantsTable)
 					.select("userId", "homeOrganizationId")
-					.where(($) => [$.conversationId.eq(mount.value.conversationId), $.deletedAt.isNull()]),
+					.where(($) => [
+						$.conversationId.eq(mount.value.conversationId),
+						$.homeOrganizationId.neq(organizationId),
+						$.deletedAt.isNull(),
+					]),
 			)
 	const roleOf = new Map(members.map((member) => [member.userId, member.role]))
 	const homeOf = new Map(participants.map((p) => [p.userId, p.homeOrganizationId]))
@@ -233,17 +238,71 @@ export const syncChannelAccess = Effect.fn("OrgObject.syncChannelAccess")(functi
 	yield* publishChannelAccess(channelId, options)
 })
 
+const threadsOf = (channelId: ChannelId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.run(
+			SQLite.from(schema.channelsTable)
+				.select("id")
+				.where(($) => [$.parentChannelId.eq(channelId), $.type.eq("thread")]),
+		),
+	)
+
 /** The channel and its threads: a parent's access is its threads' too. */
 export const syncChannelTree = Effect.fn("OrgObject.syncChannelTree")(function* (channelId: ChannelId) {
-	const db = yield* Database.Database
 	yield* syncChannelAccess(channelId)
-	const threads = yield* db.run(
-		SQLite.from(schema.channelsTable)
-			.select("id")
-			.where(($) => [$.parentChannelId.eq(channelId), $.type.eq("thread")]),
-	)
+	const threads = yield* threadsOf(channelId)
 	yield* Effect.forEach(threads, (thread) => syncChannelAccess(thread.id), { discard: true })
 })
+
+/** The channel's readers who are in its organization: the ones who read its threads. */
+const memberReadersOf = Effect.fn("OrgObject.memberReadersOf")(function* (channelId: ChannelId) {
+	const db = yield* Database.Database
+	const rows = yield* db.run(
+		SQLite.from(schema.channelAccessTable, "ca")
+			.innerJoin(schema.organizationMembersTable, "om", (ca, om) =>
+				SQLite.and(
+					om.organizationId.eq(ca.organizationId),
+					om.userId.eq(ca.userId),
+					om.deletedAt.isNull(),
+				),
+			)
+			.select(($) => ({ userId: $.userId }))
+			.where(($) => [$.channelId.eq(channelId)]),
+	)
+	return new Set(rows.map((row) => row.userId))
+})
+
+/**
+ * A shared channel after its participants changed, with its threads when that moved someone of this
+ * organization (a guest who is in it too). Most such changes move guests only, who read no thread,
+ * so they leave the threads alone; of the threads, only those whose readers changed are projected.
+ */
+export const syncSharedChannel = Effect.fn("OrgObject.syncSharedChannel")(function* (channelId: ChannelId) {
+	const channelAccess = yield* ChannelAccessSyncService
+	const before = yield* memberReadersOf(channelId)
+	yield* syncChannelAccess(channelId)
+	const after = yield* memberReadersOf(channelId)
+	if (before.size === after.size && [...before].every((userId) => after.has(userId))) return
+	yield* Effect.forEach(
+		yield* threadsOf(channelId),
+		(thread) =>
+			Effect.flatMap(channelAccess.syncChannel(thread.id), (changed) =>
+				changed ? publishChannelAccess(thread.id) : Effect.void,
+			),
+		{ discard: true },
+	)
+})
+
+/** Whether `userId` reads the channel. */
+export const readsChannel = (channelId: ChannelId, userId: UserId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.first(
+			SQLite.from(schema.channelAccessTable)
+				.select("userId")
+				.where(($) => [$.channelId.eq(channelId), $.userId.eq(userId)])
+				.limit(1),
+		),
+	).pipe(Effect.map(Option.isSome))
 
 const accessOf = (userId: UserId) =>
 	Effect.flatMap(Database.Database, (db) =>
@@ -282,22 +341,57 @@ export const publishMembership = Effect.fn("OrgObject.publishMembership")(functi
 	yield* enqueueEffect(UserEffects.setOrganization, userTarget(userId), { organizationId, deletedAt })
 })
 
+/** This organization's shared channels that `userId` reads through another organization. */
+const readAsGuest = Effect.fn("OrgObject.readAsGuest")(function* (
+	userId: UserId,
+	organizationId: OrganizationId,
+) {
+	const db = yield* Database.Database
+	const rows = yield* db.run(
+		SQLite.from(schema.connectParticipantsTable, "cp")
+			.innerJoin(schema.connectConversationChannelsTable, "cc", (cp, cc) =>
+				SQLite.and(
+					cc.conversationId.eq(cp.conversationId),
+					cc.organizationId.eq(organizationId),
+					cc.deletedAt.isNull(),
+				),
+			)
+			.select(($) => ({ channelId: $.cc.channelId }))
+			.where(($) => [
+				$.userId.eq(userId),
+				$.homeOrganizationId.neq(organizationId),
+				$.deletedAt.isNull(),
+			]),
+	)
+	return new Set(rows.map((row) => row.channelId))
+})
+
 /**
  * After `userId`'s membership (org or channel) changed: recompute their `channel_access`, project
  * every channel whose readers changed (all of theirs with `republish`, e.g. a role change), and
- * their membership. Inside the handler's transaction.
+ * their membership. Someone who joins or leaves the org and reads a shared channel through another
+ * one all along keeps their access, but not their role there. A DM's call that rings them stops
+ * ringing once they are out of it. Inside the handler's transaction.
  */
 export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function* (
 	userId: UserId,
 	organizationId: OrganizationId,
-	options?: { readonly republish?: boolean; readonly membership?: boolean },
+	options?: {
+		readonly republish?: boolean
+		readonly membership?: boolean
+		/** The channel membership that just ended. */
+		readonly left?: schema.ChannelMember
+	},
 ) {
 	const channelAccess = yield* ChannelAccessSyncService
+	yield* dropFormerHostParticipant(userId, organizationId)
 	const before = yield* accessOf(userId)
 	yield* channelAccess.syncUserInOrganization(userId, organizationId)
 	const after = yield* accessOf(userId)
+	const asGuest =
+		options?.membership === false ? new Set<ChannelId>() : yield* readAsGuest(userId, organizationId)
 	const changed = new Set<ChannelId>()
-	for (const id of before) if (!after.has(id) || options?.republish) changed.add(id)
+	for (const id of before) if (!after.has(id) || options?.republish || asGuest.has(id)) changed.add(id)
 	// Channels the user only gained: a grant, so the answer does not wait on their objects.
 	const granted = new Set<ChannelId>()
 	for (const id of after) {
@@ -306,6 +400,7 @@ export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function
 		else granted.add(id)
 	}
 	yield* Effect.forEach(changed, (id) => publishChannelAccess(id), { discard: true })
+	yield* endFormerMemberRings(userId, organizationId, options?.left)
 	yield* Effect.forEach(granted, (id) => publishChannelAccess(id, { grant: true }), { discard: true })
 	if (options?.membership !== false) yield* publishMembership(userId, organizationId)
 	// Joined, left, or (`republish`) changed role: the customers object's members.
