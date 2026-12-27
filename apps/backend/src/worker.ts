@@ -149,8 +149,8 @@ const props = Effect.gen(function* () {
 		observability: {
 			enabled: true,
 			logs: { enabled: true, invocationLogs: true, destinations: ["maple-logs"] },
-			// Traces reach Maple through the SDK (`hazelTelemetry`), not the Cloudflare destination.
-			traces: { enabled: true },
+			// Traces come from the SDK (`hazelTelemetry`); a second set from the platform is not needed.
+			traces: { enabled: false },
 		},
 		env: {
 			[DIRECTORY_DB_BINDING]: stack.directoryDb,
