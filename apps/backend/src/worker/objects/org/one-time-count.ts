@@ -17,7 +17,7 @@ export const ATTEMPTS = 3
 
 const Totals = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Finite))
 
-interface OneTimeCount<P, E> {
+interface OneTimeCount<P, E, R> {
 	/** The row of `_object_meta`, and the span's name. */
 	readonly key: string
 	/** Raise it to have every object report the totals it kept once more. */
@@ -25,7 +25,7 @@ interface OneTimeCount<P, E> {
 	readonly start: P
 	readonly progress: Schema.Codec<P, string>
 	/** The progress after the next step, with no attempts; `null` when there is nothing left. */
-	readonly next: (progress: P) => Effect.Effect<P | null, E, Database.Database>
+	readonly next: (progress: P) => Effect.Effect<P | null, E, Database.Database | R>
 	readonly totals: (progress: P, failed: 0 | 1) => typeof Totals.Type
 }
 
@@ -38,14 +38,14 @@ const logFailure = (key: string, cause: Cause.Cause<unknown>) => {
 	})
 }
 
-export const makeOneTimeCount = <P extends { readonly attempts: number }, E>({
+export const makeOneTimeCount = <P extends { readonly attempts: number }, E, R = never>({
 	key,
 	report,
 	start,
 	progress: Progress,
 	next,
 	totals,
-}: OneTimeCount<P, E>) => {
+}: OneTimeCount<P, E, R>) => {
 	const done = `done:${report}:`
 	const isDone = (stored: Option.Option<string>) => Option.isSome(stored) && stored.value.startsWith(done)
 
