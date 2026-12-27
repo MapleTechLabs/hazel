@@ -9,6 +9,7 @@
  * org on every message. DMs older than the columns are filled once when the object activates.
  */
 import { Database, SQLite, schema } from "@hazel/db"
+import type { Channel } from "@hazel/domain/models"
 import type { ChannelId, UserId } from "@hazel/schema"
 import { Effect, Option } from "effect"
 import { readObjectMeta, writeObjectMeta } from "../meta"
@@ -33,6 +34,14 @@ export const dmPreviewOf = (searchText: string): string | null => {
 				.join("")
 				.trimEnd()}…`
 }
+
+/** The channel's row for someone who does not read it: without its last message. */
+export const withoutLastMessage = (channel: Channel.Type): Channel.Type => ({
+	...channel,
+	lastMessageAt: null,
+	lastMessageAuthorId: null,
+	lastMessagePreview: null,
+})
 
 /** Recompute the DM's last message from the search index; a no-op for any other channel. */
 export const refreshDmLastMessage = Effect.fn("OrgObject.refreshDmLastMessage")(function* (

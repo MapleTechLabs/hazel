@@ -6,9 +6,10 @@
 import { Database, SQLite, schema } from "@hazel/db"
 import { type BotGatewayEnvelope, createBotGatewayPartitionKey } from "@hazel/domain"
 import { Channel, ChannelMember } from "@hazel/domain/models"
-import { OrganizationId } from "@hazel/schema"
+import { type BotId, type ChannelId, OrganizationId } from "@hazel/schema"
 import { DateTime, Effect, Schema } from "effect"
 import { BotGatewayTransport } from "../../../services/bot-gateway-transport"
+import { withoutLastMessage } from "./dm-last-message"
 
 const toEpochMs = (value: Date | DateTime.Utc | null | undefined): number | undefined =>
 	value === null || value === undefined
@@ -28,10 +29,10 @@ export const ChannelMemberEventPayload = Schema.Struct({
 	member: ChannelMember.Schema,
 })
 
-/** Append `envelope` to every bot installed in `organizationId` (org-local `bot_installations`). */
+/** Append each bot's envelope to every bot installed in `organizationId` (org-local `bot_installations`). */
 const publishToInstalledBots = Effect.fn("OrgObject.publishToInstalledBots")(function* (
 	organizationId: OrganizationId,
-	envelope: BotGatewayEnvelope,
+	envelopeFor: (botId: BotId) => BotGatewayEnvelope,
 ) {
 	const db = yield* Database.Database
 	const transport = yield* BotGatewayTransport
@@ -41,17 +42,36 @@ const publishToInstalledBots = Effect.fn("OrgObject.publishToInstalledBots")(fun
 			.where(($) => [$.organizationId.eq(organizationId)]),
 	)
 	// Each install's region session: the region it was installed for (`bot_installations.region`).
-	yield* Effect.forEach(installed, (row) => transport.append(row.botId, envelope, row.region), {
-		concurrency: 8,
-		discard: true,
-	})
+	yield* Effect.forEach(
+		installed,
+		(row) => transport.append(row.botId, envelopeFor(row.botId), row.region),
+		{
+			concurrency: 8,
+			discard: true,
+		},
+	)
 	yield* Effect.annotateCurrentSpan({ "bot_gateway.bots": installed.length })
 })
 
-export const publishChannelEvent = (payload: typeof ChannelEventPayload.Type) => {
+/** The bots that read the channel now; none once it is deleted. */
+const botsReading = (channelId: ChannelId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.run(
+			SQLite.from(schema.channelAccessTable, "ca")
+				.innerJoin(schema.botsTable, "bot", (ca, bot) => bot.userId.eq(ca.userId))
+				.select(($) => ({ botId: $.bot.id }))
+				.where(($) => [$.channelId.eq(channelId)]),
+		),
+	).pipe(Effect.map((rows) => new Set(rows.map((row) => row.botId))))
+
+/** A channel's last message goes to the bots that read it. */
+export const publishChannelEvent = Effect.fn("OrgObject.publishChannelEvent")(function* (
+	payload: typeof ChannelEventPayload.Type,
+) {
 	const { channel, eventType } = payload
 	const occurredAt = toEpochMs(channel.updatedAt) ?? toEpochMs(channel.createdAt) ?? Date.now()
-	return publishToInstalledBots(channel.organizationId, {
+	const reading = yield* botsReading(channel.id)
+	yield* publishToInstalledBots(channel.organizationId, (botId) => ({
 		schemaVersion: 1,
 		deliveryId: crypto.randomUUID(),
 		partitionKey: createBotGatewayPartitionKey({
@@ -61,15 +81,15 @@ export const publishChannelEvent = (payload: typeof ChannelEventPayload.Type) =>
 		occurredAt,
 		idempotencyKey: `${eventType}:${channel.id}:${occurredAt}`,
 		eventType,
-		payload: channel,
-	})
-}
+		payload: reading.has(botId) ? channel : withoutLastMessage(channel),
+	}))
+})
 
 export const publishChannelMemberEvent = (payload: typeof ChannelMemberEventPayload.Type) => {
 	const { member, eventType } = payload
 	const organizationId = payload.organizationId
 	const occurredAt = toEpochMs(member.createdAt) ?? toEpochMs(member.joinedAt) ?? Date.now()
-	return publishToInstalledBots(organizationId, {
+	return publishToInstalledBots(organizationId, () => ({
 		schemaVersion: 1,
 		deliveryId: crypto.randomUUID(),
 		partitionKey: createBotGatewayPartitionKey({ organizationId, channelId: member.channelId }),
@@ -77,5 +97,5 @@ export const publishChannelMemberEvent = (payload: typeof ChannelMemberEventPayl
 		idempotencyKey: `${eventType}:${member.id}:${occurredAt}`,
 		eventType,
 		payload: member,
-	})
+	}))
 }

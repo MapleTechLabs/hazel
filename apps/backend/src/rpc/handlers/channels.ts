@@ -25,6 +25,7 @@ import { channelTarget } from "../../worker/objects/kinds"
 import { readsChannel, syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { forgetChannelCustomer } from "../../worker/objects/org/channel-customers"
 import { hostChannelOf, publishHostChannel } from "../../worker/objects/org/connect"
+import { withoutLastMessage } from "../../worker/objects/org/dm-last-message"
 import { ChannelViewers } from "../../services/channel-viewers"
 import { Directory } from "../../services/directory"
 import { requestThreadName } from "../../worker/objects/channel/message-events"
@@ -163,6 +164,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 				db
 					.transaction(
 						Effect.gen(function* () {
+							const user = yield* CurrentUser.Context
 							yield* channelPolicy.canUpdate(id)
 							const updatedChannel = yield* channelRepo.update({
 								id,
@@ -178,7 +180,9 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 							const txid = yield* generateTransactionId()
 
 							return new ChannelResponse({
-								data: updatedChannel,
+								data: (yield* readsChannel(id, user.id))
+									? updatedChannel
+									: withoutLastMessage(updatedChannel),
 								transactionId: txid,
 							})
 						}),

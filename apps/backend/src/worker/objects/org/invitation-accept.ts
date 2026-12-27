@@ -60,7 +60,12 @@ export const acceptInvitation = Effect.fn("OrgObject.acceptInvitation")(function
 	const general = yield* db.first(
 		SQLite.from(schema.channelsTable)
 			.select("id")
-			.where(($) => [$.organizationId.eq(organizationId), $.name.eq("general"), $.deletedAt.isNull()])
+			.where(($) => [
+				$.organizationId.eq(organizationId),
+				$.name.eq("general"),
+				$.type.in_("public", "private"),
+				$.deletedAt.isNull(),
+			])
 			.limit(1),
 	)
 	if (Option.isSome(general)) {
