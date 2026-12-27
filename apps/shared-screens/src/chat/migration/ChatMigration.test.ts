@@ -2,7 +2,7 @@ import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { BROWSER_NOT_OPENED } from "../../app/provider-page"
+import { BROWSER_NOT_OPENED, CONTINUE_IN_BROWSER } from "../../app/provider-page"
 import { ShowToast } from "../../app/requests"
 import { showPlainToast } from "../../lib/toast"
 import {
@@ -204,69 +204,158 @@ describe("chat migration wizard", () => {
 				GetAuthorizationUrl,
 				ChatMigrationMessage.SucceededGetAuthorizationUrl({
 					organizationId: org,
+					provider: "slack",
 					url: "https://slack.test/oauth",
 				}),
 			)
-			.expectExact(RedirectToProvider.make({ url: "https://slack.test/oauth" }))
-			.resolve(RedirectToProvider, ChatMigrationMessage.OpenedProvider({ opened: "Here" }))
+			.expectExact(
+				RedirectToProvider.make({
+					organizationId: org,
+					provider: "slack",
+					url: "https://slack.test/oauth",
+				}),
+			)
+			.resolve(
+				RedirectToProvider,
+				ChatMigrationMessage.OpenedProvider({
+					organizationId: org,
+					provider: "slack",
+					opened: "Here",
+				}),
+			)
 			.expect(button("Opening..."))
 			.toExist()
 	})
 
-	/** Slack is not connected, and its consent page has `opened`. */
-	const authorizing = (opened: "Browser" | "Failed") =>
-		start()
-			.fire(byProp("choiceGroup", "label", "Platform"), "change", { selected: ["slack"] })
-			.resolve(
-				ListWorkspaces,
-				ChatMigrationMessage.FailedListWorkspaces({
-					organizationId: org,
-					provider: "slack",
-					problem: null,
-				}),
-			)
-			.fire(button("Connect Slack"), "press")
+	const asked = (provider: "slack" | "discord") => ListWorkspaces.make({ organizationId: org, provider })
+	const notConnected = (provider: "slack" | "discord") =>
+		ChatMigrationMessage.FailedListWorkspaces({ organizationId: org, provider, problem: null })
+	const changed = (provider: "slack" | "discord", organizationId = org, isActive = true) =>
+		ChatMigrationMessage.ChangedConnection({ organizationId, provider, isActive })
+	const waiting = (provider: "slack" | "discord") => `providerConnection:"${org}","${provider}"`
+	const pick = (provider: "slack" | "discord") =>
+		[byProp("choiceGroup", "label", "Platform"), "change", { selected: [provider] }] as const
+
+	type Wizard = ReturnType<typeof start>
+	/** Picks `provider`, which is not connected. */
+	const pickUnconnected = (wizard: Wizard, provider: "slack" | "discord") =>
+		wizard.fire(...pick(provider)).resolve(ListWorkspaces, notConnected(provider))
+	/** Presses Connect; the consent page `opened`, and the toast that goes with it shows. */
+	const connect = (wizard: Wizard, provider: "slack" | "discord", opened: "Browser" | "Failed") => {
+		const url = `https://${provider}.test/oauth`
+		const toast =
+			opened === "Browser"
+				? showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description)
+				: showPlainToast("error", BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED.description)
+		return wizard
+			.fire(button(provider === "slack" ? "Connect Slack" : "Connect Discord"), "press")
 			.resolve(
 				GetAuthorizationUrl,
-				ChatMigrationMessage.SucceededGetAuthorizationUrl({
-					organizationId: org,
-					url: "https://slack.test/oauth",
-				}),
+				ChatMigrationMessage.SucceededGetAuthorizationUrl({ organizationId: org, provider, url }),
 			)
-			.resolve(RedirectToProvider, ChatMigrationMessage.OpenedProvider({ opened }))
+			.expectExact(RedirectToProvider.make({ organizationId: org, provider, url }))
+			.resolve(
+				RedirectToProvider,
+				ChatMigrationMessage.OpenedProvider({ organizationId: org, provider, opened }),
+			)
+			.expectExact(toast)
+			.resolve(ShowToast, Component.noop)
+	}
+	/** Slack's consent page is open in the browser. */
+	const inBrowser = () => connect(pickUnconnected(start(), "slack"), "slack", "Browser")
 
 	test("with the consent page in the browser, it goes on once the connection is made", () => {
-		authorizing("Browser")
-			.expectNone()
+		inBrowser()
 			.expect(button("Connect Slack"))
 			.toExist()
-			.subscription(
-				`providerConnection:"${org}","slack"`,
-				ChatMigrationMessage.ChangedConnection({
-					organizationId: org,
-					provider: "slack",
-					isActive: false,
-				}),
-			)
+			.subscription(waiting("slack"), changed("slack", org, false))
 			.expectNone()
-			.subscription(
-				`providerConnection:"${org}","slack"`,
-				ChatMigrationMessage.ChangedConnection({
-					organizationId: org,
-					provider: "slack",
-					isActive: true,
-				}),
-			)
-			.expectExact(ListWorkspaces.make({ organizationId: org, provider: "slack" }))
+			.subscription(waiting("slack"), changed("slack"))
+			.expectExact(asked("slack"))
 			.keepPending(ListWorkspaces)
 	})
 
 	test("a browser that did not open says so, and Connect can be pressed again", () => {
-		authorizing("Failed")
-			.expectExact(showPlainToast("error", BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED.description))
-			.resolve(ShowToast, Component.noop)
+		connect(pickUnconnected(start(), "slack"), "slack", "Failed")
 			.expect(button("Connect Slack"))
 			.toExist()
+	})
+
+	test("it keeps waiting when a change of the connection does not connect it yet", () => {
+		const s = inBrowser()
+			.subscription(waiting("slack"), changed("slack"))
+			.resolve(ListWorkspaces, notConnected("slack"))
+			// One change asks once.
+			.expectNone()
+			.expect(button("Connect Slack"))
+			.toExist()
+		s.subscription(waiting("slack"), changed("slack"))
+			.expectExact(asked("slack"))
+			.keepPending(ListWorkspaces)
+	})
+
+	test("a connection made while it lists the workspaces is asked for once more", () => {
+		inBrowser()
+			.subscription(waiting("slack"), changed("slack"))
+			.expectExact(asked("slack"))
+			.keepPending(ListWorkspaces)
+			.subscription(waiting("slack"), changed("slack"))
+			.resolve(ListWorkspaces, notConnected("slack"))
+			.expectExact(asked("slack"))
+			.resolve(ListWorkspaces, notConnected("slack"))
+			.expectNone()
+	})
+
+	test("it keeps waiting after Back and the same platform again", () => {
+		pickUnconnected(inBrowser().fire(button("Back"), "press"), "slack")
+			.subscription(waiting("slack"), changed("slack"))
+			.expectExact(asked("slack"))
+			.keepPending(ListWorkspaces)
+	})
+
+	test("it keeps waiting when a second Connect does not open the browser", () => {
+		connect(inBrowser(), "slack", "Failed")
+			.subscription(waiting("slack"), changed("slack"))
+			.expectExact(asked("slack"))
+			.keepPending(ListWorkspaces)
+	})
+
+	test("only the platform on screen moves on, each with its own page in the browser", () => {
+		const s = pickUnconnected(inBrowser().fire(button("Back"), "press"), "discord")
+		s.subscription(waiting("slack"), changed("slack"))
+			.expectNone()
+			.expect(heading("Connect Discord"))
+			.toExist()
+		connect(s, "discord", "Browser")
+			.subscription(waiting("slack"), changed("slack"))
+			.expectNone()
+			.subscription(waiting("discord"), changed("discord"))
+			.expectExact(asked("discord"))
+			.keepPending(ListWorkspaces)
+	})
+
+	test("another organization's connection moves nothing on", () => {
+		const other = OrganizationId.make("00000002-0000-4000-8000-000000000002")
+		const s = inBrowser().subscription(waiting("slack"), changed("slack", other)).expectNone()
+		expect(s.subscriptions).toEqual([waiting("slack")])
+		// Its page was opened for the first organization, not for the one now shown.
+		s.props({ ...props, organizationId: other })
+		expect(s.subscriptions).toEqual([])
+	})
+
+	test("once connected it waits no more", () => {
+		const s = inBrowser()
+			.subscription(waiting("slack"), changed("slack"))
+			.resolve(
+				ListWorkspaces,
+				ChatMigrationMessage.SucceededListWorkspaces({
+					organizationId: org,
+					provider: "slack",
+					workspaces: [slackWorkspace],
+				}),
+			)
+			.keepPending(PrepareWorkspace)
+		expect(s.subscriptions).toEqual([])
 	})
 
 	test("a failed step says why and retries it", () => {

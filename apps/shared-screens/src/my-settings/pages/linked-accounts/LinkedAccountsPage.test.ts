@@ -1,8 +1,9 @@
 import { Component } from "@effect/ui"
 import { Scene } from "@effect/ui/testing"
 import { describe, test } from "vitest"
-import { BROWSER_NOT_OPENED } from "../../../app/provider-page"
+import { BROWSER_NOT_OPENED, CONTINUE_IN_BROWSER } from "../../../app/provider-page"
 import { Navigate, ShowToast } from "../../../app/requests"
+import { showPlainToast } from "../../../lib/toast"
 import { errorToast, successToast } from "../../../modals/feedback"
 import { button, organizationId, session } from "../../../modals/test-support"
 import {
@@ -94,6 +95,8 @@ describe("linked accounts page", () => {
 			.fire(button("Link Slack"), "press")
 			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ url: "https://slack.com/oauth" }))
 			.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Browser" }))
+			.expectExact(showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description))
+			.resolve(ShowToast, Component.noop)
 			.expectNone()
 			.expect(button("Link Slack"))
 			.toExist()

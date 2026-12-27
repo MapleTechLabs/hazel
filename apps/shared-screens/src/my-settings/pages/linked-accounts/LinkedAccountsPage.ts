@@ -12,11 +12,17 @@ import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
-import { BROWSER_NOT_OPENED, ProviderPage, ProviderPageOpened } from "../../../app/provider-page"
+import {
+	BROWSER_NOT_OPENED,
+	CONTINUE_IN_BROWSER,
+	ProviderPage,
+	ProviderPageOpened,
+} from "../../../app/provider-page"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { errorToast, successToast } from "../../../modals/feedback"
 import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { showPlainToast } from "../../../lib/toast"
 import { SettingsPage } from "../../components"
 
 /** The chat platforms a user links their own account on. */
@@ -352,7 +358,9 @@ export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
 			if (opened === "Here") return $.model
 			return opened === "Failed"
 				? failure($, BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED)
-				: $.set(idle($))
+				: $.set(idle($)).run(
+						showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description),
+					)
 		},
 		FailedGetOAuthUrl: ($, { provider, reason }) =>
 			failure(

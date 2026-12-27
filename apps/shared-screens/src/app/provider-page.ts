@@ -17,6 +17,12 @@ export class ProviderPage extends Context.Service<ProviderPage, { readonly open:
 	"hazel/app/ProviderPage",
 ) {}
 
+/** `Browser`, as the person reads it. */
+export const CONTINUE_IN_BROWSER = {
+	title: "Continue in your browser",
+	description: "Come back here when you're done.",
+} satisfies FailureMessage
+
 /** `Failed`, as the person reads it. */
 export const BROWSER_NOT_OPENED = {
 	title: "Could not open your browser",

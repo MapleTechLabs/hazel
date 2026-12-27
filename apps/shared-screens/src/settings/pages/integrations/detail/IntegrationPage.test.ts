@@ -6,7 +6,7 @@ import { Effect, Layer } from "effect"
 import { BotId, UserId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
-import { BROWSER_NOT_OPENED } from "../../../../app/provider-page"
+import { BROWSER_NOT_OPENED, CONTINUE_IN_BROWSER } from "../../../../app/provider-page"
 import { Leave, Navigate, ShowToast } from "../../../../app/requests"
 import { adaId, button, byProp, orgId, session } from "../../../integrations/test-support"
 import {
@@ -157,6 +157,10 @@ describe("integration page", () => {
 				)
 				.expectExact(OpenProviderPage.make({ href: "https://provider.test/oauth" }))
 				.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Browser" }))
+				.expectExact(
+					showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description),
+				)
+				.resolve(ShowToast, Component.noop)
 				.expectNone()
 			s.expect(button(press)).toExist()
 			s.expect(button("Connecting...")).toBeAbsent()

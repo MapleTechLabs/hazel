@@ -19,7 +19,12 @@ import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, not } from "@tanstack/db"
 import { DateTime, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
-import { BROWSER_NOT_OPENED, ProviderPage, ProviderPageOpened } from "../../../../app/provider-page"
+import {
+	BROWSER_NOT_OPENED,
+	CONTINUE_IN_BROWSER,
+	ProviderPage,
+	ProviderPageOpened,
+} from "../../../../app/provider-page"
 import { Leave, Navigate } from "../../../../app/requests"
 import { Session, type SessionMember } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
@@ -53,7 +58,7 @@ import {
 	T3CodeMember,
 	WEBHOOK_INTEGRATIONS,
 } from "./logic"
-import { showToast } from "../../../../lib/toast"
+import { showPlainToast, showToast } from "../../../../lib/toast"
 
 export const IntegrationProps = Schema.Struct({
 	integrationId: Schema.String,
@@ -657,8 +662,11 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		// here, and the connection shows once its row syncs.
 		OpenedProviderPage: ($, { opened }) => {
 			if (opened === "Here") return $.model
-			const settled = $.evolve({ activity: () => "Idle" as const })
-			return opened === "Failed" ? settled.run(showToast(errorToast(BROWSER_NOT_OPENED))) : settled
+			return $.evolve({ activity: () => "Idle" as const }).run(
+				opened === "Failed"
+					? showToast(errorToast(BROWSER_NOT_OPENED))
+					: showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description),
+			)
 		},
 		FailedGetOAuthUrl: ($, { reason }) =>
 			$.evolve({ activity: () => "Idle" as const }).run(
