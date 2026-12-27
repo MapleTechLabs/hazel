@@ -13,6 +13,7 @@ import type { ApnsClient } from "../../../services/apns"
 import type { BotGatewayTransport } from "../../../services/bot-gateway-transport"
 import type { Directory } from "../../../services/directory"
 import type { ObjectKind } from "../kinds"
+import { DeliveryCallDepth } from "../call-depth"
 import { ObjectStubs } from "../protocol"
 import type { HtmlRenders } from "../../../services/html-renders"
 import type { ObjectStorage } from "../../../services/object-storage"
@@ -82,10 +83,9 @@ export const objectReceivers: Record<ObjectKind, Side<Database.Database | SqlCli
 const directorySide = side<
 	Directory | CurrentEffectSender | SqlClient | Database.Database | InstallationTurn
 >(DirectoryEffects, directoryReceivers)
-const botGatewaySide = side<Database.Database | BotGatewayTransport | Directory>(
-	BotGatewayEffects,
-	botGatewayReceivers,
-)
+const botGatewaySide = side<
+	Database.Database | BotGatewayTransport | Directory | ObjectStubs | CurrentEffectSender
+>(BotGatewayEffects, botGatewayReceivers)
 const aiSide = side<
 	Database.Database | SqlClient | ThreadNamer | Decisions | Directory | ObjectStubs | CurrentEffectSender
 >(AiEffects, aiReceivers)
@@ -212,6 +212,7 @@ export const deliverOutboxRow = (
 		if (target.kind === "bot-gateway")
 			return yield* runLocal(botGatewaySide, row, sender).pipe(
 				Effect.provide(withRowDeliveryIds(row.id)),
+				Effect.provideService(DeliveryCallDepth, currentDepth() + 1),
 			)
 		if (target.kind === "ai") return yield* runLocal(aiSide, row, sender)
 		if (target.kind === "chat-sync") return yield* runLocal(chatSyncSide, row, sender)
