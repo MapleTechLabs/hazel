@@ -187,6 +187,47 @@ describe("a shared channel", () => {
 			}),
 		))
 
+	it("is taken into the other organization by one of its people, not by a bot", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, owner, parentId } = yield* makeBotWorld("member")
+				const guest = uuid() as UserId
+				yield* directoryUser(objects, guest)
+				const beta = yield* makeOrg(objects, "beta", guest, [])
+				const bot: UserId = (yield* beta.as(guest, "bot.create", {
+					name: "Guest",
+					scopes: [...SCOPES],
+					organizationId: beta.id,
+				})).data.userId
+				yield* beta.as(guest, "organizationMember.update", {
+					id: orgMemberOf(beta.object, bot),
+					role: "admin",
+				})
+				const invite = yield* org.as(owner, "connectShare.invite.create", {
+					channelId: parentId,
+					target: { kind: "slug", value: "beta" },
+					allowGuestMemberAdds: true,
+				})
+				const copies = () =>
+					rows<{ channelId: ChannelId }>(
+						beta.object,
+						`SELECT channelId FROM connect_conversation_channels WHERE role = 'guest'`,
+					)
+				const payload = { inviteId: invite.data.id, guestOrganizationId: beta.id }
+				const byBot = yield* call(beta.object, beta.id, "connectShare.invite.accept", payload, bot, [
+					...SCOPES,
+					"organizations:write",
+				])
+				expect(refusal(byBot)).toEqual(unauthorized)
+				expect(copies()).toEqual([])
+
+				// The invite is still open, for a person.
+				yield* beta.as(guest, "connectShare.invite.accept", payload)
+				const [copy] = copies()
+				expect(accessOf(beta.object, copy!.channelId)).toEqual([guest])
+			}),
+		))
+
 	it("the other organization's bots do not join its copy of a private one", () =>
 		run(
 			Effect.gen(function* () {

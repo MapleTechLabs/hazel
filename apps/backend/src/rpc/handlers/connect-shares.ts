@@ -32,6 +32,7 @@ import type { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId,
 import { Effect, Option } from "effect"
 import { currentObject } from "../../lib/current-object"
 import { generateTransactionId } from "../../lib/create-transactionId"
+import { requirePerson } from "../../lib/policy-utils"
 import { ChannelMemberPolicy } from "../../policies/channel-member-policy"
 import { Directory } from "../../services/directory"
 import { OrgResolver } from "../../services/org-resolver"
@@ -398,6 +399,8 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 					.transaction(
 						Effect.gen(function* () {
 							const currentUser = yield* CurrentUser.Context
+							// Whoever accepts is in the channel from then on.
+							yield* requirePerson("Bots can't accept a shared channel")
 							yield* requireAdminOrOwner(guestOrganizationId)
 							const invite = yield* findInvite(inviteId)
 							if (invite.status !== "pending") {
