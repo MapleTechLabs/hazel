@@ -19,7 +19,8 @@ import {
 	type OrganizationId,
 	type UserId,
 } from "@hazel/schema"
-import { Effect, Option } from "effect"
+import { UnauthorizedError } from "@hazel/domain"
+import { Clock, Effect, Option } from "effect"
 import {
 	ConnectOrgEffects,
 	type ConversationSnapshotPayload,
@@ -33,6 +34,7 @@ import {
 import { byIdBatch } from "../../../lib/sql-limits"
 import { type EffectSender, enqueueEffect, isOrgSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
+import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
 // `./channel-access.ts` imports this module back.
 import { syncChannelAccess, syncSharedChannel } from "./channel-access"
 import { dropMountedSearch, exportToGuest } from "./message-search"
@@ -108,6 +110,41 @@ export const hostChannelOf = Effect.fn("OrgObject.hostChannelOf")(function* (cha
 	if (Option.isNone(mount) || mount.value.role !== "guest") return null
 	const conversation = yield* conversationOf(mount.value.conversationId)
 	return Option.isSome(conversation) ? conversation.value.hostChannelId : null
+})
+
+const settlingKey = (channelId: ChannelId) => `connectMountSettling:${channelId}`
+
+/** How long a mount waits for its host's first word before it takes people without it. */
+const SETTLING_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Guest: tell the host of the mount just made. Until the host's snapshot names it, the mount is
+ * settling: it does not have the host channel's type yet, so who may join is not known.
+ */
+export const announceMount = Effect.fn("OrgObject.connectAnnounceMount")(function* (
+	hostOrganizationId: OrganizationId,
+	mount: schema.ConnectConversationChannel,
+) {
+	yield* writeObjectMeta(settlingKey(mount.channelId), String(yield* Clock.currentTimeMillis))
+	yield* enqueueEffect(ConnectOrgEffects.mountAdded, orgTarget(hostOrganizationId), {
+		mount: toMountWire(mount),
+	})
+})
+
+/** The channel takes people: it is not a guest's mount that is still settling. */
+export const requireSettledMount = Effect.fn("OrgObject.requireSettledMount")(function* (
+	channelId: ChannelId,
+) {
+	const since = yield* readObjectMeta(settlingKey(channelId))
+	if (Option.isNone(since)) return
+	const mount = yield* activeMountOf(channelId)
+	// The marker may be of an earlier mount: a channel shared onward since has a host mount.
+	if (Option.isNone(mount) || mount.value.role !== "guest") return
+	if ((yield* Clock.currentTimeMillis) - Number(since.value) >= SETTLING_MS) return
+	return yield* new UnauthorizedError({
+		message: "The shared channel is still being set up",
+		detail: `channelId=${channelId}`,
+	})
 })
 
 const isLive = (mount: schema.ConnectConversationChannel) => mount.isActive && mount.deletedAt === null
@@ -613,6 +650,7 @@ export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnap
 		(yield* mountsOf(payload.conversation.id)).filter(isLive).map((mount) => mount.channelId),
 	)
 	for (const channel of local) {
+		if (payload.hostChannel !== null) yield* deleteObjectMeta(settlingKey(channel.id))
 		const before = wasLive.has(channel.id)
 		const now = live.has(channel.id) && payload.conversation.deletedAt === null
 		if (!before && !now) continue
