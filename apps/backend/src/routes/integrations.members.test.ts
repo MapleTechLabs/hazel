@@ -1,6 +1,7 @@
 /**
- * Who may connect an organization's integration with an API key, through the real route on node
- * SQLite (`makeTestObjects`): its members, as with the group's other endpoints.
+ * Who may connect and disconnect integrations, through the real routes on node SQLite
+ * (`makeTestObjects`): the organization's own are its admins' and owners', a personal one is any
+ * member's.
  */
 import { NodeHttpPlatform, NodeServices } from "@effect/platform-node"
 import { CurrentUser } from "@hazel/domain"
@@ -13,21 +14,29 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatSyncInstallations } from "../services/chat-sync/chat-sync-installations"
 import { Directory } from "../services/directory"
 import { OAuthProviderRegistry } from "../services/oauth"
+import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
+import { ConnectIntegrationCall } from "../worker/objects/org/integrations"
 import { ObjectStubs } from "../worker/objects/protocol"
 import { makeTestObjects } from "../worker/objects/testing"
 import { HttpIntegrationLive } from "./integrations.http"
 
 const uuid = () => crypto.randomUUID()
+/** As SQLite stores a date. */
+const sqlDate = (date: Date) => date.toISOString().replace("T", " ").replace("Z", "")
 
 /** The requests the provider received. Its client uses the global `fetch`: none leaves the test. */
 const provider: Array<string> = []
 vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
 	provider.push(input instanceof Request ? input.url : String(input))
+	onAsked()
 	return Response.json({ space: { id: "s1", name: "Docs" } })
 })
+/** Runs while the provider answers. */
+let onAsked: () => void = () => {}
 beforeEach(() => {
 	provider.length = 0
+	onAsked = () => {}
 })
 afterAll(() => {
 	vi.unstubAllGlobals()
@@ -51,7 +60,7 @@ const makeWorld = Effect.gen(function* () {
 				.prepare(
 					`INSERT INTO organization_members (id, organizationId, userId, role, deletedAt) VALUES (?, ?, ?, ?, ?)`,
 				)
-				.run(uuid(), orgId, userId, role, deletedAt === null ? null : deletedAt.getTime())
+				.run(uuid(), orgId, userId, role, deletedAt === null ? null : sqlDate(deletedAt))
 			yield* directory.upsertMembership({ userId, organizationId: orgId, deletedAt })
 			return userId
 		})
@@ -108,16 +117,45 @@ const makeWorld = Effect.gen(function* () {
 			)
 			return { status: response.status, body: (await response.json()) as any }
 		})
+	const disconnect = (userId: UserId, name: string, level?: "organization" | "user") =>
+		Effect.promise(async () => {
+			const query = level === undefined ? "" : `?level=${level}`
+			const response = await handler(
+				new Request(`http://localhost/integrations/${orgId}/${name}${query}`, {
+					method: "DELETE",
+					headers: { authorization: `Bearer ${userId}` },
+				}),
+				Context.empty() as Context.Context<any>,
+			)
+			const text = await response.text()
+			return { status: response.status, body: text === "" ? null : JSON.parse(text) }
+		})
+	/** Saves a connection as the callback does; a personal one is `connectedBy`'s own. */
+	const save = (name: "linear" | "discord" | "github", connectedBy: UserId, userId: UserId | null = null) =>
+		callObject(ConnectIntegrationCall, orgTarget(orgId), {
+			provider: name,
+			userId,
+			connectedBy,
+			externalAccountId: "account-1",
+			externalAccountName: "Account",
+			settings: null,
+			metadata: null,
+			tokens: { accessToken: "token", refreshToken: null, expiresAt: null, scope: null },
+		}).pipe(Effect.provideService(ObjectStubs, objects.stubs))
+	const setRole = (userId: UserId, role: "owner" | "admin" | "member") =>
+		org.storage.db.prepare(`UPDATE organization_members SET role = ? WHERE userId = ?`).run(role, userId)
 	const connections = () =>
 		org.storage.db
-			.prepare(`SELECT provider, userId, connectedBy, status FROM integration_connections`)
+			.prepare(
+				`SELECT provider, userId, connectedBy, status FROM integration_connections WHERE deletedAt IS NULL`,
+			)
 			.all()
 	const tokens = () => org.storage.db.prepare(`SELECT connectionId FROM integration_tokens`).all()
-	return { person, connect, connections, tokens }
+	return { person, connect, disconnect, save, setRole, connections, tokens }
 }).pipe(Effect.orDie)
 
 describe("connecting an organization's integration with an API key", () => {
-	it.each(["owner", "admin", "member"] as const)("is open to its %ss", (role) =>
+	it.each(["owner", "admin"] as const)("is open to its %ss", (role) =>
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
@@ -135,12 +173,13 @@ describe("connecting an organization's integration with an API key", () => {
 		),
 	)
 
-	it("needs an active membership, before the provider is asked", () =>
+	it("needs an active admin or owner, before the provider is asked", () =>
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
 				const former = yield* world.person("admin", new Date())
-				for (const caller of [uuid() as UserId, former]) {
+				const member = yield* world.person("member")
+				for (const caller of [uuid() as UserId, former, member]) {
 					expect(yield* world.connect(caller)).toMatchObject({
 						status: 401,
 						body: { _tag: "UnauthorizedError" },
@@ -156,11 +195,107 @@ describe("connecting an organization's integration with an API key", () => {
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
-				const caller = yield* world.person("member")
-				yield* world.connect(caller)
+				yield* world.connect(yield* world.person("admin"))
 				const before = [world.connections(), world.tokens()]
-				expect(yield* world.connect(uuid() as UserId)).toMatchObject({ status: 401 })
+				for (const caller of [uuid() as UserId, yield* world.person("member")]) {
+					expect(yield* world.connect(caller)).toMatchObject({ status: 401 })
+				}
 				expect([world.connections(), world.tokens()]).toEqual(before)
+			}),
+		))
+
+	it("uses the role the person has when it is saved", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const caller = yield* world.person("admin")
+				onAsked = () => world.setRole(caller, "member")
+				expect(yield* world.connect(caller)).toMatchObject({
+					status: 401,
+					body: { _tag: "UnauthorizedError" },
+				})
+				expect(provider).toHaveLength(1)
+				expect([world.connections(), world.tokens()]).toEqual([[], []])
+			}),
+		))
+})
+
+describe("disconnecting an integration", () => {
+	it.each(["owner", "admin"] as const)("of the organization is open to its %ss", (role) =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.save("linear", yield* world.person("admin"))
+				expect(yield* world.disconnect(yield* world.person(role), "linear")).toMatchObject({
+					status: 200,
+				})
+				expect([world.connections(), world.tokens()]).toEqual([[], []])
+			}),
+		),
+	)
+
+	it.each([undefined, "organization"] as const)("of the organization is not its members' (%s)", (level) =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.save("linear", yield* world.person("admin"))
+				const before = [world.connections(), world.tokens()]
+				expect(yield* world.disconnect(yield* world.person("member"), "linear", level)).toMatchObject(
+					{ status: 401, body: { _tag: "UnauthorizedError" } },
+				)
+				expect([world.connections(), world.tokens()]).toEqual(before)
+			}),
+		),
+	)
+
+	it("of their own is every member's", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const admin = yield* world.person("admin")
+				const member = yield* world.person("member")
+				yield* world.save("discord", admin)
+				yield* world.save("discord", member, member)
+				expect(world.connections()).toHaveLength(2)
+				expect(yield* world.disconnect(member, "discord", "user")).toMatchObject({ status: 200 })
+				expect(world.connections()).toEqual([
+					{ provider: "discord", userId: null, connectedBy: admin, status: "active" },
+				])
+			}),
+		))
+
+	it("of a GitHub installation needs an admin at either level", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const caller = yield* world.person("admin")
+				yield* world.save("github", caller, caller)
+				world.setRole(caller, "member")
+				expect(yield* world.disconnect(caller, "github", "user")).toMatchObject({ status: 401 })
+				world.setRole(caller, "admin")
+				expect(yield* world.disconnect(caller, "github", "user")).toMatchObject({ status: 200 })
+				expect(world.connections()).toEqual([])
+			}),
+		))
+})
+
+describe("saving a connection", () => {
+	it("of the organization needs an admin or owner, a personal one does not", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const member = yield* world.person("member")
+				const former = yield* world.person("owner", new Date())
+				for (const refused of [
+					world.save("linear", member),
+					world.save("linear", former),
+					world.save("github", member, member),
+				]) {
+					expect(yield* Effect.flip(refused)).toMatchObject({ stage: "not_allowed" })
+				}
+				expect([world.connections(), world.tokens()]).toEqual([[], []])
+				yield* world.save("discord", member, member)
+				expect(world.connections()).toHaveLength(1)
 			}),
 		))
 })

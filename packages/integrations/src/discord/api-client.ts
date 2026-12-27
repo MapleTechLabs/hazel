@@ -1,5 +1,5 @@
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
-import { Context, Duration, Effect, Layer, Option, Result, Schedule, Schema, Stream } from "effect"
+import { Context, Duration, Effect, Layer, Option, Result, Schema, Stream } from "effect"
 
 export const DiscordAccountInfo = Schema.Struct({
 	externalAccountId: Schema.String,
@@ -133,9 +133,6 @@ export class DiscordApiError extends Schema.TaggedError<DiscordApiError>()("Disc
 /** "A thread has already been created for this message". */
 export const DISCORD_THREAD_ALREADY_CREATED = 160004
 
-const isRateLimited = (error: { readonly _tag: string; readonly status?: number | undefined }) =>
-	error._tag === "DiscordApiError" && error.status === 429
-
 const DISCORD_API_BASE_URL = "https://discord.com/api/v10"
 const DEFAULT_TIMEOUT = Duration.seconds(30)
 const DOWNLOAD_TIMEOUT = Duration.seconds(60)
@@ -152,6 +149,11 @@ const parseDiscordErrorMessage = (status: number, message: string): string => {
 	}
 	return message
 }
+
+/** A refusal without Discord's words. */
+const describeStatus = (status: number, body: typeof DiscordErrorApiResponse.Type): string =>
+	`Discord API request failed with status ${status}` +
+	(body.code === undefined ? "" : ` (code ${body.code})`)
 
 const channelTypeIsMessageCapable = (type: number): boolean =>
 	type === 0 || type === 5 || type === 10 || type === 11 || type === 12
@@ -180,17 +182,23 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				),
 			)
 
-		const handleApiError = Effect.fn("DiscordApiClient.handleApiError")(function* (response: {
-			status: number
-			json: Effect.Effect<unknown, unknown, never>
-		}) {
+		const handleApiError = Effect.fn("DiscordApiClient.handleApiError")(function* (
+			response: {
+				status: number
+				json: Effect.Effect<unknown, unknown, never>
+			},
+			describe: (status: number, body: typeof DiscordErrorApiResponse.Type) => string = (
+				status,
+				body,
+			) => parseDiscordErrorMessage(status, body.message),
+		) {
 			const bodyResult = yield* response.json.pipe(Effect.result)
 			const decoded = Result.isSuccess(bodyResult)
 				? Schema.decodeUnknownOption(DiscordErrorApiResponse)(bodyResult.success)
 				: Option.none()
 			const message = Option.match(decoded, {
 				onNone: () => `Discord API request failed with status ${response.status}`,
-				onSome: (body) => parseDiscordErrorMessage(response.status, body.message),
+				onSome: (body) => describe(response.status, body),
 			})
 			const code = Option.getOrUndefined(
 				Option.flatMap(decoded, (body) => Option.fromNullishOr(body.code)),
@@ -235,38 +243,34 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			} satisfies DiscordAccountInfo
 		})
 
-		/** Discord allows about one of these a second per account: a busy answer is asked again. */
-		const listGuilds = Effect.fn("DiscordApiClient.listGuilds")(
-			function* (accessToken: string) {
-				const response = yield* makeBearerClient(accessToken)
-					.get(`${DISCORD_API_BASE_URL}/users/@me/guilds`)
-					.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
+		/**
+		 * Discord allows about one of these a second per account. A failure says its status and
+		 * Discord's numeric code, and nothing of the answer.
+		 */
+		const listGuilds = Effect.fn("DiscordApiClient.listGuilds")(function* (accessToken: string) {
+			const response = yield* makeBearerClient(accessToken)
+				.get(`${DISCORD_API_BASE_URL}/users/@me/guilds`)
+				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
 
-				if (response.status >= 400) {
-					return yield* handleApiError(response)
-				}
+			if (response.status >= 400) {
+				return yield* handleApiError(response, describeStatus)
+			}
 
-				const body = yield* response.json.pipe(
-					Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(DiscordGuildApiResponse))),
-					Effect.mapError(
-						(cause) =>
-							new DiscordApiError({
-								message: "Failed to parse Discord guilds response",
-								cause,
-							}),
-					),
-				)
+			const body = yield* response.json.pipe(
+				Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(DiscordGuildApiResponse))),
+				Effect.mapError(
+					() => new DiscordApiError({ message: "Failed to parse Discord guilds response" }),
+				),
+			)
 
-				return body.map((guild): DiscordGuild => ({
-					id: guild.id,
-					name: guild.name,
-					icon: guild.icon ?? null,
-					owner: guild.owner,
-					canManage: guild.owner || (guild.permissions & MANAGE_PERMISSIONS) !== 0n,
-				}))
-			},
-			Effect.retry({ while: isRateLimited, times: 3, schedule: Schedule.spaced("1 second") }),
-		)
+			return body.map((guild): DiscordGuild => ({
+				id: guild.id,
+				name: guild.name,
+				icon: guild.icon ?? null,
+				owner: guild.owner,
+				canManage: guild.owner || (guild.permissions & MANAGE_PERMISSIONS) !== 0n,
+			}))
+		})
 
 		const listGuildChannels = Effect.fn("DiscordApiClient.listGuildChannels")(function* (
 			guildId: string,

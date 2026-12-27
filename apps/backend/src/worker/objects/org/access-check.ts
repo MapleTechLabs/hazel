@@ -7,26 +7,19 @@
  * organization: by today's rule they read it by their own membership (`access.*`); by the former one
  * being a participant was enough (`access.by_participant.*`).
  *
- * Once per organization object, after a wake for its normal work: the alarm runs it in steps of
- * bounded size, a second apart, after the object's own work. `_object_meta` (`accessCheck`), its
- * only write, holds the totals so far, the last channel taken and how often the next step was
- * started: a step that never ends stops the check at `ATTEMPTS`, with a report of what it counted
- * until then (`access.failed`). After the last step it holds the totals alone, so a report that was
- * lost can be made again without counting again (`REPORT`).
+ * How it runs, keeps its position and reports: `./one-time-count.ts`.
  *
  * Statements are exported as text: compare a plain column with a value, which is bound. A value
  * compared with an expression (`coalesce`, `lower`) is written into the text.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { ChannelId, type UserId } from "@hazel/schema"
-import { Cause, Effect, Exit, Option, Predicate, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { inList } from "../customers/sql"
-import { readObjectMeta, writeObjectMeta } from "../meta"
+import { makeOneTimeCount } from "./one-time-count"
 
-const KEY = "accessCheck"
 /** Raise it to have every object report the totals it kept once more. */
 const REPORT = 1
-const DONE = `done:${REPORT}:`
 
 /**
  * Access rows of members a step looks at, at most: it takes this many divided by the members, in
@@ -35,8 +28,6 @@ const DONE = `done:${REPORT}:`
 export const ROWS_PER_STEP = 50_000
 /** Channels and threads a step takes, at most. */
 export const CHANNELS_PER_STEP = 200
-/** How often a step is started before the check ends without it. */
-export const ATTEMPTS = 3
 
 const Tally = Schema.Struct({
 	channels: Schema.Finite,
@@ -253,75 +244,11 @@ const totalsOf = ({ byParticipant, today, steps }: Progress, failed: 0 | 1) => (
 	"access.by_participant.threads_affected": byParticipant.threads.channelsAffected,
 })
 
-const Totals = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Finite))
-
-/** Keep the totals as the object's last word, then report them. */
-const finish = Effect.fnUntraced(function* (totals: typeof Totals.Type) {
-	yield* writeObjectMeta(KEY, `${DONE}${yield* Schema.encodeEffect(Totals)(totals)}`)
-	yield* Effect.void.pipe(Effect.withSpan("OrgObject.accessCheck", { root: true, attributes: totals }))
+export const accessCheck = makeOneTimeCount({
+	key: "accessCheck",
+	report: REPORT,
+	start: START,
+	progress: Progress,
+	next: countNext,
+	totals: totalsOf,
 })
-
-const isDone = (stored: Option.Option<string>) => Option.isSome(stored) && stored.value.startsWith(DONE)
-
-/** Only the kind of failure: its message may quote a statement or the marker. */
-const logFailure = (cause: Cause.Cause<unknown>) => {
-	const error = Cause.squash(cause)
-	return Effect.logError("Access check step failed", {
-		error: Predicate.hasProperty(error, "_tag") ? String(error._tag) : "defect",
-	})
-}
-
-const save = (progress: Progress) =>
-	Schema.encodeEffect(Progress)(progress).pipe(Effect.flatMap((value) => writeObjectMeta(KEY, value)))
-
-const readProgress = (stored: Option.Option<string>) =>
-	Option.isNone(stored)
-		? Effect.succeed(START)
-		: Schema.decodeEffect(Progress)(stored.value).pipe(
-				// Unreadable: nothing to go on from, so it ends as failed.
-				Effect.tapCause(logFailure),
-				Effect.orElseSucceed((): Progress => ({ ...START, attempts: ATTEMPTS })),
-			)
-
-/**
- * The next step, started at most `ATTEMPTS` times; `persisted` ends once writes are kept. Counting
- * that fails is logged and counts as a start without progress. A marker that cannot be written
- * fails the step, so the timer backs off: nothing would keep the number of starts.
- */
-const runStep = Effect.fnUntraced(function* <E>(
-	stored: Option.Option<string>,
-	persisted: Effect.Effect<void, E>,
-) {
-	const kept = Option.isSome(stored) ? /^done:\d+:(.*)$/.exec(stored.value) : null
-	if (kept !== null) {
-		// Counted before, to be reported again; an object without totals has nothing to report.
-		const totals = yield* Effect.option(Schema.decodeEffect(Totals)(kept[1] ?? ""))
-		return yield* Option.isSome(totals) ? finish(totals.value) : writeObjectMeta(KEY, DONE)
-	}
-	const progress = yield* readProgress(stored)
-	if (progress.attempts >= ATTEMPTS) return yield* finish(totalsOf(progress, 1))
-	// Kept before the step starts: one the platform stops does not get to write anything.
-	yield* save({ ...progress, attempts: progress.attempts + 1 })
-	yield* persisted
-	const counted = yield* Effect.exit(countNext(progress))
-	if (Exit.isFailure(counted)) {
-		return Cause.hasInterruptsOnly(counted.cause) ? undefined : yield* logFailure(counted.cause)
-	}
-	yield* counted.value === null ? finish(totalsOf(progress, 0)) : save(counted.value)
-})
-
-export const accessCheck = {
-	/** For an object created now: its rows are all written by the current rules. */
-	skip: writeObjectMeta(KEY, DONE),
-	/** When the alarm runs the next step: at once until it is done. */
-	deadlines: readObjectMeta(KEY).pipe(
-		Effect.map((stored) => (isDone(stored) ? [] : [0])),
-		// The object's other deadlines do not depend on this one.
-		Effect.catchTag("DatabaseError", () => Effect.succeed<Array<number>>([])),
-	),
-	/** One step, unless the check is done. */
-	step: <E>(persisted: Effect.Effect<void, E>) =>
-		Effect.flatMap(readObjectMeta(KEY), (stored) =>
-			isDone(stored) ? Effect.void : runStep(stored, persisted),
-		),
-}

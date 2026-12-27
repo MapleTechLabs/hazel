@@ -2,6 +2,7 @@
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
 import { CreateThreadRequest } from "@hazel/domain/rpc"
+import type { ApiScope } from "@hazel/domain/scopes"
 import type { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Effect, Exit, type Scope } from "effect"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
@@ -15,7 +16,26 @@ export const uuid = () => crypto.randomUUID()
 export const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
 	Effect.runPromise(Effect.scoped(effect) as Effect.Effect<A, E>)
 
-export const call = (object: TestObject, id: string, tag: HazelRpcTag, payload: unknown, user: UserId) =>
+/** The signed-in user a call is made as. */
+export const userOf = (id: UserId) =>
+	new CurrentUser.Schema({
+		id,
+		role: "member",
+		email: `${id}@example.com`,
+		isOnboarded: true,
+		timezone: null,
+		settings: null,
+	})
+
+/** `botScopes`: the caller is a bot that was granted these. */
+export const call = (
+	object: TestObject,
+	id: string,
+	tag: HazelRpcTag,
+	payload: unknown,
+	user: UserId,
+	botScopes: ReadonlyArray<ApiScope> | null = null,
+) =>
 	Effect.gen(function* () {
 		const rpc = yield* rpcFor(tag)
 		const response = yield* object.invoke({
@@ -23,15 +43,8 @@ export const call = (object: TestObject, id: string, tag: HazelRpcTag, payload: 
 			tag,
 			payload: yield* encodePayload(rpc, payload),
 			principal: yield* encodeInvokePrincipal({
-				user: new CurrentUser.Schema({
-					id: user,
-					role: "member",
-					email: `${user}@example.com`,
-					isOnboarded: true,
-					timezone: null,
-					settings: null,
-				}),
-				botScopes: null,
+				user: userOf(user),
+				botScopes,
 			}),
 		})
 		return yield* decodeExit(rpc, structuredClone(response).exit)
@@ -86,6 +99,28 @@ export const makeOrg = (objects: TestObjects, slug: string, owner: UserId, other
 		return { id, object, as, join }
 	})
 
+/** A message of `author` in `channelId`, whose object is `channel` (the host's for a mount). */
+export const postIn = (channel: TestObject, channelId: ChannelId, author: UserId, content: string) =>
+	call(
+		channel,
+		channelId,
+		"message.create",
+		{
+			channelId,
+			content,
+			embeds: null,
+			replyToMessageId: null,
+			threadChannelId: null,
+			authorId: author,
+			deletedAt: null,
+		},
+		author,
+	)
+
+/** The id of a new message there, for a thread to start on. */
+export const messageIn = (channel: TestObject, channelId: ChannelId, author: UserId) =>
+	Effect.map(postIn(channel, channelId, author, "a message"), (exit): MessageId => ok(exit).data.id)
+
 /** A channel of everyone in the org, with a thread that `follower` follows. */
 export const makeWorld = (type: "public" | "private" = "private") =>
 	Effect.gen(function* () {
@@ -104,18 +139,20 @@ export const makeWorld = (type: "public" | "private" = "private") =>
 			sectionId: null,
 			addAllMembers: true,
 		})
+		const parent = yield* objects.get(channelTarget(parentId))
+		const messageId = yield* messageIn(parent, parentId, owner)
 		const threadId = (yield* org.as(
 			owner,
 			"channel.createThread",
 			new CreateThreadRequest({
-				messageId: uuid() as MessageId,
+				messageId,
 				channelId: parentId,
 				organizationId: org.id,
 			}),
 		)).data.id as ChannelId
 		yield* org.as(follower, "channelMember.create", { channelId: threadId })
 		const thread = yield* objects.get(channelTarget(threadId))
-		return { objects, org, owner, follower, other, parentId, threadId, thread }
+		return { objects, org, owner, follower, other, parentId, parent, messageId, threadId, thread }
 	})
 
 export type World = Effect.Success<ReturnType<typeof makeWorld>>
@@ -132,21 +169,7 @@ export const orgMemberOf = (org: TestObject, user: UserId) =>
 	firstRow<{ id: string }>(org, `SELECT id FROM organization_members WHERE userId = ?`, user).id
 
 export const post = (world: World, author: UserId, content: string) =>
-	call(
-		world.thread,
-		world.threadId,
-		"message.create",
-		{
-			channelId: world.threadId,
-			content,
-			embeds: null,
-			replyToMessageId: null,
-			threadChannelId: null,
-			authorId: author,
-			deletedAt: null,
-		},
-		author,
-	)
+	postIn(world.thread, world.threadId, author, content)
 
 export const removeFromParent = (world: World, by: UserId) =>
 	world.org.as(by, "channelMember.delete", {

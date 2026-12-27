@@ -35,18 +35,14 @@ import { generateTransactionId } from "../../lib/create-transactionId"
 import { ChannelMemberPolicy } from "../../policies/channel-member-policy"
 import { Directory } from "../../services/directory"
 import { OrgResolver } from "../../services/org-resolver"
-import {
-	ConnectDirectoryEffects,
-	ConnectOrgEffects,
-	toInviteWire,
-	toMountWire,
-} from "../../worker/objects/connect-wire"
+import { ConnectDirectoryEffects, toInviteWire } from "../../worker/objects/connect-wire"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
-import { orgTarget } from "../../worker/objects/kinds"
+import { endFormerMemberRings } from "../../worker/objects/org/call-ring"
 import { syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { dropMountedSearch } from "../../worker/objects/org/message-search"
 import {
 	activeMountOf,
+	announceMount,
 	conversationOf,
 	endConversation,
 	ensureConversation,
@@ -56,6 +52,7 @@ import {
 	publishConversation,
 	removeGuestOrg,
 	removeParticipant,
+	requireSettledMount,
 	upsertParticipant,
 } from "../../worker/objects/org/connect"
 
@@ -128,10 +125,7 @@ export const validateInviteAcceptanceTarget = <E, R>({
 	})
 
 export const assertGuestMemberAddsAllowed = (
-	mount: {
-		role: "host" | "guest"
-		allowGuestMemberAdds: boolean
-	} | null,
+	mount: Pick<schema.ConnectConversationChannel, "role" | "allowGuestMemberAdds"> | null,
 ) =>
 	mount?.role === "guest" && !mount.allowGuestMemberAdds
 		? Effect.fail(
@@ -325,6 +319,8 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							const currentUser = yield* CurrentUser.Context
 							const channel = yield* findChannel(channelId)
 							yield* requireAdminOrOwner(channel.organizationId)
+							// A direct message is shared by an admin or owner who is in it.
+							yield* channelMemberPolicy.canCreate(channelId)
 							const existing = yield* activeMountOf(channel.id)
 							if (Option.isSome(existing) && existing.value.role === "guest") {
 								return yield* new PermissionError({
@@ -483,11 +479,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							)
 
 							// Host first: it accepts this org's participants only once mounted.
-							yield* enqueueEffect(
-								ConnectOrgEffects.mountAdded,
-								orgTarget(invite.hostOrganizationId),
-								{ mount: toMountWire(mount) },
-							)
+							yield* announceMount(invite.hostOrganizationId, mount)
 							// The mount's access: its index row names the host channel, its readers
 							// become the host's participants.
 							yield* syncChannelAccess(guestChannelId)
@@ -657,6 +649,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								})
 							}
 							yield* assertGuestMemberAddsAllowed(mount.value)
+							yield* requireSettledMount(channelId)
 							if (!(yield* isMemberOf(channel.organizationId, userId))) {
 								return yield* new ConnectWorkspaceNotFoundError({
 									message: "Only members of the current workspace can be added here",
@@ -735,6 +728,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							)
 							if (Option.isSome(membership)) {
 								yield* channelMemberRepo.deleteById(membership.value.id)
+								yield* endFormerMemberRings(userId, channel.organizationId, membership.value)
 							}
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isSome(mount) && mount.value.role === "host") {

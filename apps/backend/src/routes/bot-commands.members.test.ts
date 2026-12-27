@@ -18,7 +18,14 @@ import { Directory } from "../services/directory"
 import { makeSharedWorld } from "../worker/objects/access-testing"
 import { ObjectStubs } from "../worker/objects/protocol"
 import type { TestObject, TestObjects } from "../worker/objects/testing"
-import { makeWorld, orgMemberOf, removeFromParent, run, uuid } from "../worker/objects/thread-testing"
+import {
+	makeWorld,
+	messageIn,
+	orgMemberOf,
+	removeFromParent,
+	run,
+	uuid,
+} from "../worker/objects/thread-testing"
 import { HttpBotCommandsLive } from "./bot-commands.http"
 import { HttpIntegrationCommandLive } from "./integration-commands.http"
 
@@ -179,13 +186,14 @@ describe("running a bot command", () => {
 	it("works for a guest organization's bot in its mount of a shared channel", () =>
 		run(
 			Effect.gen(function* () {
-				const { objects, org, beta, guestOwner, guest, mountId, parentId } = yield* makeSharedWorld
+				const { objects, org, beta, guestOwner, guest, mountId, parentId, parent } =
+					yield* makeSharedWorld
 				const own = yield* makeCommands(objects, beta)
 				const threadId = (yield* beta.as(
 					guestOwner,
 					"channel.createThread",
 					new CreateThreadRequest({
-						messageId: uuid() as MessageId,
+						messageId: yield* messageIn(parent, parentId, guestOwner),
 						channelId: mountId,
 						organizationId: beta.id,
 					}),

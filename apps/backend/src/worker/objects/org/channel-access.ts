@@ -27,6 +27,7 @@ import { readObjectMeta, writeObjectMeta } from "../meta"
 import { UserEffects } from "../effects/user-effects"
 import { ConnectOrgEffects } from "../connect-wire"
 import { channelTarget, orgTarget, userTarget } from "../kinds"
+import { endFormerMemberRings } from "./call-ring"
 import { activeMountOf, conversationOf, dropFormerHostParticipant, mountsOf } from "./connect"
 import { publishCustomerMembers } from "./customer-members"
 import { toUserProjection } from "./projections"
@@ -292,6 +293,17 @@ export const syncSharedChannel = Effect.fn("OrgObject.syncSharedChannel")(functi
 	)
 })
 
+/** Whether `userId` reads the channel. */
+export const readsChannel = (channelId: ChannelId, userId: UserId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.first(
+			SQLite.from(schema.channelAccessTable)
+				.select("userId")
+				.where(($) => [$.channelId.eq(channelId), $.userId.eq(userId)])
+				.limit(1),
+		),
+	).pipe(Effect.map(Option.isSome))
+
 const accessOf = (userId: UserId) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.run(
@@ -358,12 +370,18 @@ const readAsGuest = Effect.fn("OrgObject.readAsGuest")(function* (
  * After `userId`'s membership (org or channel) changed: recompute their `channel_access`, project
  * every channel whose readers changed (all of theirs with `republish`, e.g. a role change), and
  * their membership. Someone who joins or leaves the org and reads a shared channel through another
- * one all along keeps their access, but not their role there. Inside the handler's transaction.
+ * one all along keeps their access, but not their role there. A DM's call that rings them stops
+ * ringing once they are out of it. Inside the handler's transaction.
  */
 export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function* (
 	userId: UserId,
 	organizationId: OrganizationId,
-	options?: { readonly republish?: boolean; readonly membership?: boolean },
+	options?: {
+		readonly republish?: boolean
+		readonly membership?: boolean
+		/** The channel membership that just ended. */
+		readonly left?: schema.ChannelMember
+	},
 ) {
 	const channelAccess = yield* ChannelAccessSyncService
 	yield* dropFormerHostParticipant(userId, organizationId)
@@ -382,6 +400,7 @@ export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function
 		else granted.add(id)
 	}
 	yield* Effect.forEach(changed, (id) => publishChannelAccess(id), { discard: true })
+	yield* endFormerMemberRings(userId, organizationId, options?.left)
 	yield* Effect.forEach(granted, (id) => publishChannelAccess(id, { grant: true }), { discard: true })
 	if (options?.membership !== false) yield* publishMembership(userId, organizationId)
 	// Joined, left, or (`republish`) changed role: the customers object's members.

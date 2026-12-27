@@ -19,7 +19,8 @@ import {
 	type OrganizationId,
 	type UserId,
 } from "@hazel/schema"
-import { Effect, Option } from "effect"
+import { UnauthorizedError } from "@hazel/domain"
+import { Clock, Effect, Option } from "effect"
 import {
 	ConnectOrgEffects,
 	type ConversationSnapshotPayload,
@@ -33,6 +34,7 @@ import {
 import { byIdBatch } from "../../../lib/sql-limits"
 import { type EffectSender, enqueueEffect, isOrgSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
+import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
 // `./channel-access.ts` imports this module back.
 import { syncChannelAccess, syncSharedChannel } from "./channel-access"
 import { dropMountedSearch, exportToGuest } from "./message-search"
@@ -101,6 +103,51 @@ export const mountsOf = (conversationId: ConnectConversationId) =>
 				.where(($) => [$.conversationId.eq(conversationId)]),
 		),
 	)
+
+/** The host channel whose object holds a guest mount's messages; null for a channel of this org's own. */
+export const hostChannelOf = Effect.fn("OrgObject.hostChannelOf")(function* (channelId: ChannelId) {
+	const mount = yield* activeMountOf(channelId)
+	if (Option.isNone(mount) || mount.value.role !== "guest") return null
+	const conversation = yield* conversationOf(mount.value.conversationId)
+	return Option.isSome(conversation) ? conversation.value.hostChannelId : null
+})
+
+const settlingKey = (channelId: ChannelId) => `connectMountSettling:${channelId}`
+
+/** How long a mount waits for its host's first word before it takes people without it. */
+const SETTLING_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Guest: tell the host of the mount just made. Until the host's snapshot names it, the mount is
+ * settling: it does not have the host channel's type yet, so who may join is not known.
+ */
+export const announceMount = Effect.fn("OrgObject.connectAnnounceMount")(function* (
+	hostOrganizationId: OrganizationId,
+	mount: schema.ConnectConversationChannel,
+) {
+	yield* writeObjectMeta(settlingKey(mount.channelId), String(yield* Clock.currentTimeMillis))
+	yield* enqueueEffect(ConnectOrgEffects.mountAdded, orgTarget(hostOrganizationId), {
+		mount: toMountWire(mount),
+	})
+})
+
+/** The channel takes people: it is not a guest's mount that is still settling. */
+export const requireSettledMount = Effect.fn("OrgObject.requireSettledMount")(function* (
+	channelId: ChannelId,
+) {
+	const since = yield* readObjectMeta(settlingKey(channelId))
+	if (Option.isNone(since)) return
+	const mount = yield* activeMountOf(channelId)
+	// The marker may be of an earlier mount: a channel shared onward since has a host mount.
+	if (Option.isNone(mount) || mount.value.role !== "guest") return
+	if ((yield* Clock.currentTimeMillis) - Number(since.value) >= SETTLING_MS) return
+	return yield* new UnauthorizedError({
+		message: "The shared channel is still being set up",
+		detail: `channelId=${channelId}`,
+	})
+})
+
+const isLive = (mount: schema.ConnectConversationChannel) => mount.isActive && mount.deletedAt === null
 
 const upsertMount = (row: schema.ConnectConversationChannel) =>
 	Effect.flatMap(Database.Database, (db) => {
@@ -566,9 +613,11 @@ export const endConversation = Effect.fn("OrgObject.connectEndConversation")(fun
 })
 
 /**
- * Guest: the host's conversation and mounts replace the copies here; the mounted channel follows
- * the host channel's name, icon and type. When the org's own mount went inactive (or came back),
- * its channel is reprojected (its own `ChannelObject` again, or the host's).
+ * Guest: the host's conversation and mounts replace the copies here. This org may have mounted the
+ * conversation more than once: a mount is live or ended by itself. A live one's channel follows the
+ * host channel's name, icon and type; one that ends takes what it brought with it (readers, search,
+ * the call), and its channel is this org's own again. A mount that ended here stays ended, whatever
+ * a snapshot sent before the host heard of it says: sharing again makes a new mount.
  */
 export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnapshot")(function* (
 	payload: ConversationSnapshotPayload,
@@ -583,31 +632,44 @@ export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnap
 						.select("id", "name", "icon", "type")
 						.where(($) => [$.id.in_(...channelIds)]),
 				)
-	const own = payload.mounts.find((m) => local.some((channel) => channel.id === m.channelId))
 	// Not mounted here (a stray delivery): keep nothing.
-	if (own === undefined) return
-	const before = yield* activeMountOf(own.channelId)
+	if (local.length === 0) return
+	const known = yield* mountsOf(payload.conversation.id)
+	const ended = new Set(known.filter((mount) => mount.deletedAt !== null).map((mount) => mount.id))
+	const wasLive = new Set(known.filter(isLive).map((mount) => mount.channelId))
 
 	yield* upsertConversation(fromConversationWire(payload.conversation))
-	yield* Effect.forEach(payload.mounts, (mount) => upsertMount(fromMountWire(mount)), { discard: true })
+	// Ended ones first: an org has one live mount of a conversation at a time.
+	const mounts = payload.mounts
+		.map(fromMountWire)
+		.filter((mount) => !(ended.has(mount.id) && isLive(mount)))
+		.sort((a, b) => Number(isLive(a)) - Number(isLive(b)))
+	yield* Effect.forEach(mounts, upsertMount, { discard: true })
 
-	const channel = local.find((row) => row.id === own.channelId)!
-	const host = payload.hostChannel
-	const renamed = host !== null && (host.name !== channel.name || host.icon !== channel.icon)
-	const retyped = host !== null && host.type !== channel.type
-	if (host !== null && (renamed || retyped)) {
-		yield* db.run(
-			SQLite.update(schema.channelsTable)
-				.set({ name: host.name, icon: host.icon, type: host.type, updatedAt: new Date() })
-				.where(($) => [$.id.eq(own.channelId)]),
-		)
-	}
-	const activeNow = own.isActive && own.deletedAt === null && payload.conversation.deletedAt === null
-	if (retyped || Option.isSome(before) !== activeNow) yield* syncSharedChannel(own.channelId)
-	// Removed by the host (or the conversation ended): the host channel's messages leave search.
-	if (Option.isSome(before) && !activeNow) {
-		yield* dropMountedSearch(own.channelId)
-		yield* dropMountedVoice(own.channelId)
+	const live = new Set(
+		(yield* mountsOf(payload.conversation.id)).filter(isLive).map((mount) => mount.channelId),
+	)
+	for (const channel of local) {
+		if (payload.hostChannel !== null) yield* deleteObjectMeta(settlingKey(channel.id))
+		const before = wasLive.has(channel.id)
+		const now = live.has(channel.id) && payload.conversation.deletedAt === null
+		if (!before && !now) continue
+		const host = payload.hostChannel
+		const renamed = host !== null && (host.name !== channel.name || host.icon !== channel.icon)
+		const retyped = host !== null && host.type !== channel.type
+		if (host !== null && (renamed || retyped)) {
+			yield* db.run(
+				SQLite.update(schema.channelsTable)
+					.set({ name: host.name, icon: host.icon, type: host.type, updatedAt: new Date() })
+					.where(($) => [$.id.eq(channel.id)]),
+			)
+		}
+		if (retyped || before !== now) yield* syncSharedChannel(channel.id)
+		// Removed by the host (or the conversation ended): the host channel's messages leave search.
+		if (before && !now) {
+			yield* dropMountedSearch(channel.id)
+			yield* dropMountedVoice(channel.id)
+		}
 	}
 })
 

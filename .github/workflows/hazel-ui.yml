@@ -44,7 +44,7 @@ jobs:
               uses: actions/checkout@v4
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v1
+              uses: oven-sh/setup-bun@v2
               with:
                   bun-version: latest
 
@@ -91,7 +91,7 @@ jobs:
         timeout-minutes: 45
         steps:
             - uses: actions/checkout@v4
-            - uses: oven-sh/setup-bun@v1
+            - uses: oven-sh/setup-bun@v2
               with:
                   bun-version: latest
             - uses: dtolnay/rust-toolchain@stable
@@ -130,7 +130,7 @@ jobs:
                   xcrun simctl list runtimes
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v1
+              uses: oven-sh/setup-bun@v2
               with:
                   bun-version: latest
 
