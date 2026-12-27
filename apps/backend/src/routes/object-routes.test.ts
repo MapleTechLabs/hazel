@@ -47,7 +47,7 @@ interface World {
 	readonly worker: <A, E>(effect: Effect.Effect<A, E, ObjectStubs | Directory>) => Effect.Effect<A, E>
 }
 
-/** An org with alice, one public channel whose viewers include `extraViewers`. */
+/** An org with alice and the installed `bots`, one public channel whose viewers include `extraViewers`. */
 const makeWorld = (
 	extraViewers: ReadonlyArray<UserId> = [],
 	bots: ReadonlyArray<{ botId: BotId; botUserId: UserId }> = [],
@@ -72,6 +72,14 @@ const makeWorld = (
 			channelId,
 			alice,
 		)
+		for (const { botId, botUserId } of bots) {
+			db.prepare(
+				`INSERT INTO bots (id, userId, createdBy, name, apiTokenHash) VALUES (?, ?, ?, 'Helper', ?)`,
+			).run(botId, botUserId, alice, uuid())
+			db.prepare(
+				`INSERT INTO bot_installations (id, botId, organizationId, installedBy) VALUES (?, ?, ?, ?)`,
+			).run(uuid(), botId, orgId, alice)
+		}
 		const channel = yield* objects.get(channelTarget(channelId))
 		const applied = yield* channel.applyEffect({
 			objectId: channelId,
