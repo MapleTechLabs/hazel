@@ -21,7 +21,7 @@ import { glanceOf, initialModel, noiseInUse, update, type VoiceCallProps } from 
 
 const channelId = ChannelId.make("00000000-0000-4000-8000-000000000001")
 const otherChannelId = ChannelId.make("00000000-0000-4000-8000-000000000002")
-const props: VoiceCallProps = { orgSlug: "hazel", soundEnabled: true, soundVolume: 0.5 }
+const props: VoiceCallProps = { orgSlug: "hazel", soundEnabled: true, soundVolume: 0.5, routeKey: "general" }
 const credentials: VoiceCredentials = { url: "wss://fixture", token: "t", roomName: "r" }
 
 /** The reducer harness's steps (`test/story.ts`), at the call's Model and Messages. */
@@ -1189,6 +1189,19 @@ describe("the call's full view", () => {
 		).toBe(false)
 		const idle = run([on(M.RequestedStage({ channelId })), quiet])
 		expect(idle).toMatchObject({ call: null, isStageOpen: false })
+	})
+
+	test("a page change closes it, but not when it was opened on the new page before that was told", () => {
+		const elsewhere = { ...props, routeKey: "design" }
+		const inCall = run([...connected])
+		const open = update(inCall, M.RequestedStage({ channelId }), props).model
+		expect(open.isStageOpen).toBe(true)
+		// Told again on the page it is open over (as the view mounts): it stays.
+		expect(update(open, M.LeftPage(), props).model.isStageOpen).toBe(true)
+		expect(update(open, M.LeftPage(), elsewhere).model.isStageOpen).toBe(false)
+
+		const reopened = update(inCall, M.RequestedStage({ channelId }), elsewhere).model
+		expect(update(reopened, M.LeftPage(), elsewhere).model.isStageOpen).toBe(true)
 	})
 })
 

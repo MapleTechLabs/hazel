@@ -39,10 +39,18 @@ const isViewer = (userId: UserId) =>
 			.where(($) => [$.userId.eq(userId)]),
 	)
 
+/**
+ * `deletedAt IS NULL`, written with a unary `+` so that SQLite does not use the `deletedAt` index for
+ * it. Nearly every row matches, but without `ANALYZE` statistics the planner takes the index to be
+ * selective: it then reads the channel's whole history to find one page of messages, or the
+ * attachments and chat-sync links of that page.
+ */
+const notDeleted = ($: ColumnAccessors) => SQLite.sql.cond`+${$.deletedAt!} IS NULL`
+
 const toViewers = (table: SyncTableSpec<SyncPrincipal>["table"], softDelete: boolean) =>
 	({
 		table,
-		visible: (p, $) => [softDelete ? $.deletedAt!.isNull() : undefined, isViewer(p.userId)],
+		visible: (p, $) => [softDelete ? notDeleted($) : undefined, isViewer(p.userId)],
 		dependsOn: ["channel_viewers"],
 		affectedPrincipals: userIdsOf,
 	}) satisfies SyncTableSpec<SyncPrincipal>
@@ -90,10 +98,14 @@ const dependents = [
 	{ spec: calls, column: "id" },
 ] as const
 
-/** Strictly older than `cursor` in `(createdAt, id)` order. */
+/**
+ * Strictly older than `cursor` in `(createdAt, id)` order. A range with an exception, not
+ * `createdAt < at OR (createdAt = at AND id < …)`: SQLite reads an `OR` one side at a time and sorts
+ * every older message, while a plain range walks the `createdAt` index and stops at the limit.
+ */
 const olderThan = ($: ColumnAccessors, cursor: SyncPageCursor) => {
 	const at = new Date(cursor.createdAt)
-	return SQLite.or($.createdAt!.lt(at), SQLite.and($.createdAt!.eq(at), $.id!.lt(cursor.id)))
+	return SQLite.and($.createdAt!.lte(at), SQLite.not(SQLite.and($.createdAt!.eq(at), $.id!.gte(cursor.id))))
 }
 
 const isPinned = ($: ColumnAccessors) =>

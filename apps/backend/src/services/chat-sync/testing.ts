@@ -45,7 +45,8 @@ export const makeRecordingChatSyncProviders = (options?: { readonly attachmentPu
 	>()
 	const control: { fail: number | undefined; defect: boolean } = { fail: undefined, defect: false }
 	let counter = 0
-	const nextId = () => `${900000000000000000 + ++counter}`
+	// Past the integers a number holds exactly, so counted as a bigint: each id is its own.
+	const nextId = () => String(900000000000000000n + BigInt(++counter))
 
 	const recordingClient = (provider: string): ChatSyncClient => {
 		const record = <A>(call: ChatSyncCall, value: () => A) =>

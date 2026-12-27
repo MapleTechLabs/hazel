@@ -1,14 +1,15 @@
 /**
  * Effects applied to the directory (D1) by the sending object's own outbox: the routing index rows
- * it owns. Each is one idempotent upsert (D1 has no transactions), so a retry is harmless.
+ * it owns. Each is one idempotent write (D1 has no transactions), so a retry is harmless.
  */
-import { SQLite, schema } from "@hazel/db"
+import { type Database, SQLite, schema } from "@hazel/db"
 import { ChannelId, ChannelWebhookId, OrganizationId, UserId } from "@hazel/schema"
 import { Effect, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import { Directory, type DirectoryShape } from "../../../services/directory"
 import { DirectoryWireEffects, directoryWireReceivers } from "../directory-wire"
 import { ConnectDirectoryEffects, connectDirectoryReceivers } from "../connect-wire"
+import { type InstallationTurn, releaseInstallation } from "../org/installation-index"
 import { UserProjection } from "../org/projections"
 import { PushDirectoryEffects, pushDirectoryReceivers } from "../user/push-ownership"
 import { ChatSyncDirectoryEffects } from "../../../services/chat-sync/chat-sync-effects"
@@ -48,7 +49,10 @@ export const UpsertWebhookIndexPayload = Schema.Struct({
 	tokenHash: Schema.NullOr(Schema.String),
 })
 
-/** A provider installation owned by the org (`integration_index`); `remove` drops the org's row. */
+/**
+ * A provider installation owned by the org (`integration_index`); `remove` drops the org's row
+ * unless a connection names the installation (`../org/installation-index.ts`).
+ */
 export const UpsertIntegrationIndexPayload = Schema.Struct({
 	provider: Schema.String,
 	externalId: Schema.String,
@@ -106,7 +110,7 @@ export const directoryReceivers = {
 		),
 	"directory.upsertIntegrationIndex": ({ remove, ...row }) =>
 		asOwningOrg("directory.upsertIntegrationIndex", row.organizationId, (directory) =>
-			remove ? directory.deleteIntegration(row) : directory.upsertIntegration(row),
+			remove ? releaseInstallation(row) : directory.upsertIntegration(row),
 		),
 	"directory.upsertBotUser": (user) =>
 		Effect.flatMap(Directory, (directory) => {
@@ -137,4 +141,7 @@ export const directoryReceivers = {
 	...chatSyncDirectoryReceivers,
 	...connectDirectoryReceivers,
 	...pushDirectoryReceivers,
-} satisfies EffectReceivers<typeof DirectoryEffects, Directory | CurrentEffectSender | SqlClient>
+} satisfies EffectReceivers<
+	typeof DirectoryEffects,
+	Directory | CurrentEffectSender | SqlClient | Database.Database | InstallationTurn
+>

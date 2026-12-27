@@ -13,6 +13,8 @@ export const DiscordGuild = Schema.Struct({
 	name: Schema.String,
 	icon: Schema.NullOr(Schema.String),
 	owner: Schema.Boolean,
+	/** The account may manage the guild: what Discord asks of who adds a bot to it. */
+	canManage: Schema.Boolean,
 })
 
 export type DiscordGuild = typeof DiscordGuild.Type
@@ -39,7 +41,12 @@ const DiscordGuildApiResponse = Schema.Struct({
 	name: Schema.String,
 	icon: Schema.optional(Schema.NullOr(Schema.String)),
 	owner: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+	/** The account's permissions in the guild: a bit set, as a decimal string. */
+	permissions: Schema.BigIntFromString.pipe(Schema.withDecodingDefaultKey(Effect.succeed("0"))),
 })
+
+/** Discord's `ADMINISTRATOR` and `MANAGE_GUILD` permissions; either lets an account manage a guild. */
+const MANAGE_PERMISSIONS = 0x8n | 0x20n
 
 const DiscordWebhookCreateResponse = Schema.Struct({
 	id: Schema.String,
@@ -143,8 +150,20 @@ const parseDiscordErrorMessage = (status: number, message: string): string => {
 	return message
 }
 
+/** A refusal without Discord's words. */
+const describeStatus = (status: number, body: typeof DiscordErrorApiResponse.Type): string =>
+	`Discord API request failed with status ${status}` +
+	(body.code === undefined ? "" : ` (code ${body.code})`)
+
 const channelTypeIsMessageCapable = (type: number): boolean =>
 	type === 0 || type === 5 || type === 10 || type === 11 || type === 12
+
+interface WebhookAddress {
+	webhookId: string
+	webhookToken: string
+	/** A thread of the webhook's channel. */
+	threadId?: string
+}
 
 export class DiscordApiClient extends Context.Service<DiscordApiClient>()("DiscordApiClient", {
 	make: Effect.gen(function* () {
@@ -170,17 +189,23 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				),
 			)
 
-		const handleApiError = Effect.fn("DiscordApiClient.handleApiError")(function* (response: {
-			status: number
-			json: Effect.Effect<unknown, unknown, never>
-		}) {
+		const handleApiError = Effect.fn("DiscordApiClient.handleApiError")(function* (
+			response: {
+				status: number
+				json: Effect.Effect<unknown, unknown, never>
+			},
+			describe: (status: number, body: typeof DiscordErrorApiResponse.Type) => string = (
+				status,
+				body,
+			) => parseDiscordErrorMessage(status, body.message),
+		) {
 			const bodyResult = yield* response.json.pipe(Effect.result)
 			const decoded = Result.isSuccess(bodyResult)
 				? Schema.decodeUnknownOption(DiscordErrorApiResponse)(bodyResult.success)
 				: Option.none()
 			const message = Option.match(decoded, {
 				onNone: () => `Discord API request failed with status ${response.status}`,
-				onSome: (body) => parseDiscordErrorMessage(response.status, body.message),
+				onSome: (body) => describe(response.status, body),
 			})
 			const code = Option.getOrUndefined(
 				Option.flatMap(decoded, (body) => Option.fromNullishOr(body.code)),
@@ -225,23 +250,23 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			} satisfies DiscordAccountInfo
 		})
 
+		/**
+		 * Discord allows about one of these a second per account. A failure says its status and
+		 * Discord's numeric code, and nothing of the answer.
+		 */
 		const listGuilds = Effect.fn("DiscordApiClient.listGuilds")(function* (accessToken: string) {
 			const response = yield* makeBearerClient(accessToken)
 				.get(`${DISCORD_API_BASE_URL}/users/@me/guilds`)
 				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
 
 			if (response.status >= 400) {
-				return yield* handleApiError(response)
+				return yield* handleApiError(response, describeStatus)
 			}
 
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(DiscordGuildApiResponse))),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord guilds response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord guilds response" }),
 				),
 			)
 
@@ -250,6 +275,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				name: guild.name,
 				icon: guild.icon ?? null,
 				owner: guild.owner,
+				canManage: guild.owner || (guild.permissions & MANAGE_PERMISSIONS) !== 0n,
 			}))
 		})
 
@@ -506,10 +532,9 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordWebhookCreateResponse)),
 				Effect.mapError(
-					(cause) =>
+					() =>
 						new DiscordApiError({
 							message: "Failed to parse Discord create webhook response",
-							cause,
 						}),
 				),
 			)
@@ -520,22 +545,50 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			}
 		})
 
-		/** A webhook URL aimed at a thread of the webhook's channel (`thread_id`). */
-		const inThread = (url: string, threadId: string | undefined) =>
-			threadId === undefined
-				? url
-				: `${url}${url.includes("?") ? "&" : "?"}thread_id=${encodeURIComponent(threadId)}`
+		/** A request on a webhook's own URL, traced by its method and status. */
+		const executeWebhookRequest = (request: HttpClientRequest.HttpClientRequest) =>
+			httpClient.execute(request).pipe(
+				Effect.scoped,
+				Effect.timeout(DEFAULT_TIMEOUT),
+				Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+				Effect.catchTag("HttpClientError", (error) =>
+					Effect.fail(
+						new DiscordApiError({
+							message: `Discord webhook request failed (${error.reason._tag})`,
+						}),
+					),
+				),
+				Effect.tap((response) =>
+					Effect.annotateCurrentSpan({ "http.response.status_code": response.status }),
+				),
+				Effect.flatMap((response) =>
+					response.status >= 400 ? handleApiError(response) : Effect.succeed(response),
+				),
+				Effect.withSpan("Discord.webhook", {
+					kind: "client",
+					attributes: {
+						"peer.service": "discord",
+						"server.address": "discord.com",
+						"http.request.method": request.method,
+					},
+				}),
+			)
 
-		const executeWebhookMessage = Effect.fn("DiscordApiClient.executeWebhookMessage")(function* (params: {
-			webhookId: string
-			webhookToken: string
-			/** Post into this thread of the webhook's channel. */
-			threadId?: string
-			content: string
-			replyToExternalMessageId?: string
-			username?: string
-			avatarUrl?: string
-		}) {
+		/** `rest` of a webhook's URL, aimed at a thread of its channel when `threadId` is given. */
+		const webhookUrl = (webhook: WebhookAddress, rest: string) => {
+			const url = `${DISCORD_API_BASE_URL}/webhooks/${webhook.webhookId}/${webhook.webhookToken}${rest}`
+			if (webhook.threadId === undefined) return url
+			return `${url}${url.includes("?") ? "&" : "?"}thread_id=${encodeURIComponent(webhook.threadId)}`
+		}
+
+		const executeWebhookMessage = Effect.fn("DiscordApiClient.executeWebhookMessage")(function* (
+			params: WebhookAddress & {
+				content: string
+				replyToExternalMessageId?: string
+				username?: string
+				avatarUrl?: string
+			},
+		) {
 			const payload: {
 				content: string
 				username?: string
@@ -558,32 +611,18 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				}
 			}
 
-			const response = yield* httpClient
-				.post(
-					inThread(
-						`${DISCORD_API_BASE_URL}/webhooks/${params.webhookId}/${params.webhookToken}?wait=true`,
-						params.threadId,
-					),
-					{
-						body: HttpBody.text(JSON.stringify(payload), "application/json"),
-						headers: {
-							"Content-Type": "application/json",
-						},
-					},
-				)
-				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
-
-			if (response.status >= 400) {
-				return yield* handleApiError(response)
-			}
+			const response = yield* executeWebhookRequest(
+				HttpClientRequest.post(webhookUrl(params, "?wait=true"), {
+					body: HttpBody.text(JSON.stringify(payload), "application/json"),
+				}),
+			)
 
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordMessageCreateResponse)),
 				Effect.mapError(
-					(cause) =>
+					() =>
 						new DiscordApiError({
 							message: "Failed to parse Discord execute webhook message response",
-							cause,
 						}),
 				),
 			)
@@ -591,51 +630,27 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			return body.id
 		})
 
-		const updateWebhookMessage = Effect.fn("DiscordApiClient.updateWebhookMessage")(function* (params: {
-			webhookId: string
-			webhookToken: string
-			webhookMessageId: string
-			threadId?: string
-			content: string
-		}) {
-			const response = yield* httpClient
-				.patch(
-					inThread(
-						`${DISCORD_API_BASE_URL}/webhooks/${params.webhookId}/${params.webhookToken}/messages/${params.webhookMessageId}`,
-						params.threadId,
-					),
-					{
-						body: HttpBody.text(JSON.stringify({ content: params.content }), "application/json"),
-						headers: {
-							"Content-Type": "application/json",
-						},
-					},
-				)
-				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
-
-			if (response.status >= 400) {
-				return yield* handleApiError(response)
-			}
+		const updateWebhookMessage = Effect.fn("DiscordApiClient.updateWebhookMessage")(function* (
+			params: WebhookAddress & {
+				webhookMessageId: string
+				content: string
+			},
+		) {
+			yield* executeWebhookRequest(
+				HttpClientRequest.patch(webhookUrl(params, `/messages/${params.webhookMessageId}`), {
+					body: HttpBody.text(JSON.stringify({ content: params.content }), "application/json"),
+				}),
+			)
 		})
 
-		const deleteWebhookMessage = Effect.fn("DiscordApiClient.deleteWebhookMessage")(function* (params: {
-			webhookId: string
-			webhookToken: string
-			webhookMessageId: string
-			threadId?: string
-		}) {
-			const response = yield* httpClient
-				.del(
-					inThread(
-						`${DISCORD_API_BASE_URL}/webhooks/${params.webhookId}/${params.webhookToken}/messages/${params.webhookMessageId}`,
-						params.threadId,
-					),
-				)
-				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
-
-			if (response.status >= 400) {
-				return yield* handleApiError(response)
-			}
+		const deleteWebhookMessage = Effect.fn("DiscordApiClient.deleteWebhookMessage")(function* (
+			params: WebhookAddress & {
+				webhookMessageId: string
+			},
+		) {
+			yield* executeWebhookRequest(
+				HttpClientRequest.delete(webhookUrl(params, `/messages/${params.webhookMessageId}`)),
+			)
 		})
 
 		const updateMessage = Effect.fn("DiscordApiClient.updateMessage")(function* (params: {

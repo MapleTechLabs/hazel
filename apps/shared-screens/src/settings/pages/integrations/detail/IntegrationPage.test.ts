@@ -1,6 +1,8 @@
 import { Component } from "@effect/ui"
 import { Locator, Scene, Story } from "@effect/ui/testing"
-import { Effect } from "effect"
+import { HazelApiClient, HazelRpc } from "@hazel/client-data"
+import { UnauthorizedError } from "@hazel/domain/errors"
+import { Effect, Layer } from "effect"
 import { BotId, UserId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
@@ -137,6 +139,143 @@ describe("integration page", () => {
 		s.fire(button("Disconnect Linear"), "press")
 			.expectExact(Disconnect.make({ orgId, provider: "linear" }))
 			.resolve(Disconnect, M.SucceededDisconnect())
+	})
+
+	test.each(["linear", "craft", "github"])("a member sees the workspace's connection only: %s", (id) => {
+		const member = session.member && { ...session.member, role: "member" as const }
+		const s = Scene.start(IntegrationPageNoDeps, { ...props(id), session: { ...session, member } })
+			.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection: null }))
+			.expect(
+				byProp(
+					"emptyState",
+					"description",
+					"Only admins and owners can connect it for this workspace.",
+				),
+			)
+			.toExist()
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+		s.subscription(
+			`connection:"${orgId}","${id}"`,
+			M.UpdatedConnection({ connection: { ...connected, provider: id, hasInstallationId: true } }),
+		)
+		expect(Locator.textOf(s.root)).toContain("Hazel Labs")
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+	})
+
+	/** The session of someone with this role; none while their row in the organization loads. */
+	const as = (role: "admin" | "member" | null) => ({
+		...session,
+		member: role === null ? null : session.member && { ...session.member, role },
+	})
+	const buttonsOf = (s: { readonly root: Locator.Node }) => Locator.all(s.root, Locator.tag("ts:button"))
+	const mapleId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
+	const installed = M.UpdatedMapleInstall({ install: { botId: mapleId, region: "us", botIds: [mapleId] } })
+	const loading = byProp("progress", "label", "Loading...")
+	const openAs = (id: string, role: "admin" | "member" | null, connection: typeof connected | null) => {
+		const s = Scene.start(IntegrationPageNoDeps, { ...props(id), session: as(role) })
+		return id === "maple"
+			? s.subscription(`mapleBot:"${orgId}"`, installed)
+			: s.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection }))
+	}
+
+	test.each([
+		["linear", null],
+		["linear", connected],
+		["craft", null],
+		["craft", { ...connected, provider: "craft" }],
+		["maple", null],
+	] as const)("says it is loading, without buttons, until the role is known: %s %o", (id, connection) => {
+		const s = openAs(id, null, connection)
+		s.expect(loading).toExist()
+		expect(buttonsOf(s)).toEqual([])
+		expect(Locator.textOf(s.root)).not.toContain("Only admins and owners")
+		s.props({ ...props(id), session: as("admin") })
+		s.expect(loading).toBeAbsent()
+		expect(buttonsOf(s)).toHaveLength(1)
+	})
+
+	test("an admin manages the connections as an owner does", () => {
+		openAs("linear", "admin", null)
+			.fire(button("Connect with Linear"), "press")
+			.expectExact(GetOAuthUrl.make({ orgId, provider: "linear" }))
+			.resolve(GetOAuthUrl, M.FailedGetOAuthUrl({ reason: "NotPermitted" }))
+		openAs("linear", "admin", connected).expect(button("Disconnect")).toExist()
+		openAs("craft", "admin", null).expect(button("Connect")).toExist()
+		openAs("maple", "admin", null).expect(button("Remove from workspace")).toExist()
+	})
+
+	test("Maple's open removal question closes for someone who is no longer an admin", () => {
+		const s = openAs("maple", "admin", null).fire(button("Remove from workspace"), "press")
+		s.expect(button("Remove Maple")).toExist()
+		s.props({ ...props("maple"), session: as("member") })
+		expect(buttonsOf(s)).toEqual([])
+		expect(Locator.textOf(s.root)).not.toContain("Remove Maple from this workspace?")
+	})
+
+	test("a member sees that Maple is installed, not its removal", () => {
+		const botId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
+		const member = session.member && { ...session.member, role: "member" as const }
+		const s = Scene.start(IntegrationPageNoDeps, {
+			...props("maple"),
+			session: { ...session, member },
+		}).subscription(
+			`mapleBot:"${orgId}"`,
+			M.UpdatedMapleInstall({ install: { botId, region: "us", botIds: [botId] } }),
+		)
+		s.expect(
+			byProp(
+				"banner",
+				"description",
+				"Maple is installed in this workspace. Mention @Maple in any channel and it answers in a thread.",
+			),
+		).toExist()
+		expect(Locator.all(s.root, Locator.tag("ts:button"))).toEqual([])
+	})
+
+	test("a refusal says that only admins and owners can", async () => {
+		const refused = () => Effect.fail(new UnauthorizedError({ message: "no", detail: "not_allowed" }))
+		// SAFETY: the commands only call these clients' methods, and each one is refused.
+		const rpc = refused as unknown as HazelRpc["Service"]
+		const integrations = { getOAuthUrl: refused, disconnect: refused, connectApiKey: refused }
+		// SAFETY: as above.
+		const api = { integrations } as unknown as HazelApiClient["Service"]
+		const clients = Layer.mergeAll(Layer.succeed(HazelRpc, rpc), Layer.succeed(HazelApiClient, api))
+		const target = { orgId, provider: "linear" as const }
+		const answers = await Effect.runPromise(
+			Effect.all([
+				GetOAuthUrl.make(target).effect,
+				Disconnect.make(target).effect,
+				ConnectApiKey.make({ ...target, token: "tok", baseUrl: "https://craft.do/api" }).effect,
+				UninstallMaple.make({ botIds: [BotId.make(crypto.randomUUID())], organizationId: orgId })
+					.effect,
+			]).pipe(
+				Effect.provide(
+					Layer.mergeAll(
+						GetOAuthUrl.layer,
+						Disconnect.layer,
+						ConnectApiKey.layer,
+						UninstallMaple.layer,
+					).pipe(Layer.provide(clients)),
+				),
+			),
+		)
+		expect(answers).toEqual([
+			M.FailedGetOAuthUrl({ reason: "NotPermitted" }),
+			M.FailedDisconnect({ reason: "NotPermitted" }),
+			M.FailedConnectApiKey({ reason: "NotPermitted" }),
+			M.FailedUninstallMaple({ reason: "NotPermitted" }),
+		])
+		Scene.start(IntegrationPageNoDeps, props("linear"))
+			.subscription(`connection:"${orgId}","linear"`, M.UpdatedConnection({ connection: null }))
+			.fire(button("Connect with Linear"), "press")
+			.resolve(GetOAuthUrl, M.FailedGetOAuthUrl({ reason: "NotPermitted" }))
+			.expectExact(
+				showPlainToast(
+					"error",
+					"You can't change this",
+					"Only admins and owners can manage this workspace's integrations.",
+				),
+			)
 	})
 
 	test("an API key connection checks its fields before sending", () => {

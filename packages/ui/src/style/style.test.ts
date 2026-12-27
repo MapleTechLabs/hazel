@@ -44,6 +44,15 @@ describe("Hazel strict design system", () => {
 		expect(toHex(bg)).toBe("#000000ff")
 	})
 
+	it("draws a selected segment and the account card in the dark theme's own grey", () => {
+		const engine = createEngine(hazelAppTokens)
+		const dark = (name: "segment-selected" | "account-card" | "account-card-hover") =>
+			toHex(engine.resolveColor(hazelAppTokens.color[name], { colorScheme: "dark" }))
+		expect(dark("segment-selected")).toBe("#2e2e2eff")
+		expect(dark("account-card")).toBe("#2e2e2e33")
+		expect(dark("account-card-hover")).toBe("#2e2e2e80")
+	})
+
 	it("builds scoped branded themes via createHazelTheme for custom brand, gray palette, and radius", () => {
 		const custom = createHazelTheme(
 			{ primary: "#099250", grayPalette: "gray-warm", radius: "round" },

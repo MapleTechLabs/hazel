@@ -61,7 +61,7 @@ Local dev is `bun run alchemy:dev` (alias `bun run dev`): it runs every Worker i
 - `bun run alchemy:typecheck` - Typecheck the alchemy stack (`alchemy.run.ts`, `apps/*/alchemy.run.ts`)
 - `bun run setup` - Interactive setup: writes `.env.local`
 - `bun run build` - Build all apps and run typecheck
-- `bun run typecheck` - Run TypeScript typechecking across all packages. Every `typecheck` script runs `effect-tsgo tsrs` (`@effect/tsgo`'s Effect-patched build of tsrs, the Rust port of the TypeScript 7 compiler; the root `tsrs` devDependency pins its version, which must be one the installed `@effect/tsgo` lists as supported), so Effect diagnostics at error or warning severity fail it, in CI too; they are configured in the root `tsconfig.base.json`, which every package tsconfig extends. Silence a false positive with `// @effect-diagnostics-next-line <rule>:off` and a comment saying why
+- `bun run typecheck` - Run TypeScript typechecking across all packages, without the web, docs and bot SDK builds (`bun run build` does both). Every `typecheck` script runs `effect-tsgo tsrs` (`@effect/tsgo`'s Effect-patched build of tsrs, the Rust port of the TypeScript 7 compiler; the root `tsrs` devDependency pins its version, which must be one the installed `@effect/tsgo` lists as supported), so Effect diagnostics at error or warning severity fail it, in CI too; they are configured in the root `tsconfig.base.json`, which every package tsconfig extends. Silence a false positive with `// @effect-diagnostics-next-line <rule>:off` and a comment saying why
 - `bun run format` - Format code using Oxc (includes linting and auto-fixes)
 - `bun run test` - Run tests in watch mode using Vitest
 - `bun run test:once` - Run all tests once
@@ -124,6 +124,13 @@ The project uses OXC for consistent formatting:
 - Import organization and sorting enabled
 
 Run `bun run format:fix` to apply formatting and fix linting issues automatically.
+
+### Before You Finish
+
+After any change under a `src/` folder, one small file included, run `bun run lint` and `bun run ratchet` from the repo root and fix what they report about your files. Never raise a baseline. Two patterns they reject:
+
+- `switch`. On a literal union write `Match.value(x).pipe(Match.when("a", () => ...), Match.exhaustive)`, on a `_tag` `Match.tagsExhaustive({ ... })`. For a plain lookup use `{ ... } as const`, or `new Map([...])` when the key can be any string; a table annotated `Record<string, ...>` fails lint.
+- `...(x ? { x } : {})` for an optional key. Start from the required keys in a `const body: Body` (a named type, not an inline one), then `if (x !== undefined) body.x = x`.
 
 ### UI: build from the kit
 

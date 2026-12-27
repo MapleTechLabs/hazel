@@ -1,6 +1,6 @@
 import { Locator, Scene, Story } from "@effect/ui/testing"
 import { ChannelId, MessageId, UserId } from "@hazel/schema"
-import { BlockKind, RunKind } from "@hazel/ui/vocabulary/content"
+import { BlockKind, type MessageRow, RunKind } from "@hazel/ui/vocabulary/content"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { distanceStrict, initialsOf } from "./format"
@@ -82,6 +82,7 @@ const lookups = (overrides: Partial<Lookups> = {}): Lookups => ({
 	currentUserId: ada,
 	users,
 	botNames: new Map(),
+	customerAuthors: new Map(),
 	groupHandles: new Map(),
 	reactions: new Map(),
 	attachments: new Map(),
@@ -521,6 +522,48 @@ describe("MessageList", () => {
 				.map((state) => [state.props?.["title"], state.props?.["description"]])
 		assert.deepStrictEqual(titles({ empty: said }), [[said.title, said.description]])
 		assert.deepStrictEqual(titles({}), [["Quiet as an ocean gazing squirrel...", undefined]])
+	})
+
+	it("tags a customer's messages in a linked channel, with the reason, and nobody else's", () => {
+		const page = [
+			message(3, ada, NOW - MINUTE),
+			message(2, grace, NOW - 2 * MINUTE),
+			message(1, grace, NOW - 3 * MINUTE),
+		]
+		const listed = answerRowLookups(Scene.start(MessageList, props))
+			.subscription(
+				`messages:"${channelId}"`,
+				MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
+			)
+			.subscription("users:", MessageListMessage.UpdatedUsers({ users: [...users.values()] }))
+		const badges = (s: typeof listed) =>
+			s.all(Locator.tag("ts:message")).map((each) => (each.props?.["row"] as MessageRow).badges)
+		assert.deepStrictEqual(badges(listed), [undefined, undefined, undefined])
+		const authors = [
+			{ userId: grace, side: "customer", reason: "connect_guest", override: null },
+			{ userId: ada, side: "team", reason: "org_member", override: null },
+		] as const
+		const linked = listed.subscription(
+			`customerAuthors:"${channelId}"`,
+			MessageListMessage.UpdatedCustomerAuthors({ authors }),
+		)
+		// Oldest first: the header row has the tag, the row grouped under it and our own none.
+		assert.deepStrictEqual(badges(linked), [
+			[
+				{
+					label: "Customer",
+					tone: "accent",
+					hint: "From the other organization in this Connect channel",
+				},
+			],
+			undefined,
+			undefined,
+		])
+		const unlinked = linked.subscription(
+			`customerAuthors:"${channelId}"`,
+			MessageListMessage.UpdatedCustomerAuthors({ authors: null }),
+		)
+		assert.deepStrictEqual(badges(unlinked), [undefined, undefined, undefined])
 	})
 
 	it("a thread being created shows its starter and no replies, and reads nothing of its channel", () => {

@@ -194,6 +194,101 @@ describe("OrgObject: organizations and members", () => {
 			}),
 		))
 
+	it("organizationMember.create is retired", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, outsider } = yield* makeWorld
+				const members = () =>
+					rows(org, `SELECT userId, role FROM organization_members ORDER BY userId`)
+				const before = members()
+				const exit = yield* call(
+					org,
+					orgId,
+					"organizationMember.create",
+					{
+						organizationId: orgId,
+						userId: outsider,
+						role: "member",
+						nickname: null,
+						joinedAt: new Date(),
+						invitedBy: null,
+					},
+					outsider,
+				)
+				expect(unauthorized(exit)).toBe(true)
+				expect(members()).toEqual(before)
+			}),
+		))
+
+	it("an organization keeps an owner, whom an admin cannot remove", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, owner, member, outsider } = yield* makeWorld
+				ok(yield* call(org, orgId, "organization.joinViaPublicInvite", { slug: "acme" }, outsider))
+				const roleOf = (userId: UserId) =>
+					rows<{ role: string }>(
+						org,
+						`SELECT role FROM organization_members WHERE userId = ? AND deletedAt IS NULL`,
+						userId,
+					)[0]?.role
+				const change = (tag: HazelRpcTag, target: UserId, by: UserId, role?: string) => {
+					const [row] = rows<{ id: string }>(
+						org,
+						`SELECT id FROM organization_members WHERE userId = ?`,
+						target,
+					)
+					const membership = { id: row!.id, organizationId: orgId }
+					return call(
+						org,
+						orgId,
+						tag,
+						role === undefined ? membership : { ...membership, role },
+						by,
+					)
+				}
+
+				// The only owner can neither leave nor step down.
+				const left = yield* change("organizationMember.delete", owner, owner)
+				expect(unauthorized(left)).toBe(true)
+				expect(Exit.isFailure(left) && Cause.pretty(left.cause)).toContain(
+					"Make someone else an owner first",
+				)
+				expect(unauthorized(yield* change("organizationMember.update", owner, owner, "admin"))).toBe(
+					true,
+				)
+				expect(roleOf(owner)).toBe("owner")
+
+				ok(yield* change("organizationMember.update", member, owner, "admin"))
+				expect(unauthorized(yield* change("organizationMember.delete", owner, member))).toBe(true)
+				expect(
+					unauthorized(yield* change("organizationMember.update", owner, member, "member")),
+				).toBe(true)
+				ok(yield* change("organizationMember.delete", outsider, member))
+				expect(roleOf(outsider)).toBeUndefined()
+
+				// With a second owner, the first may go; then the second is the last one.
+				ok(yield* change("organizationMember.update", member, owner, "owner"))
+				ok(yield* change("organizationMember.delete", owner, member))
+				expect(roleOf(owner)).toBeUndefined()
+				expect(unauthorized(yield* change("organizationMember.delete", member, member))).toBe(true)
+				expect(roleOf(member)).toBe("owner")
+
+				// A bot or a deleted user is no owner to leave behind.
+				for (const column of [`"userType" = 'machine'`, `"deletedAt" = '2026-01-01T00:00:00.000Z'`]) {
+					ok(yield* call(org, orgId, "organization.joinViaPublicInvite", { slug: "acme" }, owner))
+					ok(yield* change("organizationMember.update", owner, member, "owner"))
+					org.storage.db.prepare(`UPDATE users SET ${column} WHERE id = ?`).run(owner)
+					expect(unauthorized(yield* change("organizationMember.delete", member, member))).toBe(
+						true,
+					)
+					org.storage.db
+						.prepare(`UPDATE users SET "userType" = 'user', "deletedAt" = NULL WHERE id = ?`)
+						.run(owner)
+					ok(yield* change("organizationMember.delete", owner, member))
+				}
+			}),
+		))
+
 	it("a member cannot update the org, rejoin, or take a used slug", () =>
 		run(
 			Effect.gen(function* () {
@@ -253,8 +348,7 @@ describe("OrgObject: organizations and members", () => {
 						orgId,
 						"organizationMember.delete",
 						{ id: membership!.id, organizationId: orgId },
-						// Self-removal (the policy lets admins, not owners, remove others).
-						member,
+						owner,
 					),
 				)
 				const general = yield* objects.get(channelTarget(world.general))
@@ -797,6 +891,34 @@ describe("OrgObject: org-local resources", () => {
 				const regenerated = yield* call(org, orgId, "channelWebhook.regenerateToken", target, owner)
 				expect(failsWith(regenerated, "ChannelWebhookNotFoundError")).toBe(true)
 				expect(stored()).toEqual(before)
+			}),
+		))
+
+	it("a deleted custom emoji cannot be updated", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, orgId, owner } = yield* makeWorld
+				const created = ok(
+					yield* call(
+						org,
+						orgId,
+						"customEmoji.create",
+						{
+							organizationId: orgId,
+							name: "party",
+							imageUrl: "https://cdn.example.com/party.png",
+						},
+						owner,
+					),
+				)
+				const target = { id: created.data.id, organizationId: orgId }
+				const rename = (name: string) =>
+					call(org, orgId, "customEmoji.update", { ...target, name }, owner)
+				expect(ok(yield* rename("parade")).data.name).toBe("parade")
+
+				ok(yield* call(org, orgId, "customEmoji.delete", target, owner))
+				expect(failsWith(yield* rename("ghost"), "CustomEmojiNotFoundError")).toBe(true)
+				expect(rows(org, `SELECT name FROM custom_emojis`)).toEqual([{ name: "parade" }])
 			}),
 		))
 
