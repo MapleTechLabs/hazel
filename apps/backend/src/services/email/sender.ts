@@ -4,6 +4,7 @@
  * `Message-ID`; `alchemy dev` writes the message to `.alchemy/local/email` instead.
  */
 import { Config, Context, Effect, Layer, Schema } from "effect"
+import { mailErrorCode } from "./error-code"
 
 export interface OutboundEmail {
 	readonly from: { readonly email: string; readonly name: string }
@@ -63,7 +64,7 @@ export class EmailSender extends Context.Service<
 						}),
 					catch: (error) =>
 						new EmailSendError({
-							message: error instanceof Error ? error.message : String(error),
+							message: `The email was not sent (${mailErrorCode(error)})`,
 						}),
 				})
 				return { messageId: result?.messageId ?? null }

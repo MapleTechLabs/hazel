@@ -1,4 +1,5 @@
 import { Config, Context, Effect, Layer, Schema } from "effect"
+import { mailErrorCode } from "./email/error-code"
 
 /**
  * Sends organization invitation emails. On the api Worker this is Cloudflare Email Sending
@@ -96,7 +97,10 @@ export class InviteMailer extends Context.Service<
 									text,
 									html,
 								}),
-							catch: (error) => new InviteEmailError({ message: String(error) }),
+							catch: (error) =>
+								new InviteEmailError({
+									message: `The email was not sent (${mailErrorCode(error)})`,
+								}),
 						})
 					}),
 				}
