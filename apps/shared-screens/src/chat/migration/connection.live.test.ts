@@ -19,6 +19,12 @@ const slack = {
 	updatedAt: 1,
 }
 
+/** Waits for what the live query answers; a check that stays false is the assertion after it to report. */
+const until = (check: () => boolean) =>
+	Effect.gen(function* () {
+		for (let i = 0; i < 200 && !check(); i++) yield* Effect.sleep("10 millis")
+	})
+
 /** What the wizard hears about Slack, with `before` already there, while `during` runs. */
 const hears = (
 	before: ReadonlyArray<typeof slack>,
@@ -41,7 +47,7 @@ const hears = (
 					Effect.sync(() => said.push(message)),
 				),
 			)
-			yield* Effect.sleep("30 millis")
+			yield* until(() => said.length >= 1)
 			yield* during(connections, said)
 			yield* Fiber.interrupt(fiber)
 		}).pipe(Effect.provideService(ClientData, data)),
@@ -68,10 +74,11 @@ it("says when Slack connects, and nothing of another provider", () =>
 		Effect.gen(function* () {
 			expect(said).toEqual([slackIs(false)])
 			connections.insert({ ...slack, id: "linear", provider: "linear" })
+			// Nothing is said: there is no answer to wait for.
 			yield* Effect.sleep("30 millis")
 			expect(said).toEqual([slackIs(false)])
 			connections.insert(slack)
-			yield* Effect.sleep("30 millis")
+			yield* until(() => said.length >= 2)
 			expect(said).toEqual([slackIs(false), slackIs(true)])
 		}),
 	))
@@ -83,7 +90,7 @@ it("says that Slack is connected already, and when it connects again", () =>
 			connections.update("slack", (row) => {
 				row.updatedAt = 2
 			})
-			yield* Effect.sleep("30 millis")
+			yield* until(() => said.length >= 2)
 			expect(said).toEqual([slackIs(true), slackIs(true)])
 		}),
 	))
