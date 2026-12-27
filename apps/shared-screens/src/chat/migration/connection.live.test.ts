@@ -19,20 +19,22 @@ const slack = {
 	updatedAt: 1,
 }
 
-it.each([
-	["connected for the first time", []],
-	["connected again", [slack]],
-])("says when Slack is %s, not how it was before", async (_, before) => {
-	const connections = createCollection(
-		localOnlyCollectionOptions({ getKey: (row: typeof slack) => row.id, initialData: before }),
-	)
+/** What the wizard hears about Slack, with `before` already there, while `during` runs. */
+const hears = (
+	before: ReadonlyArray<typeof slack>,
+	during: (
+		connections: ReturnType<typeof makeConnections>,
+		said: ReadonlyArray<ChatMigrationMessage>,
+	) => Effect.Effect<void>,
+) => {
+	const connections = makeConnections(before)
 	// SAFETY: the stream reads only this collection and the live query.
 	const data = {
 		collections: { integrationConnectionCollection: connections },
 		liveQueryStream,
 	} as never
 	const said: Array<ChatMigrationMessage> = []
-	await Effect.runPromise(
+	return Effect.runPromise(
 		Effect.gen(function* () {
 			const fiber = yield* Effect.forkChild(
 				Stream.runForEach(connectionChanges(organizationId, "slack"), (message) =>
@@ -40,20 +42,48 @@ it.each([
 				),
 			)
 			yield* Effect.sleep("30 millis")
-			// Another provider's connection is not the one it waits for.
-			connections.insert({ ...slack, id: "linear", provider: "linear" })
-			yield* Effect.sleep("30 millis")
-			expect(said).toEqual([])
-			if (before.length === 0) connections.insert(slack)
-			else
-				connections.update("slack", (row) => {
-					row.updatedAt = 2
-				})
-			yield* Effect.sleep("30 millis")
-			expect(said).toEqual([
-				{ _tag: "ChangedConnection", organizationId, provider: "slack", isActive: true },
-			])
+			yield* during(connections, said)
 			yield* Fiber.interrupt(fiber)
 		}).pipe(Effect.provideService(ClientData, data)),
 	)
+}
+
+const makeConnections = (initialData: ReadonlyArray<typeof slack>) =>
+	createCollection(
+		localOnlyCollectionOptions({
+			getKey: (row: typeof slack) => row.id,
+			initialData: [...initialData],
+		}),
+	)
+
+const slackIs = (isActive: boolean) => ({
+	_tag: "ChangedConnection",
+	organizationId,
+	provider: "slack",
+	isActive,
 })
+
+it("says when Slack connects, and nothing of another provider", () =>
+	hears([], (connections, said) =>
+		Effect.gen(function* () {
+			expect(said).toEqual([slackIs(false)])
+			connections.insert({ ...slack, id: "linear", provider: "linear" })
+			yield* Effect.sleep("30 millis")
+			expect(said).toEqual([slackIs(false)])
+			connections.insert(slack)
+			yield* Effect.sleep("30 millis")
+			expect(said).toEqual([slackIs(false), slackIs(true)])
+		}),
+	))
+
+it("says that Slack is connected already, and when it connects again", () =>
+	hears([slack], (connections, said) =>
+		Effect.gen(function* () {
+			expect(said).toEqual([slackIs(true)])
+			connections.update("slack", (row) => {
+				row.updatedAt = 2
+			})
+			yield* Effect.sleep("30 millis")
+			expect(said).toEqual([slackIs(true), slackIs(true)])
+		}),
+	))

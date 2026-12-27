@@ -323,8 +323,8 @@ export const chatMigrationLayer = Layer.mergeAll(
 )
 
 /**
- * The organization's connection to `provider`, each time its row changes. The first answer is the
- * connection as it was before the browser opened; what comes after is new.
+ * The organization's connection to `provider`: as it is now, then each time its row changes. A person
+ * may be done in the browser before the first answer, so that one counts too.
  */
 export const connectionChanges = (organizationId: OrganizationId, provider: ChatSyncProvider) =>
 	connectionsStream(
@@ -337,7 +337,7 @@ export const connectionChanges = (organizationId: OrganizationId, provider: Chat
 				isActive: connections.some((connection) => connection.isActive),
 			}),
 		provider,
-	).pipe(Stream.drop(1))
+	)
 
 // UPDATE HELPERS
 
