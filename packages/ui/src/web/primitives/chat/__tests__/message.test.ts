@@ -40,6 +40,23 @@ describe("ts:message on the web", () => {
 		expect(node.querySelector("[data-ts-part=mention]")?.getAttribute("data-ts-run")).toBe("1")
 	})
 
+	it("says why an author has a badge in its tooltip", async () => {
+		const node = await drawn({
+			author: "Grace Hopper",
+			time: "14:05",
+			body: [[0, ["Hi"]]],
+			badges: [
+				{ label: "Customer", tone: "accent", hint: "From another Slack workspace" },
+				{ label: "APP", tone: "accent" },
+			],
+		})
+		const badges = [...node.querySelectorAll<HTMLElement>("[data-ts=badge]")]
+		expect(badges.map((badge) => [badge.textContent, badge.title])).toEqual([
+			["Customer", "From another Slack workspace"],
+			["APP", ""],
+		])
+	})
+
 	it("draws a live call's card in place of its text, counting its time, with Join", async () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
 		try {

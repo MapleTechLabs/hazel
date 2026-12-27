@@ -543,6 +543,12 @@ describe("public API (v1) bot channels", () => {
 		))
 })
 
+/** Alice as an admin, who connects the organization's integrations. */
+const makeAdmin = (world: Effect.Success<ReturnType<typeof makeWorld>>) =>
+	world.org.storage.db
+		.prepare(`UPDATE organization_members SET role = 'admin' WHERE userId = ?`)
+		.run(world.alice)
+
 describe("bot integration tokens", () => {
 	/** An org with a bot that may use Linear, and its token request over given stubs. */
 	const makeLinearBot = Effect.gen(function* () {
@@ -553,6 +559,7 @@ describe("bot integration tokens", () => {
 		}
 		const world = yield* makeWorld([bot.botUserId], [bot])
 		yield* insertDirectoryBot(world, { ...bot, allowedIntegrations: ["linear"] })
+		makeAdmin(world)
 		yield* Context.get(world.objects.directory, Directory).upsertMembership({
 			userId: bot.botUserId,
 			organizationId: world.orgId,
@@ -754,6 +761,7 @@ describe("GitHub webhooks", () => {
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld()
+				makeAdmin(world)
 				// Connecting the GitHub App indexes its installation in the directory.
 				yield* world.worker(
 					callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
@@ -834,6 +842,7 @@ describe("GitHub webhooks", () => {
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld()
+				makeAdmin(world)
 				yield* world.worker(
 					callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
 						provider: "github",

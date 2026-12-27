@@ -197,7 +197,7 @@ export const makeIngestContacts = (
 									.where(($) => [
 										$.accountId.eq(accountId.value),
 										$.deletedAt.isNull(),
-										SQLite.lower($.email).eq(email.toLowerCase()),
+										SQLite.lower($.email).eq(SQLite.bound(email.toLowerCase())),
 									])
 									.limit(1),
 							)

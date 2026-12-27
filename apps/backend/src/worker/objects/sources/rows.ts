@@ -9,6 +9,7 @@
 import { Database, SQLite } from "@hazel/db"
 import type { Change, SyncRow, SyncTable } from "@hazel/sync-do"
 import { Effect } from "effect"
+import { inList } from "../customers/sql"
 
 type AnyTable = SQLite.Table<string, any, any, any>
 
@@ -18,6 +19,8 @@ export interface ColumnAccessors {
 		isNull(): SQLite.Condition
 		eq(value: unknown): SQLite.Condition
 		lt(value: unknown): SQLite.Condition
+		lte(value: unknown): SQLite.Condition
+		gte(value: unknown): SQLite.Condition
 		in_(...values: Array<any>): SQLite.Condition
 	}
 }
@@ -36,6 +39,8 @@ export interface SyncTableSpec<P> {
 	readonly key?: ReadonlyArray<string>
 	/** The rows `principal` may see. `undefined` entries are skipped (`SQLite.when`). */
 	readonly visible: (principal: P, $: ColumnAccessors) => ReadonlyArray<SQLite.Condition | undefined>
+	/** The row as clients get it, from the stored one. Left out, a row goes out whole. */
+	readonly toClient?: (row: any) => Record<string, unknown>
 	readonly dependsOn?: ReadonlyArray<string>
 	readonly affectedPrincipals?: (changes: ReadonlyArray<Change>) => ReadonlyArray<string> | "all"
 }
@@ -92,18 +97,22 @@ export const selectVisible = <P>(
 		const rows = yield* db.run(query as never)
 		return (rows as ReadonlyArray<Record<string, unknown>>).map((row): SyncRow => ({
 			key: key.map((column) => String(row[column])).join(":"),
-			row: toWireRow(row),
+			row: toWireRow(spec.toClient === undefined ? row : spec.toClient(row)),
 		}))
 		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
 
-/** `key IN (keys)`; a composite key matches `col1 || ':' || col2`. */
+/**
+ * `key IN (keys)`; a composite key matches `col1 || ':' || col2`, an expression, so its keys are
+ * bound as one parameter (`inList`): `in_` would write them into the statement's text.
+ */
 const byKeys = (key: ReadonlyArray<string>, $: ColumnAccessors, keys: ReadonlyArray<string>) => {
 	if (key.length === 1) return $[key[0]!]!.in_(...keys)
 	const [first, ...rest] = key.map((column): SQLite.Expr<any> => $[column]!)
-	return rest
-		.reduce<SQLite.Expr<any>>((joined, column) => SQLite.concat(joined, ":", column), first!)
-		.in_(...keys)
+	return inList(
+		rest.reduce<SQLite.Expr<any>>((joined, column) => SQLite.concat(joined, ":", column), first!),
+		keys,
+	)
 }
 
 /** The user ids in `channel_access` (or `channel_viewers`) changes: the key's first column. */

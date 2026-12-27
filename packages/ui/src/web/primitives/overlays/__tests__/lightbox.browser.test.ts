@@ -148,6 +148,17 @@ const open = async (at: number) => {
 	await sleep(450)
 }
 
+/**
+ * One wheel step over `target`, made at `at` on the page's clock. The viewer tells one pull from the
+ * next by its events' times, and a real event keeps the time it was made even when a busy page
+ * handles it late; a synthetic one is stamped when the test gets round to making it.
+ */
+const wheel = (target: Element, deltaY: number, at: number) => {
+	const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY })
+	Object.defineProperty(event, "timeStamp", { value: at })
+	target.dispatchEvent(event)
+}
+
 describe.runIf(inBrowser)("ts:lightbox in a real browser", () => {
 	it("grows out of the pressed image, with focus in the dialog", async () => {
 		const target = plate(1)
@@ -189,19 +200,26 @@ describe.runIf(inBrowser)("ts:lightbox in a real browser", () => {
 	it("zooms with the buttons and the keys", async () => {
 		expect(tool("Zoom out").getAttribute("aria-disabled")).toBe("true")
 		tool("Zoom in").click()
-		await sleep(400)
+		await waitFor(
+			() => Math.abs(scaleOf(activeZoom()) - 2) < 0.05 && stage().hasAttribute("data-zoomed"),
+			10_000,
+		)
 		expect(scaleOf(activeZoom())).toBeCloseTo(2, 1)
 		expect(stage().hasAttribute("data-zoomed")).toBe(true)
 		press("0")
-		await sleep(400)
+		await waitFor(
+			() => Math.abs(scaleOf(activeZoom()) - 1) < 0.005 && !stage().hasAttribute("data-zoomed"),
+			10_000,
+		)
 		expect(scaleOf(activeZoom())).toBeCloseTo(1, 2)
 		expect(stage().hasAttribute("data-zoomed")).toBe(false)
 	})
 
 	it("a wheel pull past the threshold flies the image home, and focus returns to the plate", async () => {
 		const media = activeMedia()!
+		const from = performance.now()
 		for (let tick = 0; tick < 6; tick++) {
-			media.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 30 }))
+			wheel(media, 30, from + tick * 10)
 			await sleep(10)
 		}
 		await waitFor(() => flights().length === 1 || !isOpen())
@@ -217,6 +235,17 @@ describe.runIf(inBrowser)("ts:lightbox in a real browser", () => {
 		await open(0)
 		const media = activeMedia()!
 		media.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 30 }))
+		expect(stage().hasAttribute("data-pulling")).toBe(true)
+		await sleep(500)
+		expect(isOpen()).toBe(true)
+		expect(stage().hasAttribute("data-pulling")).toBe(false)
+	})
+
+	it("two short wheel pulls with a pause between them do not add up to a dismissal", async () => {
+		const media = activeMedia()!
+		const from = performance.now()
+		// 60 px, a pause longer than the 90 ms that end a pull, 60 px: past the 100 px only together.
+		for (const at of [0, 10, 110, 120]) wheel(media, 30, from + at)
 		expect(stage().hasAttribute("data-pulling")).toBe(true)
 		await sleep(500)
 		expect(isOpen()).toBe(true)

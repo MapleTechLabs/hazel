@@ -21,7 +21,19 @@
 import { Database, type StoreMigration, type StoreName, applyMigrations } from "@hazel/db"
 import { makeSyncedObject, type SyncObjectState, type SyncSocket, type SyncSource } from "@hazel/sync-do"
 import type { AlarmStorageLike, SqlStorageLike } from "@hazel/sync-do"
-import { Cause, Clock, Context, Effect, Exit, FiberSet, Layer, Option, Result, Schema } from "effect"
+import {
+	Cause,
+	Clock,
+	Context,
+	Effect,
+	Exit,
+	FiberSet,
+	Layer,
+	Option,
+	Result,
+	Schema,
+	Semaphore,
+} from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentObject } from "../../lib/current-object"
 import { takeIsolateCold } from "../cold-start"
@@ -52,6 +64,7 @@ import { ChannelEffects } from "./effects/channel-effects"
 import { CustomersEffects } from "./effects/customers-effects"
 import { applyReceivedEffect, deliverOutboxRowFrom } from "./effects/deliver"
 import type { ApplyEffectRequest, ApplyEffectResult } from "./effects/registry"
+import { EVENT_DEPTH, makeCallDepth, MAX_DELIVERY_DEPTH, WORKER_CALL_DEPTH } from "./call-depth"
 import type { ObjectKind } from "./kinds"
 import { deleteObjectMeta, installObjectMeta, makeObjectIdentity, writeObjectMeta } from "./meta"
 import {
@@ -67,8 +80,16 @@ import { makeOrgSource } from "./sources/org-source"
 import { makeUserSource } from "./sources/user-source"
 import { makeCustomersSource } from "./sources/customers-source"
 import { pollDueRssFeeds, rssDeadlines } from "./org/rss"
+import { InstallationTurn } from "./org/installation-index"
 import { assistantDeadlines, AssistantTickCall } from "./org/assistant"
 import { exportDeadlines, OrgExportTickCall } from "./org/exports"
+import { accessCheck } from "./org/access-check"
+import { botPermissionCheck } from "./org/bot-permission-check"
+import { discordServerCheck, DiscordServerCheckCall } from "./org/discord-servers"
+import { installationCheck } from "./org/installation-check"
+import { memberCheck } from "./org/member-check"
+import { readerCheck } from "./org/reader-check"
+import { shareCheck } from "./org/share-check"
 import { fillChannelActivity } from "./org/channel-activity"
 import { fillDmLastMessages } from "./org/dm-last-message"
 import { prepareMessageSearch, SEARCH_MIGRATION_ID } from "./org/message-search"
@@ -97,8 +118,8 @@ export type ObjectPlatform =
 
 export interface ObjectRuntimeOptions {
 	readonly kind: ObjectKind
-	/** `ctx.storage`: its synchronous `sql` (the sync runtime) and alarm calls. */
-	readonly storage: AlarmStorageLike & { readonly sql: SqlStorageLike }
+	/** `ctx.storage`: its synchronous `sql` (the sync runtime), alarm calls, and the wait for its writes. */
+	readonly storage: AlarmStorageLike & { readonly sql: SqlStorageLike; sync?(): Promise<void> }
 	readonly state: SyncObjectState
 	/** The object's effect `SqlClient` over the same storage (`@effect/sql-sqlite-do`). */
 	readonly sql: Layer.Layer<SqlClient>
@@ -148,6 +169,13 @@ type AlarmTimer =
 	| "customers"
 	| "assistant"
 	| "exports"
+	| "accessCheck"
+	| "discordServerCheck"
+	| "shareCheck"
+	| "memberCheck"
+	| "installationCheck"
+	| "botPermissionCheck"
+	| "readerCheck"
 
 /** How long a failing alarm timer waits before its next run: 5 s doubling, capped at 10 min. */
 export const timerBackoffMs = (failures: number) =>
@@ -156,10 +184,19 @@ export const timerBackoffMs = (failures: number) =>
 export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 	Effect.gen(function* () {
 		const { kind } = options
-		const base = yield* Layer.build(
-			Database.layerSqlite.pipe(Layer.provideMerge(options.sql), Layer.provideMerge(options.platform)),
+		// Made here, so with the instance: one that is aborted never leaves its permit taken.
+		const installationTurn = yield* Semaphore.make(1)
+		const base = Context.add(
+			yield* Layer.build(
+				Database.layerSqlite.pipe(
+					Layer.provideMerge(options.sql),
+					Layer.provideMerge(options.platform),
+				),
+			),
+			InstallationTurn,
+			installationTurn,
 		)
-		const run = <A, E, R extends Database.Database | SqlClient | ObjectPlatform>(
+		const run = <A, E, R extends Database.Database | SqlClient | ObjectPlatform | InstallationTurn>(
 			effect: Effect.Effect<A, E, R>,
 		) => Effect.provideContext(effect, base as Context.Context<R>)
 
@@ -306,6 +343,13 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				withTimerBackoff("presenceLeases", presenceLeaseDeadlines),
 				withTimerBackoff("assistant", assistantDeadlines),
 				withTimerBackoff("exports", exportDeadlines),
+				withTimerBackoff("accessCheck", accessCheck.deadlines),
+				withTimerBackoff("discordServerCheck", discordServerCheck.deadlines),
+				withTimerBackoff("shareCheck", shareCheck.deadlines),
+				withTimerBackoff("memberCheck", memberCheck.deadlines),
+				withTimerBackoff("installationCheck", installationCheck.deadlines),
+				withTimerBackoff("botPermissionCheck", botPermissionCheck.deadlines),
+				withTimerBackoff("readerCheck", readerCheck.deadlines),
 			]),
 			(lists) => lists.flat(),
 		)
@@ -313,6 +357,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 		// UserObject presence: one session per sync socket, expiry on the alarm.
 		const presence = kind === "user" ? makePresenceHooks(options.state, identity.current) : undefined
 
+		const callDepth = makeCallDepth()
 		const synced = makeSyncedObject({
 			storage: options.storage,
 			state: options.state,
@@ -323,7 +368,9 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					(userId) => run(directoryUserActive(userId)),
 				),
 			},
-			deliver: deliverOutboxRowFrom(kind, identity.current),
+			deliver: deliverOutboxRowFrom(kind, identity.current, callDepth.current),
+			// Deep in a chain of calls, leave the rest to the alarm rather than have it refused.
+			drain: { paused: () => callDepth.current() >= MAX_DELIVERY_DEPTH },
 			...(kind === "channel" ? { deadlines: withTimerBackoff("channelTimers", channelDeadlines) } : {}),
 			...(kind === "org" ? { deadlines: orgDeadlines } : {}),
 			...(presence === undefined
@@ -338,6 +385,29 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 
 		// Rows queued before the outbox existed: no commit arms the alarm for them, so arm it here.
 		if (rehostBackfillQueued > 0) yield* run(synced.schedule)
+
+		// OrgObject: the checks that run once, on the alarm (`./org/one-time-count.ts`, `./org/discord-servers.ts`).
+		if (kind === "org") {
+			const start = migrated.applied.includes("0001_initial")
+				? Effect.all(
+						[
+							accessCheck.skip,
+							discordServerCheck.skip,
+							shareCheck.skip,
+							memberCheck.skip,
+							installationCheck.skip,
+							botPermissionCheck.skip,
+							readerCheck.skip,
+						],
+						{
+							discard: true,
+						},
+					)
+				: synced.schedule
+			yield* run(start).pipe(
+				Effect.catch((error) => Effect.logError("One-time checks not started", error)),
+			)
+		}
 
 		const handlers = yield* Layer.build(options.handlers.pipe(Layer.provide(Layer.succeedContext(base))))
 		const dispatcher = yield* makeRpcDispatcher.pipe(Effect.provideContext(handlers))
@@ -379,7 +449,10 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				const encoded = yield* Schema.encodeEffect(payloadCodec(call))(payload).pipe(Effect.orDie)
 				const response = yield* calls
 					.run(kind, { objectId: id, name: call.name, payload: encoded })
-					.pipe(Effect.provideService(CurrentObject, { kind, id }))
+					.pipe(
+						Effect.provideService(CurrentObject, { kind, id }),
+						Effect.provideService(InstallationTurn, installationTurn),
+					)
 				const exit = yield* Schema.decodeUnknownEffect(exitCodec(call))(response.exit).pipe(
 					Effect.orDie,
 				)
@@ -449,6 +522,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				yield* Effect.annotateCurrentSpan({ "sync.seq": seq, "rpc.success": Exit.isSuccess(exit) })
 				return { exit: yield* encodeExit(rpc, exit) }
 			}).pipe(
+				callDepth.during(WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectRpc.invoke", {
 					kind: "server",
 					attributes: {
@@ -468,10 +542,14 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				if (request.name !== CustomersWebhookCall.name) yield* prepare
 				const response = yield* calls
 					.run(kind, request)
-					.pipe(Effect.provideService(CurrentObject, { kind, id }))
+					.pipe(
+						Effect.provideService(CurrentObject, { kind, id }),
+						Effect.provideService(InstallationTurn, installationTurn),
+					)
 				yield* Effect.annotateCurrentSpan({ "sync.seq": yield* answer })
 				return response
 			}).pipe(
+				callDepth.during(WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectCall.invoke", {
 					kind: "server",
 					attributes: {
@@ -491,6 +569,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				if (result._tag === "Duplicate") return { ...result, seq: synced.sync.flushedSeq() }
 				return result
 			}).pipe(
+				callDepth.during(request.depth ?? WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectEffects.receive", {
 					attributes: {
 						"effect.kind": request.kind,
@@ -547,7 +626,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					Effect.succeed(new Response("Principal too large", { status: 400 })),
 				),
 			)
-		})
+		}, callDepth.during(WORKER_CALL_DEPTH))
 
 		/** A wake-up (`POST /sync/warm`): the instance being built is all it asks for. */
 		const warm = markEntry.pipe(Effect.withSpan("SyncDO.warm", { attributes: { "object.kind": kind } }))
@@ -564,6 +643,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 								changed ? Effect.asVoid(afterCommit) : Effect.void,
 							),
 				),
+				callDepth.during(EVENT_DEPTH),
 			)
 		const onClose = (socket: SyncSocket) =>
 			markEntry.pipe(
@@ -575,6 +655,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 								changed ? Effect.asVoid(afterCommit) : Effect.void,
 							),
 				),
+				callDepth.during(EVENT_DEPTH),
 			)
 
 		/** A tick call's failed exit fails the timer too (so it is logged and backed off). */
@@ -643,11 +724,31 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 						Option.none(),
 					)
 					if (Option.isSome(exported) && exported.value.stepped) yield* afterCommit
+					// Last: the outbox and the timers above never wait for it (`synced.alarm` armed the next one).
+					const persisted = Effect.tryPromise(async () => options.storage.sync?.())
+					yield* runTimer("accessCheck", run(accessCheck.step(persisted)), undefined)
+					yield* runTimer(
+						"discordServerCheck",
+						run(
+							discordServerCheck.step(persisted, (payload) =>
+								tickExit(ownCall(DiscordServerCheckCall, payload)),
+							),
+						),
+						undefined,
+					)
+					yield* runTimer("shareCheck", run(shareCheck.step(persisted)), undefined)
+					yield* runTimer("memberCheck", run(memberCheck.step(persisted)), undefined)
+					yield* runTimer("installationCheck", run(installationCheck.step(persisted)), undefined)
+					yield* runTimer("botPermissionCheck", run(botPermissionCheck.step(persisted)), undefined)
+					yield* runTimer("readerCheck", run(readerCheck.step(persisted)), undefined)
 					// A timer that failed after the rearm keeps the alarm `synced.alarm` armed (an
 					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
 				}
 			}).pipe(Effect.ensuring(Effect.suspend(() => (rearmed ? Effect.void : run(synced.schedule)))))
-		}).pipe(Effect.withSpan("ObjectRpc.alarm", { attributes: { "object.kind": kind } }))
+		}).pipe(
+			callDepth.during(EVENT_DEPTH),
+			Effect.withSpan("ObjectRpc.alarm", { attributes: { "object.kind": kind } }),
+		)
 
 		return {
 			kind,

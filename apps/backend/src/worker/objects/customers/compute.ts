@@ -471,7 +471,7 @@ const moveLimitSignals = Effect.fn("Customers.moveLimitSignals")(function* (snap
 							.where(($) => [
 								$.provider.eq("hazel"),
 								SQLite.jsonExtract($.data, "$.signalId", SQLite.nullable(SQLite.text)).eq(
-									signal.id,
+									SQLite.bound(signal.id),
 								),
 							]),
 					)

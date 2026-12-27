@@ -367,7 +367,9 @@ final class HostContractTests: XCTestCase {
         let button = try XCTUnwrap(find(controller.view))
         let items = try XCTUnwrap(button.menu?.children)
         let direct = try XCTUnwrap(items.first as? UIAction)
-        try await Task.sleep(for: .milliseconds(700))
+        // The menu does nothing until the viewer has opened, which takes as long as the machine needs.
+        for _ in 0..<1000 where controller.phase != .open { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(controller.phase, .open)
         button.sendAction(direct)
         XCTAssertEqual(actions, ["copy"])
         XCTAssertTrue(changes.isEmpty, "an action must not change the page")
@@ -736,8 +738,23 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(replies,[false])
     }
 
+    /// Waits until ten short waits in a row end on time, for at most a minute.
+    private func mainThreadKeepsUp() async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(60)
+        var onTime = 0
+        while onTime < 10, clock.now < deadline {
+            let started = clock.now
+            try await Task.sleep(for: .milliseconds(20))
+            onTime = clock.now - started < .milliseconds(100) ? onTime + 1 : 0
+        }
+    }
+
     func testSelectionReceiptNamesTheActualResponder() async throws {
         let tree = Tree()
+        // What the receipts say is under test, not the time limit (`testHungCommandExpiresExactlyOnce`):
+        // a slow simulator can hold the main thread for longer than the default allows.
+        tree.commandTimeout = .seconds(30)
         try tree.apply(Batch(seq: 1, ops: [
             .create(id: 1, tag: "ts:searchField"),
             .props(id: 1, changed: ["value": ["text": "a🧪b", "rev": 0, "edit": 0]]),
@@ -752,13 +769,20 @@ final class HostContractTests: XCTestCase {
         }
         try await Task.sleep(for: .milliseconds(150))
         let editor = try XCTUnwrap(field(controller.view))
+        // The simulator's first keyboard can hold the main thread for seconds, so it comes up once
+        // before the commands. They still start unfocused.
+        XCTAssertTrue(editor.becomeFirstResponder())
+        try await mainThreadKeepsUp()
+        XCTAssertTrue(editor.resignFirstResponder())
+        try await mainThreadKeepsUp()
+        XCTAssertFalse(editor.isFirstResponder)
         var reports = [Bool]()
         tree.outbound = { message in
-            if case let .reply(request, success, _) = message {
+            if case let .reply(request, success, result) = message {
                 reports.append(success)
                 if request == 7 {
                     XCTAssertTrue(editor.isFirstResponder)
-                    XCTAssertTrue(success, "Responder should confirm a valid UTF-16 range")
+                    XCTAssertTrue(success, "Responder should confirm a valid UTF-16 range: \(result)")
                 }
                 if request == 7 && success {
                     XCTAssertTrue(editor.isFirstResponder)
@@ -766,15 +790,25 @@ final class HostContractTests: XCTestCase {
                     XCTAssertEqual(range.map { editor.offset(from: editor.beginningOfDocument, to: $0.start) }, 1)
                     XCTAssertEqual(range.map { editor.offset(from: editor.beginningOfDocument, to: $0.end) }, 3)
                 }
+                // Refused for its range, not answered by the time limit.
+                if request == 8 { XCTAssertEqual(result, .string("selection splits a character")) }
                 if request == 9 && success { XCTAssertFalse(editor.isFirstResponder) }
             }
         }
+        // Longer than `commandTimeout`, so a late command still answers with its own failure.
+        func replied(_ count: Int) async throws -> Bool {
+            let clock = ContinuousClock()
+            let deadline = clock.now + .seconds(40)
+            while reports.count < count, clock.now < deadline { try await Task.sleep(for: .milliseconds(15)) }
+            if reports.count < count { XCTFail("No reply to command \(count) of 3; replies so far: \(reports)") }
+            return reports.count >= count
+        }
         try tree.apply(Batch(seq: 2, ops: [.command(request: 7, id: 1, name: .select, args: ["start": 1, "end": 3])]))
-        for _ in 0..<100 where reports.isEmpty { try await Task.sleep(for: .milliseconds(15)) }
+        guard try await replied(1) else { return }
         try tree.apply(Batch(seq: 3, ops: [.command(request: 8, id: 1, name: .select, args: ["start": 2, "end": 2])]))
-        for _ in 0..<100 where reports.count < 2 { try await Task.sleep(for: .milliseconds(15)) }
+        guard try await replied(2) else { return }
         try tree.apply(Batch(seq: 4, ops: [.command(request: 9, id: 1, name: .blur, args: .null)]))
-        for _ in 0..<100 where reports.count < 3 { try await Task.sleep(for: .milliseconds(15)) }
+        guard try await replied(3) else { return }
         XCTAssertEqual(reports, [true, false, true])
     }
 

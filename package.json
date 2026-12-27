@@ -45,7 +45,7 @@
 		"oauth-broker:keys": "bun scripts/oauth-broker-keys.ts",
 		"operator:restore": "bun scripts/operator-restore.ts",
 		"migrations:check": "bun scripts/check-migrations-append-only.ts",
-		"typecheck": "turbo build typecheck",
+		"typecheck": "turbo typecheck",
 		"format": "oxfmt",
 		"lint": "oxlint --disable-nested-config --quiet",
 		"lint:ui-baseline": "bun run ./scripts/ui-kit-baseline.ts",

@@ -33,6 +33,10 @@ export const primitive = definePrimitive("emptyState", ({ document, tag, outer }
 	// The recipe's `size` is its width (a phone's small, a desk's 24rem); square, never wider than
 	// the column, cropped to cover.
 	applyWebStyle(illustration, hazelAppStyles.emptyStateIllustration)
+	// Inline: the recipe's `size` is its height too, and beats the style's class; the style's own
+	// `maxWidth` does not know the column.
+	illustration.style.height = "auto"
+	illustration.style.maxWidth = "min(100%, 24rem)"
 	const tile = part(document, "span", "tile")
 	tile.setAttribute("aria-hidden", "true")
 	tile.hidden = true

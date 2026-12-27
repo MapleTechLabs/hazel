@@ -129,6 +129,14 @@ export class NotificationService extends Context.Service<NotificationService>()(
 					activity.notifyAll ||
 					defaultLevel(activity.channelType) === "all" ||
 					targets.length > TARGET_FILTER_MAX
+				// A thread notifies the followers who can read its parent channel.
+				const { channelId, parentChannelId } = activity
+				const threadReaders =
+					activity.channelType === "thread"
+						? SQLite.from(schema.channelAccessTable)
+								.select("userId")
+								.where(($) => [$.channelId.eq(parentChannelId ?? channelId)])
+						: null
 				const members = yield* db.run(
 					SQLite.from(schema.channelMembersTable, "cm")
 						.innerJoin(schema.organizationMembersTable, "om", (cm, om) =>
@@ -171,6 +179,7 @@ export class NotificationService extends Context.Service<NotificationService>()(
 							$.channelId.eq(activity.channelId),
 							$.userId.neq(activity.authorId),
 							$.deletedAt.isNull(),
+							...(threadReaders === null ? [] : [SQLite.inSubquery($.userId, threadReaders)]),
 							...(everyone
 								? []
 								: [

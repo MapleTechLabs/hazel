@@ -3,13 +3,16 @@
  * delivers after answering) waits for it instead of being refused (`ViewerGrantWaitMs`), and the
  * wait happens before the handler's transaction, which the grant itself needs.
  */
-import { CurrentUser, UnauthorizedError } from "@hazel/domain"
-import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
+import { CurrentUser, MessageNotFoundError, UnauthorizedError } from "@hazel/domain"
+import type { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Effect, Exit, Fiber, Option, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, rpcFor } from "../../rpc/dispatch"
+import { callObject } from "./calls"
+import { MessageThreadCall } from "./channel/api-messages"
 import { channelTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
+import { ObjectStubs } from "./protocol"
 import { makeTestObjectsWith, type TestObject } from "./testing"
 
 const uuid = () => crypto.randomUUID()
@@ -89,6 +92,26 @@ describe("a reader whose grant is on its way", () => {
 				if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
 				// Served as the grant landed, not at the end of the wait.
 				expect(Date.now() - startedAt).toBeLessThan(2_000)
+			}),
+		))
+
+	it("is served by a message lookup once the grant lands", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjectsWith({ viewerGrantWaitMs: 3_000 })
+				const channelId = uuid() as ChannelId
+				const reader = uuid() as UserId
+				const channel = yield* objects.get(channelTarget(channelId))
+
+				const looking = yield* callObject(MessageThreadCall, channelTarget(channelId), {
+					userId: reader,
+					messageId: uuid() as MessageId,
+				}).pipe(Effect.provideService(ObjectStubs, objects.stubs), Effect.flip, Effect.forkChild)
+				yield* Effect.sleep(150)
+				yield* grant(channel, channelId, uuid() as OrganizationId, reader)
+
+				// The channel is empty: a reader's answer, not a refusal.
+				expect(yield* Fiber.join(looking)).toBeInstanceOf(MessageNotFoundError)
 			}),
 		))
 
