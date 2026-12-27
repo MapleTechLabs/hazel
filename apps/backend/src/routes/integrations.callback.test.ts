@@ -110,6 +110,8 @@ let onAsked: () => Promise<void> = async () => {}
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 	const request = new Request(input, init)
 	await onAsked()
+	if (new URL(request.url).hostname.endsWith("github.com") && !request.headers.get("user-agent"))
+		return Response.json({ message: "Request forbidden" }, { status: 403 })
 	const answer = providers.get(request.url.split("?")[0] ?? "")
 	if (answer !== undefined) return Response.json(await answer(request))
 	const installation = /^https:\/\/api\.github\.com\/app\/installations\/(\d+)(\/access_tokens)?$/.exec(
