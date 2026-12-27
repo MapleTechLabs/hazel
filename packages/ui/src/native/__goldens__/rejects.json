@@ -3,7 +3,7 @@
 	"rejects": [
 		{
 			"batch": {
-				"v": 3,
+				"v": 2,
 				"seq": 1,
 				"ops": []
 			},
@@ -11,7 +11,15 @@
 		},
 		{
 			"batch": {
-				"v": 2,
+				"v": 4,
+				"seq": 1,
+				"ops": []
+			},
+			"error": "unsupportedVersion"
+		},
+		{
+			"batch": {
+				"v": 3,
 				"seq": 1,
 				"ops": [
 					[
@@ -25,14 +33,14 @@
 		},
 		{
 			"batch": {
-				"v": 2,
+				"v": 3,
 				"ops": []
 			},
 			"error": "malformed"
 		},
 		{
 			"batch": {
-				"v": 2,
+				"v": 3,
 				"seq": 1,
 				"ops": [
 					[
@@ -46,7 +54,7 @@
 		},
 		{
 			"batch": {
-				"v": 2,
+				"v": 3,
 				"seq": 1,
 				"ops": [
 					[
@@ -55,6 +63,20 @@
 						2,
 						"explode",
 						null
+					]
+				]
+			},
+			"error": "malformed"
+		},
+		{
+			"batch": {
+				"v": 3,
+				"seq": 1,
+				"ops": [
+					[
+						"style",
+						1,
+						2
 					]
 				]
 			},
