@@ -549,7 +549,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				yield* Effect.annotateCurrentSpan({ "sync.seq": yield* answer })
 				return response
 			}).pipe(
-				callDepth.during(WORKER_CALL_DEPTH),
+				callDepth.during(request.depth ?? WORKER_CALL_DEPTH),
 				Effect.withSpan("ObjectCall.invoke", {
 					kind: "server",
 					attributes: {
