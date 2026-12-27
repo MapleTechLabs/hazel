@@ -88,8 +88,10 @@ describe("Discord webhook messages", () => {
 		}
 
 		it(`${name} fails with Discord's status when it is refused`, async () => {
-			const { exit } = await record(call, answers[1]![1])
+			const { exit, spans } = await record(call, answers[1]![1])
 			expect(errorOf(exit)).toMatchObject({ _tag: "DiscordApiError", status: 404, code: 10015 })
+			const request = spans.find((span) => span.name === "Discord.webhook")
+			expect(request && failureOf(request.status)).not.toBeNull()
 		})
 	}
 

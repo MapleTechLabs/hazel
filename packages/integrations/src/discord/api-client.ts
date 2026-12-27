@@ -561,6 +561,9 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				Effect.tap((response) =>
 					Effect.annotateCurrentSpan({ "http.response.status_code": response.status }),
 				),
+				Effect.flatMap((response) =>
+					response.status >= 400 ? handleApiError(response) : Effect.succeed(response),
+				),
 				Effect.withSpan("Discord.webhook", {
 					kind: "client",
 					attributes: {
@@ -569,9 +572,6 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 						"http.request.method": request.method,
 					},
 				}),
-				Effect.flatMap((response) =>
-					response.status >= 400 ? handleApiError(response) : Effect.succeed(response),
-				),
 			)
 
 		/** `rest` of a webhook's URL, aimed at a thread of its channel when `threadId` is given. */
