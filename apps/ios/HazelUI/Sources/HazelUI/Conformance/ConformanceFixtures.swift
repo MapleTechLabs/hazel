@@ -80,7 +80,7 @@ public enum ConformanceFixtures {
         return next
     }
 
-    /// The wire batch (`v` 2, `seq` 1) for a fixture tree: `compile.ts` line for line.
+    /// The wire batch (`v` `WIRE_VERSION`, `seq` 1) for a fixture tree: `compile.ts` line for line.
     public static func compile(_ root: [String: Any]) throws -> Data {
         var next = 1
         var ops: [[Any]] = []

@@ -100,12 +100,15 @@ export const toBotCommandWire = (row: schema.BotCommand): typeof BotCommandWire.
 	updatedAt: row.updatedAt.toISOString(),
 })
 
-/** The projection of a directory bot: its token hash stays in the directory. */
+/** A bot's settings that are its creator's, blank: how everyone else gets a bot. */
+export const BLANK_BOT_SETTINGS = { webhookUrl: null, metadata: null } as const
+
+/** The projection of a directory bot: its token hash and its creator's settings stay in the directory. */
 export const botProjection = (
 	bot: schema.Bot,
 	commands: ReadonlyArray<schema.BotCommand> | null,
 ): BotProjectionPayload => ({
-	bot: { ...toBotWire(bot), apiTokenHash: "" },
+	bot: { ...toBotWire(bot), ...BLANK_BOT_SETTINGS, apiTokenHash: "" },
 	commands: commands === null ? null : commands.map(toBotCommandWire),
 })
 

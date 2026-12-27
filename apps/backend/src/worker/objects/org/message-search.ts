@@ -277,10 +277,28 @@ export const indexMessages = Effect.fn("OrgObject.indexMessages")(function* (pay
 	)
 })
 
-/** Guest: a host channel's change, for this org's mount of it. */
+/**
+ * Guest: a host channel's change, for this org's mount of it. One that arrives after the mount ended
+ * (the host sent it before it heard) is dropped: the channel no longer holds the host's messages.
+ */
 export const indexConnectMessages = Effect.fn("OrgObject.indexConnectMessages")(function* (
 	payload: IndexConnectMessagesPayload,
 ) {
+	const db = yield* Database.Database
+	const mount = yield* db.first(
+		SQLite.from(schema.connectConversationChannelsTable)
+			.select("id")
+			.where(($) => [
+				$.channelId.eq(payload.channelId),
+				$.conversationId.eq(payload.conversationId),
+				$.role.eq("guest"),
+				$.isActive.eq(true),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+	yield* Effect.annotateCurrentSpan({ "search.mounted": Option.isSome(mount) })
+	if (Option.isNone(mount)) return
 	yield* applyIndex(payload.channelId, payload)
 })
 

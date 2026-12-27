@@ -36,6 +36,7 @@ import { byIdBatch } from "../../lib/sql-limits"
 import { BotPolicy } from "../../policies/bot-policy"
 import { Directory } from "../../services/directory"
 import {
+	BLANK_BOT_SETTINGS,
 	botProjection,
 	DirectoryWireEffects,
 	DirectoryWireOrgEffects,
@@ -356,6 +357,7 @@ export const BotRpcLive = BotRpcs.toLayer(
 					return new PublicBotListResponse({
 						data: publicBots.map((bot) => ({
 							...bot,
+							...BLANK_BOT_SETTINGS,
 							isInstalled: installed.has(bot.userId),
 							creatorName: creatorMap.get(bot.createdBy) ?? "Unknown",
 						})),
@@ -369,6 +371,7 @@ export const BotRpcLive = BotRpcs.toLayer(
 						Effect.catchTag("ActiveOrganizationRequiredError", () => Effect.succeedNone),
 					)
 					if (Option.isNone(resolved)) return new BotListResponse({ data: [] })
+					yield* botPolicy.canList(resolved.value)
 					const installations = yield* db.run(
 						SQLite.from(schema.botInstallationsTable)
 							.select("botId")
@@ -383,7 +386,9 @@ export const BotRpcLive = BotRpcs.toLayer(
 									.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
 							),
 					)
-					return new BotListResponse({ data: bots })
+					return new BotListResponse({
+						data: bots.map((bot) => ({ ...bot, ...BLANK_BOT_SETTINGS })),
+					})
 				}).pipe(withRemapDbErrors("Bot", "select")),
 
 			"bot.install": ({ botId, organizationId }) => install(botId, organizationId, true),

@@ -501,6 +501,7 @@ export const makeVoiceStage = <R>(CallChatPanel: CallChatPanel<R>) =>
 			const isChatFor = (session: number) => $.model.chatFor?.session === session
 			return VoiceStageMessage.match(message, {
 				Dismissed: () => $.evolve(closing).send(VoiceCall, VoiceCallMessage.ClosedStage()),
+				LeftPage: () => $.evolve(closing).send(VoiceCall, VoiceCallMessage.LeftPage()),
 				// The chat opens beside the call, which stays in view; pressed again, it closes.
 				PressedChat: ({ session, channelId, href, userId }) =>
 					isChatFor(session)
@@ -576,7 +577,7 @@ export const makeVoiceStage = <R>(CallChatPanel: CallChatPanel<R>) =>
 		subscriptions: ({ props }) => [
 			// The page changed under the view (a channel pressed in the sidebar): back to the panel. It
 			// also runs once as the view mounts, when nothing is open.
-			Subscription.make("route", [props.routeKey], () => Stream.make(M.Dismissed())),
+			Subscription.make("route", [props.routeKey], () => Stream.make(M.LeftPage())),
 			// Escape, or a link outside the view (`CallHost.stageDismissals`).
 			Subscription.make("dismissals", [], () =>
 				Stream.map(

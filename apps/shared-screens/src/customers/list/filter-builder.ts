@@ -71,11 +71,16 @@ export const fieldsFor = (
 	}
 }
 
+/** `1,000` and `1,000,000.50`: whole groups of three after a first group that is not zero. */
+const GROUPED_THOUSANDS = /^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d*)?$/
+
 /** A typed amount or day count; blank or not a number is none. */
 export const parseNumber = (raw: string): number | undefined => {
-	// A decimal keyboard can supply a comma. Require the complete, ungrouped
-	// number so a mixed separator or trailing text cannot change the bound.
-	const number = raw.trim().replace(",", ".")
+	// Commas group thousands, as the app writes amounts, only where they can; a decimal keyboard can
+	// supply any other single comma (`12,50`). Require the complete number so a mixed separator or
+	// trailing text cannot change the bound.
+	const text = raw.trim()
+	const number = GROUPED_THOUSANDS.test(text) ? text.replaceAll(",", "") : text.replace(",", ".")
 	if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(number)) return undefined
 	const parsed = Number(number)
 	return Number.isFinite(parsed) ? parsed : undefined

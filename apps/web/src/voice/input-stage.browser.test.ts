@@ -8,6 +8,7 @@
  */
 import type { AudioProcessorOptions } from "livekit-client"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { audioAtFullSpeed, played } from "./audio-clock.testing"
 import { levelOf, RELEASE_MS, TALK_RELEASE_MS, VOICE_HOLD_MS } from "./gate"
 import { InputStage, type NoiseFilter, type NoiseFilterKind } from "./input-stage"
 
@@ -25,7 +26,8 @@ beforeAll(async () => {
 	await userEvent.click(document.body)
 	context = new AudioContext()
 	await context.resume()
-})
+	await audioAtFullSpeed(context)
+}, 30_000)
 
 afterEach(async () => {
 	for (const stage of stages.splice(0)) await stage.destroy()
@@ -45,14 +47,14 @@ const microphone = (amplitude: number, frequency = 440) => {
 	return { track, setAmplitude: (next: number) => (gain.gain.value = next) }
 }
 
-/** How loud `track` is now, 0 to 1 on the meter's scale, heard for a moment. */
+/** How loud `track` is now, 0 to 1 on the meter's scale, heard for a moment of sound. */
 const heard = async (track: MediaStreamTrack | undefined, ms = 120): Promise<number> => {
 	if (track === undefined) throw new Error("the stage gave no track")
 	const source = context.createMediaStreamSource(new MediaStream([track]))
 	const analyser = context.createAnalyser()
 	analyser.fftSize = 2048
 	source.connect(analyser)
-	await wait(ms)
+	await played(context, ms)
 	const samples = new Float32Array(analyser.fftSize)
 	analyser.getFloatTimeDomainData(samples)
 	source.disconnect()
@@ -85,6 +87,59 @@ const started = async (stage: InputStage, track: MediaStreamTrack) => {
 }
 
 const TONE = 0.1
+
+/** An audio worklet that says how long its input was loud, and audible, after the `released` message. */
+const LISTENER = `
+registerProcessor("release-listener", class extends AudioWorkletProcessor {
+	constructor() {
+		super()
+		this.port.onmessage = () => (this.released = this.loud = this.audible = currentTime)
+	}
+	process([input]) {
+		if (this.released === undefined || this.done) return true
+		const peak = Math.max(0, ...(input[0] ?? []).map(Math.abs))
+		const end = currentTime + 128 / sampleRate
+		if (peak > ${TONE * 0.9}) this.loud = end
+		if (peak > 0) this.audible = end
+		if (currentTime - this.released < 1) return true
+		this.done = true
+		this.port.postMessage({
+			loud: (this.loud - this.released) * 1000,
+			audible: (this.audible - this.released) * 1000,
+		})
+		return true
+	}
+})`
+
+/**
+ * Releases the push-to-talk key and answers how long, in milliseconds of sound, the gate went on
+ * sending the tone at full loudness (`loud`), and anything of it (`audible`). It listens on the gate
+ * itself, from before the release: a new listener on the sent track hears nothing for its first tens
+ * of milliseconds, and one on the track lags by an unknown time, so a gate that closed at once could
+ * look open to it.
+ */
+const openAfterRelease = async (stage: InputStage) => {
+	const gate = stage["graph"]?.gate
+	if (gate === undefined) throw new Error("the stage is not running")
+	const url = URL.createObjectURL(new Blob([LISTENER], { type: "text/javascript" }))
+	await context.audioWorklet.addModule(url)
+	URL.revokeObjectURL(url)
+	const listener = new AudioWorkletNode(context, "release-listener", { numberOfOutputs: 1 })
+	// Connected through to the speakers so that it runs; its own output is silent.
+	gate.connect(listener).connect(context.destination)
+	await played(context, 100)
+	const open = new Promise<{ readonly loud: number; readonly audible: number }>((resolve) => {
+		listener.port.onmessage = (event) => resolve(event.data)
+	})
+	// Both messages go to the audio thread together, the release first: the time is never too long.
+	stage.setGate({ kind: "held", held: false })
+	listener.port.postMessage("released")
+	const times = await open
+	gate.disconnect(listener)
+	listener.disconnect()
+	return times
+}
+
 /** Longer than the gate takes to close after its hold. */
 const CLOSED_AFTER = VOICE_HOLD_MS + RELEASE_MS + 120
 
@@ -107,7 +162,7 @@ describe.runIf(inBrowser)("the input stage", () => {
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
 		// The room goes quiet: the gate closes after its hold.
 		mic.setAmplitude(0.0005)
-		await wait(CLOSED_AFTER)
+		await played(context, CLOSED_AFTER)
 		expect(await heard(stage.processedTrack)).toBe(0)
 	})
 
@@ -117,10 +172,14 @@ describe.runIf(inBrowser)("the input stage", () => {
 		expect(await heard(stage.processedTrack)).toBe(0)
 		stage.setGate({ kind: "held", held: true })
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
-		stage.setGate({ kind: "held", held: false })
-		// Still open inside the release delay, so a word's end is not cut.
-		expect(await heard(stage.processedTrack, TALK_RELEASE_MS / 3)).toBeGreaterThan(0.5)
-		await wait(TALK_RELEASE_MS + RELEASE_MS + 120)
+		// Still open for the release delay, so a word's end is not cut, and closed after it.
+		const { loud: open, audible } = await openAfterRelease(stage)
+		// A fixed floor too: the limits below move with the constant.
+		expect(open).toBeGreaterThan(100)
+		expect(open).toBeGreaterThan(TALK_RELEASE_MS * 0.8)
+		expect(open).toBeLessThan(TALK_RELEASE_MS + RELEASE_MS)
+		// Silent soon after: the fade is as short as it should be.
+		expect(audible).toBeLessThan(TALK_RELEASE_MS + RELEASE_MS + 60)
 		expect(await heard(stage.processedTrack)).toBe(0)
 	})
 
@@ -135,7 +194,7 @@ describe.runIf(inBrowser)("the input stage", () => {
 		await stage.restart(optionsFor(second.track))
 		// The call keeps sending the same track.
 		expect(stage.processedTrack).toBe(sent)
-		await wait(CLOSED_AFTER)
+		await played(context, CLOSED_AFTER)
 		expect(await heard(sent)).toBe(0)
 		second.setAmplitude(TONE)
 		expect(await loud(sent)).toBeGreaterThan(0.5)
@@ -209,7 +268,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		expect(krisp.log).toEqual(["init", "enable:true"])
 		expect(stage.noise).toBe("krisp")
 		expect(stage.processedTrack).toBe(sent)
-		await wait(CLOSED_AFTER)
+		await played(context, CLOSED_AFTER)
 		// The mic is still loud: it is the cleaned sound the gate measures.
 		expect(await heard(sent)).toBe(0)
 
@@ -315,7 +374,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 				return crashed.made
 			},
 		})
-		await wait(200)
+		await played(context, 200)
 		expect(await heard(stage.processedTrack)).toBe(0)
 		crash()
 		// The mic's own sound goes on to the gate, and the dead filter is torn down.
@@ -335,7 +394,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		// The first filter turns the mic into silence, so it is heard for as long as it is in the path.
 		const first = filter(microphone(0).track)
 		await stage.setNoise({ kind: "hazel", make: () => switchless(first.made) })
-		await wait(200)
+		await played(context, 200)
 		expect(await heard(stage.processedTrack)).toBe(0)
 
 		let load: () => void = () => undefined
@@ -364,7 +423,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		expect(refused.log.at(-1)).toBe("destroy")
 		expect(running.log).toEqual(["init"])
 		expect(stage.noise).toBe("hazel")
-		await wait(200)
+		await played(context, 200)
 		expect(await heard(stage.processedTrack)).toBe(0)
 	})
 

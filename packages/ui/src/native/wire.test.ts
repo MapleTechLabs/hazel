@@ -2,7 +2,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Result } from "effect"
 import { Tree } from "./tree.ts"
-import { decodeBatch, decodeInbound, describeInbound, describeOp, WireError } from "./wire.ts"
+import { decodeBatch, decodeInbound, describeInbound, describeOp, WIRE_VERSION, WireError } from "./wire.ts"
 
 /** C2: every golden decodes to its canonical ops and applies to its tree. Swift checks the same files. */
 const files = import.meta.glob<unknown>("./__goldens__/*.json", { eager: true, import: "default" })
@@ -49,8 +49,12 @@ describe("wire goldens", () => {
 
 	it.effect("refuses what Swift refuses", () =>
 		Effect.gen(function* () {
-			const { rejects } = read("rejects.json") as { rejects: ReadonlyArray<{ batch: unknown }> }
-			for (const { batch } of rejects) {
+			const { rejects } = read("rejects.json") as {
+				rejects: ReadonlyArray<{ batch: { readonly v: number }; error: string }>
+			}
+			for (const { batch, error } of rejects) {
+				// Only the version's own cases may differ in it, or they all fail for that reason alone.
+				expect(batch.v === WIRE_VERSION).toBe(error !== "unsupportedVersion")
 				const result = yield* Effect.result(decodeBatch(batch))
 				expect(Result.isFailure(result)).toBe(true)
 				if (Result.isFailure(result)) expect(result.failure).toBeInstanceOf(WireError)
@@ -60,7 +64,7 @@ describe("wire goldens", () => {
 
 	it.effect("rejects a batch out of sequence", () =>
 		Effect.gen(function* () {
-			const result = yield* Effect.result(new Tree().apply({ v: 2, seq: 2, ops: [] }))
+			const result = yield* Effect.result(new Tree().apply({ v: WIRE_VERSION, seq: 2, ops: [] }))
 			expect(Result.isFailure(result)).toBe(true)
 			if (Result.isFailure(result)) expect(result.failure.message).toMatch(/out of order/)
 		}),

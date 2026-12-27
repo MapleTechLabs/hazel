@@ -2,7 +2,7 @@ import { Database, SQLite, Repository, schema } from "@hazel/db"
 
 import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { OrganizationMember } from "@hazel/domain/models"
-import { Context, DateTime, Effect, Layer, type Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option, type Schema } from "effect"
 
 /** Timestamp columns take a `Date`; domain models carry `Date | DateTime.Utc`. */
 const toDate = (value: Date | DateTime.Utc): Date =>
@@ -68,6 +68,27 @@ export class OrganizationMemberRepo extends Context.Service<OrganizationMemberRe
 						.where(($) => [$.organizationId.eq(organizationId), $.deletedAt.isNull()]),
 				)
 
+			/** Whether the organization has an owner besides `userId`: a person, not a bot or a deleted user. */
+			const hasOtherOwner = (organizationId: OrganizationId, userId: UserId) =>
+				db
+					.first(
+						SQLite.from(schema.organizationMembersTable, "members")
+							.innerJoin(schema.usersTable, "users", (members, users) =>
+								members.userId.eq(users.id),
+							)
+							.select(($) => ({ id: $.id }))
+							.where(($) => [
+								$.organizationId.eq(organizationId),
+								$.userId.neq(userId),
+								$.role.eq("owner"),
+								$.deletedAt.isNull(),
+								$.users.userType.eq("user"),
+								$.users.deletedAt.isNull(),
+							])
+							.limit(1),
+					)
+					.pipe(Effect.map(Option.isSome))
+
 			const softDelete = (id: OrganizationMemberId) =>
 				db.run(
 					SQLite.update(schema.organizationMembersTable)
@@ -88,6 +109,7 @@ export class OrganizationMemberRepo extends Context.Service<OrganizationMemberRe
 				findByOrgAndUser,
 				upsertByOrgAndUser,
 				findAllByOrganization,
+				hasOtherOwner,
 				softDelete,
 				updateMetadata,
 			}

@@ -495,6 +495,7 @@
         "effect": "catalog:effect",
       },
       "devDependencies": {
+        "@alchemy.run/cloudflare": "catalog:alchemy",
         "@types/bun": "1.4.5",
         "typescript": "catalog:tooling",
       },
@@ -522,7 +523,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-        "@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/cd15b6411b31ec65e6522076b21a3626f04dc221",
+        "@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/30700c2e237016c3b2af196ce62f1b6f3460cf57",
         "effect": "catalog:effect",
         "prosemirror-commands": "^1.7.2",
         "prosemirror-history": "^1.5.1",
@@ -1040,7 +1041,7 @@
 
     "@maple-dev/effect-sdk": ["@maple-dev/effect-sdk@0.12.1", "", { "dependencies": { "std-env": "^4.0.0" }, "peerDependencies": { "effect": "^4.0.0" } }, "sha512-c1rImIAWvJTPUPwEXDQ3xE3bf89ZvJ2VUaj7lS5KxB3yUUUQtYIFaTKlNSEVKnLUxL5lRUUgxmU8r6BbdILbUQ=="],
 
-    "@mapletechlabs/tessera": ["@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/cd15b6411b31ec65e6522076b21a3626f04dc221", { "peerDependencies": { "@effect/ui": "*", "effect": "^4.2.1" }, "optionalPeers": ["@effect/ui"] }, "sha512-aQ9Dt7FM6CZMpyEnzAZEW2zbgfQSIS4ilxU9bkHX70E59aKc49YeMju6prVQPl1Fdicdp9ehrFWwuNIgOyh8UQ=="],
+    "@mapletechlabs/tessera": ["@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/30700c2e237016c3b2af196ce62f1b6f3460cf57", { "dependencies": { "core-js": "3.52.0" }, "peerDependencies": { "@effect/ui": "*", "effect": "^4.2.1" }, "optionalPeers": ["@effect/ui"] }, "sha512-PdqmUelpRn7xfqzo0f/QZorrTY0Ex7iA050gcCp6dvtoMLyiWNLsy7TV1ZMaZiMjdqAfgMvM2FIdWIMONvkgdw=="],
 
     "@mdx-js/mdx": ["@mdx-js/mdx@3.1.1", "", { "dependencies": { "@types/estree": "^1.0.0", "@types/estree-jsx": "^1.0.0", "@types/hast": "^3.0.0", "@types/mdx": "^2.0.0", "acorn": "^8.0.0", "collapse-white-space": "^2.0.0", "devlop": "^1.0.0", "estree-util-is-identifier-name": "^3.0.0", "estree-util-scope": "^1.0.0", "estree-walker": "^3.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "markdown-extensions": "^2.0.0", "recma-build-jsx": "^1.0.0", "recma-jsx": "^1.0.0", "recma-stringify": "^1.0.0", "rehype-recma": "^1.0.0", "remark-mdx": "^3.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "source-map": "^0.7.0", "unified": "^11.0.0", "unist-util-position-from-estree": "^2.0.0", "unist-util-stringify-position": "^4.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ=="],
 
@@ -1901,6 +1902,8 @@
     "cookie": ["cookie@1.1.1", "", {}, "sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ=="],
 
     "cookie-es": ["cookie-es@2.0.1", "", {}, "sha512-aVf4A4hI2w70LnF7GG+7xDQUkliwiXWXFvTjkip4+b64ygDQ2sJPRSKFDHbxn8o0xu9QzPkMuuiWIXyFSE2slA=="],
+
+    "core-js": ["core-js@3.52.0", "", { "hasInstallScript": true }, "sha512-mlIMGqd1XxzbdIJzEYnhj5V/z4ciyZ4V4xsw13z2ZINqviuET66XPGcqsUIWd4pcu7DIc9Ar/p9iwZV6PNDviA=="],
 
     "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
 

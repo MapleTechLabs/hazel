@@ -6,21 +6,23 @@
  * which routes GitHub webhooks here (`./github-webhooks.ts`).
  */
 import { IntegrationConnectionRepo } from "@hazel/backend-core"
-import { Database, type DatabaseError } from "@hazel/db"
+import { Database } from "@hazel/db"
 import { IntegrationNotConnectedError } from "@hazel/domain/http"
 import { IntegrationConnection } from "@hazel/domain/models"
 import { IntegrationConnectionId, OrganizationId, UserId } from "@hazel/schema"
 import { Effect, Option, Schema } from "effect"
-import type { SqlClient } from "effect/sql/SqlClient"
 import { ChatSyncAttributionReconciler } from "../../../services/chat-sync/chat-sync-attribution-reconciler"
 import { publishChatSyncAccounts } from "../../../services/chat-sync/chat-sync-org"
 import { isChatSyncProviderId } from "../../../services/chat-sync/provider"
+import { Directory, type IntegrationIndexRow } from "../../../services/directory"
 import { IntegrationTokenService } from "../../../services/integration-token-service"
 import { IntegrationBotService } from "../../../services/integrations/integration-bot-service"
 import { CurrentObject } from "../../../lib/current-object"
 import { defineCall } from "../calls"
 import { DirectoryEffects } from "../effects/directory-effects"
 import { enqueueEffect } from "../effects/registry"
+import { isOrgAdmin } from "./api-v1"
+import { changingInstallations, installationIdOf } from "./installation-index"
 
 /** The organization of the `OrgObject` a call runs in. */
 export const requireOrganizationId = Effect.gen(function* () {
@@ -36,16 +38,28 @@ type Connection = IntegrationConnection.Type
 export class IntegrationTokenUnavailableError extends Schema.TaggedError<
 	IntegrationTokenUnavailableError,
 	{ readonly brand: unique symbol }
->()("IntegrationTokenUnavailableError", { provider: Provider, message: Schema.String }) {}
+>()("IntegrationTokenUnavailableError", {
+	provider: Provider,
+	message: Schema.String,
+	/** The provider did not answer the refresh: a later call can succeed without a reconnect. */
+	transient: Schema.optional(Schema.Boolean),
+}) {}
 
 /** Saving a connection failed; `stage` names the step (the OAuth callback's error code). */
 export class IntegrationConnectFailedError extends Schema.TaggedError<
 	IntegrationConnectFailedError,
 	{ readonly brand: unique symbol }
 >()("IntegrationConnectFailedError", {
-	stage: Schema.Literals(["db_error", "encryption_error"]),
+	stage: Schema.Literals(["db_error", "encryption_error", "installation_in_use", "not_allowed"]),
 	message: Schema.String,
 }) {}
+
+/**
+ * Whether a connection is a member's own; any other is the organization's, its admins' and owners' to
+ * make and remove. A GitHub App installation is the organization's at either level.
+ */
+export const isPersonalConnection = (provider: Provider, level: IntegrationConnection.ConnectionLevel) =>
+	level === "user" && provider !== "github"
 
 const Level = Schema.Struct({
 	provider: Provider,
@@ -111,26 +125,41 @@ const findConnection = (organizationId: OrganizationId, level: typeof Level.Type
 			: repo.findUserConnection(organizationId, level.userId, level.provider),
 	)
 
-/** The GitHub App installation a connection names (`metadata.installationId`). */
-const installationIdOf = (connection: Pick<Connection, "provider" | "metadata">) => {
-	const value = connection.provider === "github" ? connection.metadata?.installationId : undefined
-	return typeof value === "string" || typeof value === "number" ? String(value) : undefined
-}
+/** After the commit, releases the installation unless a connection names it then (`./installation-index.ts`). */
+export const queueInstallationRelease = Effect.fn("OrgObject.queueInstallationRelease")(function* (
+	organizationId: OrganizationId,
+	externalId: IntegrationIndexRow["externalId"],
+) {
+	yield* enqueueEffect(
+		DirectoryEffects.upsertIntegrationIndex,
+		{ kind: "directory" },
+		{ provider: "github", externalId, organizationId, remove: true },
+	)
+})
 
-/** Index (or unindex) a GitHub installation in the directory, after the commit. */
-export const indexInstallation = (
+/** As `queueInstallationRelease`, for the installation a connection named, if it did. */
+const releaseInstallationOf = Effect.fn("OrgObject.releaseInstallationOf")(function* (
 	connection: Pick<Connection, "provider" | "metadata" | "organizationId">,
-	remove: boolean,
-): Effect.Effect<void, DatabaseError | Schema.SchemaError, SqlClient> => {
+) {
 	const externalId = installationIdOf(connection)
-	return externalId === undefined
-		? Effect.void
-		: enqueueEffect(
-				DirectoryEffects.upsertIntegrationIndex,
-				{ kind: "directory" },
-				{ provider: "github", externalId, organizationId: connection.organizationId, remove },
-			).pipe(Effect.asVoid)
-}
+	if (externalId !== undefined) yield* queueInstallationRelease(connection.organizationId, externalId)
+})
+
+/**
+ * Reserves the installation for the org in the directory; the org that has it now. A new
+ * reservation's release is queued first: it is delivered once the save has ended, and leaves the
+ * reservation to a connection that was saved.
+ */
+const reserveInstallation = Effect.fn("OrgObject.reserveInstallation")(function* (
+	organizationId: OrganizationId,
+	externalId: IntegrationIndexRow["externalId"],
+) {
+	const directory = yield* Directory
+	const held = yield* directory.integration("github", externalId)
+	if (Option.isSome(held)) return held.value.organizationId
+	yield* queueInstallationRelease(organizationId, externalId)
+	return yield* directory.claimIntegration({ provider: "github", externalId, organizationId })
+}, Effect.uninterruptible)
 
 export const integrationConnection = Effect.fn("OrgObject.integrationConnection")(function* (
 	payload: typeof Level.Type,
@@ -149,14 +178,15 @@ export const integrationAccessToken = Effect.fn("OrgObject.integrationAccessToke
 		userId: null,
 	})
 	if (Option.isNone(connection) || connection.value.status !== "active") return null
-	const unavailable = (message: string) =>
-		Effect.fail(new IntegrationTokenUnavailableError({ provider: payload.provider, message }))
+	const unavailable = (message: string, transient = false) =>
+		Effect.fail(new IntegrationTokenUnavailableError({ provider: payload.provider, message, transient }))
 	return yield* tokens.getValidToken(connection.value.id).pipe(
 		Effect.map((token) => ({ ...token, connection: connection.value })),
 		Effect.catchTags({
 			TokenNotFoundError: () => Effect.succeed(null),
 			ConnectionNotFoundError: () => Effect.succeed(null),
-			TokenRefreshError: () => unavailable(`Failed to refresh ${payload.provider} token`),
+			TokenRefreshError: (error) =>
+				unavailable(`Failed to refresh ${payload.provider} token`, error.transient),
 			IntegrationEncryptionError: () => unavailable(`Failed to decrypt ${payload.provider} token`),
 			KeyVersionNotFoundError: () => unavailable(`Encryption key version not found`),
 			DatabaseError: () => unavailable("Database error while reading the token"),
@@ -197,8 +227,21 @@ export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(func
 		(stage: IntegrationConnectFailedError["stage"]) => (error: { readonly message?: string }) =>
 			Effect.fail(new IntegrationConnectFailedError({ stage, message: error.message ?? stage }))
 
-	const connection = yield* db.transaction(
+	const save = db.transaction(
 		Effect.gen(function* () {
+			if (!isPersonalConnection(payload.provider, insert.level)) {
+				const isAdmin = yield* isOrgAdmin({ userId: payload.connectedBy }).pipe(
+					Effect.catchTag("DatabaseError", failed("db_error")),
+				)
+				if (!isAdmin) {
+					return yield* failed("not_allowed")({
+						message: "Only admins and owners can connect this for the organization",
+					})
+				}
+			}
+			const previous = yield* findConnection(organizationId, payload).pipe(
+				Effect.catchTag("DatabaseError", failed("db_error")),
+			)
 			const saved = yield* (
 				payload.userId === null
 					? repo.upsertByOrgAndProvider(insert)
@@ -220,9 +263,11 @@ export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(func
 						SchemaError: failed("db_error"),
 					}),
 				)
-			yield* indexInstallation(saved, false).pipe(
-				Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
-			)
+			if (Option.isSome(previous)) {
+				yield* releaseInstallationOf(previous.value).pipe(
+					Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
+				)
+			}
 			// A user's provider account: re-project the linked channels (mentions resolve to it).
 			if (payload.userId !== null && isChatSyncProviderId(payload.provider)) {
 				yield* publishChatSyncAccounts(payload.provider).pipe(
@@ -235,6 +280,21 @@ export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(func
 			return saved
 		}),
 	)
+	const installationId = installationIdOf(insert)
+	const connection = yield* installationId === undefined
+		? save
+		: reserveInstallation(organizationId, installationId).pipe(
+				Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
+				Effect.filterOrElse(
+					(holder) => holder === organizationId,
+					() =>
+						failed("installation_in_use")({
+							message: "Another organization has the installation",
+						}),
+				),
+				Effect.andThen(save),
+				changingInstallations,
+			)
 
 	// Best effort after the connection is saved: neither may fail the connect.
 	if (
@@ -342,7 +402,7 @@ export const disconnectIntegration = Effect.fn("OrgObject.disconnectIntegration"
 		Effect.gen(function* () {
 			yield* tokens.deleteTokens(connection.id)
 			yield* repo.softDelete(connection.id)
-			yield* indexInstallation(connection, true)
+			yield* releaseInstallationOf(connection)
 			if (payload.userId !== null && isChatSyncProviderId(payload.provider)) {
 				yield* publishChatSyncAccounts(payload.provider)
 			}

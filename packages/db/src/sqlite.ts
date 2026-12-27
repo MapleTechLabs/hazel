@@ -15,3 +15,10 @@ const nullableText = SQLite.nullable(SQLite.text)
  */
 export const jsonText = <P = never>(expr: SQLite.Expr<unknown, P>, key: string) =>
 	SQLite.cast(SQLite.jsonExtract(expr, `$.${key}`, nullableText), nullableText)
+
+/**
+ * `value` as a bound parameter, to compare with an expression. A value compared with a column is
+ * bound already; compared with an expression (`lower`, `jsonText`) it would be written into the
+ * statement's text, which is exported on the statement's span.
+ */
+export const bound = (value: string) => SQLite.sql(SQLite.text)`${value}`

@@ -6,7 +6,7 @@ import { Command, Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, type LiveQueryWindow, liveQueryChangeSetStream } from "@hazel/client-data"
 import type { MessageEmbed } from "@hazel/domain/models"
 import type { MessageNotFoundError, PinnedMessageNotFoundError } from "@hazel/domain/rpc"
-import { ChannelId, MessageId, PinnedMessageId, UserId } from "@hazel/schema"
+import { ChannelId, MessageId, type OrganizationId, PinnedMessageId, UserId } from "@hazel/schema"
 import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import {
@@ -23,6 +23,7 @@ import {
 	Schema,
 	Stream,
 } from "effect"
+import { makeChatAuthorData } from "../customers/data/chat-authors"
 import { HostRequest, type ListCommand, MessageListMessage } from "./messages"
 import { richPartsOf } from "./rich/embeds"
 import { GetHtmlRenderUrl } from "./rich/html-renders"
@@ -292,6 +293,41 @@ export const botsStream = withData((data) =>
 			MessageListMessage.UpdatedBots({ bots: rows.map((row) => ({ id: row.userId, name: row.name })) }),
 	),
 )
+
+/** Who is the customer's in this channel, while it (or, for a thread, its parent) is linked to one. */
+export const customerAuthorsStream = (channelId: ChannelId) =>
+	withData((data) => {
+		const { linkedChannelAuthorsStream } = makeChatAuthorData(data)
+		return data
+			.liveQueryStream<
+				{ organizationId: OrganizationId; parentChannelId: ChannelId | null },
+				{ organizationId: OrganizationId; parentChannelId: ChannelId | null } | null
+			>(
+				(q) =>
+					q
+						.from({ channel: data.collections.channelCollection })
+						.where(({ channel }) => eq(channel.id, channelId))
+						.select(({ channel }) => ({
+							organizationId: channel.organizationId,
+							parentChannelId: channel.parentChannelId,
+						})),
+				(rows) => rows[0] ?? null,
+			)
+			.pipe(
+				Stream.changes,
+				Stream.switchMap((channel) =>
+					channel === null
+						? Stream.make(MessageListMessage.UpdatedCustomerAuthors({ authors: null }))
+						: linkedChannelAuthorsStream(
+								channel.organizationId,
+								channel.parentChannelId === null
+									? [channelId]
+									: [channelId, channel.parentChannelId],
+								(authors) => MessageListMessage.UpdatedCustomerAuthors({ authors }),
+							),
+				),
+			)
+	})
 
 /** An attachment's file: its own url, else the CDN's copy (today's `getAttachmentUrl`). */
 export const attachmentsStream = (channelId: ChannelId, cdnUrl: string) =>

@@ -336,6 +336,8 @@ const CustomerState = Schema.Struct({
 	userId: UserId,
 	level: ConnectionLevel,
 	returnTo: Schema.String,
+	/** The flow's id in the instance's `OrgObject`; optional, as the broker verifies older releases too. */
+	flow: Schema.optionalKey(Schema.String),
 })
 export type CustomerState = typeof CustomerState.Type
 const decodeCustomerState = Schema.decodeUnknownOption(Schema.fromJsonString(CustomerState))
