@@ -203,7 +203,7 @@ export class SlackApiClient extends Context.Service<SlackApiClient>()("SlackApiC
 	make: Effect.gen(function* () {
 		const httpClient = yield* HttpClient.HttpClient
 
-		const transportError = (method: string, message: string, cause: unknown) =>
+		const transportError = (method: string, message: string, cause?: unknown) =>
 			new SlackApiError({ method, reason: "transport", message, cause })
 
 		/**
@@ -235,7 +235,7 @@ export class SlackApiClient extends Context.Service<SlackApiClient>()("SlackApiC
 				}
 
 				if (Result.isFailure(body)) {
-					return yield* transportError(method, "Slack's answer was not JSON", body.failure)
+					return yield* transportError(method, "Slack's answer was not JSON")
 				}
 				const status = yield* Schema.decodeUnknownEffect(SlackResponseStatus)(body.success)
 				if (!status.ok) {
@@ -253,10 +253,8 @@ export class SlackApiClient extends Context.Service<SlackApiClient>()("SlackApiC
 						Effect.fail(transportError(method, `${method} timed out`, cause)),
 					HttpClientError: (cause) =>
 						Effect.fail(transportError(method, `${method} request failed`, cause)),
-					SchemaError: (cause) =>
-						Effect.fail(
-							transportError(method, "Slack's answer was not a Web API response", cause),
-						),
+					SchemaError: () =>
+						Effect.fail(transportError(method, "Slack's answer was not a Web API response")),
 				}),
 				Effect.withSpan("SlackApiClient.send", {
 					attributes: { "slack.method": method, "peer.service": "slack" },
@@ -265,7 +263,7 @@ export class SlackApiClient extends Context.Service<SlackApiClient>()("SlackApiC
 
 		const decode = <A>(method: string, schema: Schema.Decoder<A>, body: unknown) =>
 			Schema.decodeUnknownEffect(schema)(body).pipe(
-				Effect.mapError((cause) => transportError(method, `Unexpected ${method} answer`, cause)),
+				Effect.mapError(() => transportError(method, `Unexpected ${method} answer`)),
 			)
 
 		/** A write method: JSON body, bot token as Bearer. */

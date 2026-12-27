@@ -124,15 +124,12 @@ export class T3CodeOAuthClient extends Context.Service<T3CodeOAuthClient>()("T3C
 					"http.response.status_code": response.status,
 				})
 				if (response.status >= 300) {
-					// The body stays in the cause (logs), never in the message a member sees.
-					const body = yield* response.text.pipe(Effect.orElseSucceed(() => ""))
 					return yield* new T3CodeOAuthError({
 						message:
 							response.status < 400
 								? `${step}: the environment redirected elsewhere`
 								: `${step} failed (${response.status})`,
 						status: response.status,
-						cause: body.slice(0, 500),
 					})
 				}
 				return yield* Schema.decodeUnknownEffect(schema)(yield* response.json)
@@ -149,10 +146,8 @@ export class T3CodeOAuthClient extends Context.Service<T3CodeOAuthClient>()("T3C
 								cause,
 							}),
 						),
-					SchemaError: (cause: unknown) =>
-						Effect.fail(
-							new T3CodeOAuthError({ message: `${step}: not a T3 Code environment`, cause }),
-						),
+					SchemaError: () =>
+						Effect.fail(new T3CodeOAuthError({ message: `${step}: not a T3 Code environment` })),
 				}),
 				Effect.withSpan("T3CodeOAuthClient.request", {
 					attributes: { "t3code.oauth.step": step, "peer.service": "t3code-environment" },

@@ -7,6 +7,7 @@
 
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { transientHint } from "../common/transient-hint"
 
 // ============================================================================
 // Configuration
@@ -367,6 +368,12 @@ const parseLinearErrorMessage = (errorMessage: string): string => {
 	return errorMessage
 }
 
+/** The kind of a refusal, for callers that show no text of Linear's. */
+const describeLinearRefusal = (errorMessage: string): string => {
+	const parsed = parseLinearErrorMessage(errorMessage)
+	return parsed === errorMessage ? `Linear refused the request${transientHint(errorMessage)}` : parsed
+}
+
 // ============================================================================
 // Retry Strategy
 // ============================================================================
@@ -489,7 +496,8 @@ export class LinearApiClient extends Context.Service<LinearApiClient>()("LinearA
 								? `Response error: ${String(error)}`
 								: `Network error: ${String(error)}`,
 							status: error.response?.status,
-							cause: error,
+							// An answer that could not be read is named by its status and address.
+							cause: error.response ? undefined : error,
 						}),
 					),
 				),
@@ -687,11 +695,7 @@ export class LinearApiClient extends Context.Service<LinearApiClient>()("LinearA
 
 				const response = yield* Schema.decodeUnknownEffect(ViewerResponse)(rawResponse).pipe(
 					Effect.mapError(
-						(parseError) =>
-							new LinearApiError({
-								message: "Unexpected response format from Linear",
-								cause: parseError,
-							}),
+						() => new LinearApiError({ message: "Unexpected response format from Linear" }),
 					),
 				)
 
@@ -700,7 +704,7 @@ export class LinearApiClient extends Context.Service<LinearApiClient>()("LinearA
 					const firstError = response.errors.value[0]?.message ?? "Unknown error"
 					return yield* Effect.fail(
 						new LinearApiError({
-							message: parseLinearErrorMessage(firstError),
+							message: describeLinearRefusal(firstError),
 						}),
 					)
 				}
