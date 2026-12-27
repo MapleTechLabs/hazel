@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest"
 import type { HazelRpcTag } from "../../rpc/dispatch"
 import { viewersOf } from "./access-testing"
 import { callObject } from "./calls"
+import { MAX_DELIVERY_DEPTH, WORKER_CALL_DEPTH } from "./call-depth"
 import { ListMessagesCall, MessagesByIdsCall } from "./channel/api-messages"
 import { LiveAccessCall } from "./channel/live-access"
 import { channelTarget, orgTarget } from "./kinds"
+import { MessageBotsCall } from "./org/message-bots"
 import { ObjectStubs } from "./protocol"
 import type { TestObject, TestObjectsOptions } from "./testing"
 import {
@@ -350,6 +352,48 @@ describe("a burst of messages from the organization", () => {
 			),
 		30_000,
 	)
+})
+
+describe("a call made while delivering", () => {
+	for (const { depth, left } of [
+		{ depth: WORKER_CALL_DEPTH, left: 0 },
+		{ depth: MAX_DELIVERY_DEPTH, left: 1 },
+	])
+		it(`at depth ${depth} leaves ${left} of the object's waiting deliveries to its alarm`, () =>
+			run(
+				Effect.gen(function* () {
+					const { org, parentId } = yield* makeBotWorld()
+					const { object } = org
+					const waiting = () =>
+						firstRow<{ n: number }>(object, `SELECT count(*) AS n FROM _outbox`).n
+					expect(waiting()).toBe(0)
+					object.storage.db
+						.prepare(
+							`INSERT INTO _outbox (id, target, kind, payload, next_at, created_at) VALUES (?, ?, 'channel.postSystemMessage', ?, 0, 0)`,
+						)
+						.run(
+							uuid(),
+							`channel:${parentId}`,
+							JSON.stringify({
+								id: uuid(),
+								channelId: parentId,
+								authorId: uuid(),
+								content: "waiting",
+								embeds: null,
+							}),
+						)
+					yield* object.call({
+						objectId: org.id,
+						name: MessageBotsCall.name,
+						payload: { channelId: parentId },
+						depth,
+					})
+					while ((yield* object.deliveriesInFlight) > 0) yield* Effect.sleep("1 millis")
+					expect(waiting()).toBe(left)
+					yield* object.alarm
+					expect(waiting()).toBe(0)
+				}),
+			))
 })
 
 describe("a shared channel's message", () => {
