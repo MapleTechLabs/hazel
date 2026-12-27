@@ -20,10 +20,15 @@ import { and, eq, not } from "@tanstack/db"
 import { DateTime, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
 import { Leave, Navigate } from "../../../../app/requests"
-import { Session } from "../../../../app/session"
+import { Session, type SessionMember } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../../modals/feedback"
-import { CommonReason, toFailureMessage, catchCommon } from "../../../../lib/failure-message"
+import {
+	CommonReason,
+	type FailureMessage,
+	toFailureMessage,
+	catchCommon,
+} from "../../../../lib/failure-message"
 import { featureCard, integrationLogo, sectionBody, sectionCard } from "../../../integrations/cards"
 import { getIntegrationById, type ConfigOption, type Integration } from "../../../integrations/catalog"
 import { Connection, connectionsStream, MAPLE_BOT_IDS } from "../../../integrations/data"
@@ -109,7 +114,7 @@ export type IntegrationModel = typeof IntegrationModel.Type
 
 /** What can go wrong fetching the OAuth URL or disconnecting, beyond the shared reasons. */
 export const ProviderFailure = Schema.Union([
-	Schema.Literals(["UnsupportedProvider", "NotConnected", "InvalidApiKey"]),
+	Schema.Literals(["UnsupportedProvider", "NotConnected", "InvalidApiKey", "NotPermitted"]),
 	CommonReason,
 ])
 export type ProviderFailure = typeof ProviderFailure.Type
@@ -119,7 +124,7 @@ export const T3CodeFailure = Schema.Union([Schema.Literal("NotConnected"), Commo
 export type T3CodeFailure = typeof T3CodeFailure.Type
 
 export const UninstallMapleFailure = Schema.Union([
-	Schema.Literals(["NotFound", "NoActiveOrganization"]),
+	Schema.Literals(["NotFound", "NoActiveOrganization", "NotPermitted"]),
 	CommonReason,
 ])
 export type UninstallMapleFailure = typeof UninstallMapleFailure.Type
@@ -203,6 +208,8 @@ export class UninstallMaple extends Command.Service<UninstallMaple>()("hazel/int
 						Effect.catchTags({
 							ActiveOrganizationRequiredError: () =>
 								Effect.succeed(M.FailedUninstallMaple({ reason: "NoActiveOrganization" })),
+							UnauthorizedError: () =>
+								Effect.succeed(M.FailedUninstallMaple({ reason: "NotPermitted" })),
 						}),
 						catchCommon((reason) => M.FailedUninstallMaple({ reason })),
 					),
@@ -226,6 +233,8 @@ export class GetOAuthUrl extends Command.Service<GetOAuthUrl>()("hazel/integrati
 					Effect.catchTags({
 						UnsupportedProviderError: () =>
 							Effect.succeed(M.FailedGetOAuthUrl({ reason: "UnsupportedProvider" })),
+						UnauthorizedError: () =>
+							Effect.succeed(M.FailedGetOAuthUrl({ reason: "NotPermitted" })),
 					}),
 					catchCommon((reason) => M.FailedGetOAuthUrl({ reason })),
 				),
@@ -248,6 +257,8 @@ export class Disconnect extends Command.Service<Disconnect>()("hazel/integration
 							Effect.succeed(M.FailedDisconnect({ reason: "NotConnected" })),
 						UnsupportedProviderError: () =>
 							Effect.succeed(M.FailedDisconnect({ reason: "UnsupportedProvider" })),
+						UnauthorizedError: () =>
+							Effect.succeed(M.FailedDisconnect({ reason: "NotPermitted" })),
 					}),
 					catchCommon((reason) => M.FailedDisconnect({ reason })),
 				),
@@ -280,6 +291,8 @@ export class ConnectApiKey extends Command.Service<ConnectApiKey>()("hazel/integ
 									Effect.succeed(M.FailedConnectApiKey({ reason: "InvalidApiKey" })),
 								UnsupportedProviderError: () =>
 									Effect.succeed(M.FailedConnectApiKey({ reason: "UnsupportedProvider" })),
+								UnauthorizedError: () =>
+									Effect.succeed(M.FailedConnectApiKey({ reason: "NotPermitted" })),
 								// The provider's API is down (503): the shared "unavailable" copy fits.
 								IntegrationUnavailableError: () =>
 									Effect.succeed(M.FailedConnectApiKey({ reason: "Unavailable" })),
@@ -411,6 +424,11 @@ export const integrationPageLayer = Layer.mergeAll(
 )
 
 // HELPERS
+
+const NOT_PERMITTED: FailureMessage = {
+	title: "You can't change this",
+	description: "Only admins and owners can manage this workspace's integrations.",
+}
 
 const UNSUPPORTED_PROVIDER = {
 	title: "Unsupported provider",
@@ -600,6 +618,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 								title: "No workspace selected",
 								description: "Open a workspace and try again.",
 							},
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -620,6 +639,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 							UnsupportedProvider: UNSUPPORTED_PROVIDER,
 							NotConnected: UNSUPPORTED_PROVIDER,
 							InvalidApiKey: UNSUPPORTED_PROVIDER,
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -647,6 +667,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 							},
 							UnsupportedProvider: UNSUPPORTED_PROVIDER,
 							InvalidApiKey: UNSUPPORTED_PROVIDER,
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -691,6 +712,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 								description: "This integration does not support API key connections.",
 							},
 							NotConnected: UNSUPPORTED_PROVIDER,
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -1012,11 +1034,23 @@ const header = (h: H, integration: Integration, isConnected: boolean | null) =>
 			),
 		)
 
+type Role = SessionMember["role"] | undefined
+
+/** The workspace's connection is its admins' and owners' to change; members see it. */
+const canManage = (role: Role) => role === "admin" || role === "owner"
+
+/** What only admins and owners get: nothing for a member, and that it loads until the role is known. */
+const forManagers = <V>(h: H, role: Role, view: () => V) => {
+	if (role === undefined) return h.progress.key("role").appearance("spinner").label("Loading...")
+	return canManage(role) ? view() : null
+}
+
 const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => {
 	const hasOrganization = h.props.session.organization !== null
+	const role = h.props.session.member?.role
 	const isConnected = model.connection?.isActive === true
 	if (integration.connectionType === "environment") return t3CodeColumn(h, integration, model)
-	if (integration.id === "maple") return mapleColumn(h, model)
+	if (integration.id === "maple") return mapleColumn(h, model, role)
 	// Webhook integrations are set up per channel (channel settings), so their page has no panel here.
 	if (WEBHOOK_INTEGRATIONS.includes(integration.id) || !hasOrganization) return []
 	if (integration.connectionType === "api-key")
@@ -1028,8 +1062,9 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 				sectionBody(
 					h,
 					isConnected
-						? connectedState(h, integration, model, false)
-						: apiKeyForm(h, integration, model),
+						? connectedState(h, integration, model, { role, canConfigure: false })
+						: (forManagers(h, role, () => apiKeyForm(h, integration, model)) ??
+								notConnectedState(h, integration)),
 				),
 			),
 		]
@@ -1044,8 +1079,10 @@ const mainColumn = (h: H, integration: Integration, model: IntegrationModel) => 
 				isVerifying
 					? verifyingState(h, integration)
 					: isConnected
-						? connectedState(h, integration, model, true)
-						: disconnectedState(h, integration, model.activity === "Connecting"),
+						? connectedState(h, integration, model, { role, canConfigure: true })
+						: (forManagers(h, role, () =>
+								disconnectedState(h, integration, model.activity === "Connecting"),
+							) ?? notConnectedState(h, integration)),
 			),
 		),
 		isConnected
@@ -1093,6 +1130,14 @@ const disconnectedState = (h: H, integration: Integration, isConnecting: boolean
 				.on("press", M.PressedConnect()),
 		)
 
+/** What a member sees before an admin or owner has connected it. */
+const notConnectedState = (h: H, integration: Integration) =>
+	h.emptyState
+		.key("not-connected")
+		.icon("link")
+		.title(`${integration.name} is not connected`)
+		.description("Only admins and owners can connect it for this workspace.")
+
 /** The second step of a workspace-wide removal: what it does, Cancel and the danger button. */
 const removalConfirm = (
 	h: H,
@@ -1120,7 +1165,12 @@ const removalConfirm = (
 				),
 		)
 
-const connectedState = (h: H, integration: Integration, model: IntegrationModel, canConfigure: boolean) => {
+const connectedState = (
+	h: H,
+	integration: Integration,
+	model: IntegrationModel,
+	{ role, canConfigure }: Readonly<{ role: Role; canConfigure: boolean }>,
+) => {
 	const connection = model.connection
 	const isConnecting = model.activity === "Connecting"
 	const isDisconnecting = model.disconnect._tag === "Running"
@@ -1164,7 +1214,7 @@ const connectedState = (h: H, integration: Integration, model: IntegrationModel,
 						: null,
 				),
 			h.spacer,
-			action,
+			forManagers(h, role, () => action),
 		)
 }
 
@@ -1559,7 +1609,7 @@ const euLink = (h: H, label: string, href: string) =>
 			h.link.label(label).tone("inline").href(href),
 		)
 
-const agentPanel = (h: H, model: IntegrationModel) => {
+const agentPanel = (h: H, model: IntegrationModel, role: Role) => {
 	const install = model.mapleInstall
 	const isUninstallingMaple = model.uninstallMaple._tag === "Running"
 	if (install === null)
@@ -1609,17 +1659,19 @@ const agentPanel = (h: H, model: IntegrationModel) => {
 				.wrap()
 				.children(
 					mapleLink(h, "Manage in Maple", mapleIntegrationUrl(region ?? "us")),
-					model.uninstallMaple._tag === "Confirming"
-						? null
-						: h.button
-								.label(isUninstallingMaple ? "Removing..." : "Remove from workspace")
-								.variant("outline")
-								.size("small")
-								.loading(isUninstallingMaple)
-								.disabled(isUninstallingMaple)
-								.on("press", M.PressedUninstallMaple()),
+					forManagers(h, role, () =>
+						model.uninstallMaple._tag === "Confirming"
+							? null
+							: h.button
+									.label(isUninstallingMaple ? "Removing..." : "Remove from workspace")
+									.variant("outline")
+									.size("small")
+									.loading(isUninstallingMaple)
+									.disabled(isUninstallingMaple)
+									.on("press", M.PressedUninstallMaple()),
+					),
 				),
-			model.uninstallMaple._tag === "Confirming"
+			model.uninstallMaple._tag === "Confirming" && canManage(role)
 				? removalConfirm(h, {
 						question: "Remove Maple from this workspace? @Maple stops answering in its channels.",
 						confirmLabel: "Remove Maple",
@@ -1651,7 +1703,7 @@ const alertsPanel = (h: H, region: MapleRegion | null) =>
 	)
 
 /** Maple's main column: the agent, then alerts. */
-const mapleColumn = (h: H, model: IntegrationModel) => [
-	agentPanel(h, model),
+const mapleColumn = (h: H, model: IntegrationModel, role: Role) => [
+	agentPanel(h, model, role),
 	alertsPanel(h, model.mapleInstall === null ? null : regionOf(model.mapleInstall)),
 ]
