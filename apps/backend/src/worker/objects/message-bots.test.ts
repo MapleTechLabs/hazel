@@ -5,7 +5,7 @@ import type { BotId, ChannelId, ConnectInviteId, MessageId, UserId } from "@haze
 import { Cause, Effect, Exit, Option } from "effect"
 import { describe, expect, it } from "vitest"
 import type { HazelRpcTag } from "../../rpc/dispatch"
-import { viewersOf } from "./access-testing"
+import { makeSharedWorld, viewersOf } from "./access-testing"
 import { callObject } from "./calls"
 import { MAX_DELIVERY_DEPTH, WORKER_CALL_DEPTH } from "./call-depth"
 import { ListMessagesCall, MessagesByIdsCall } from "./channel/api-messages"
@@ -280,6 +280,33 @@ describe("the bots are the organization's answer at the time", () => {
 			}),
 		))
 
+	it("a message still waiting goes to the bots in the channel when it is sent on", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeBotWorld()
+				const { objects, org, owner, parentId, parent } = world
+				const [staying, leaving] = [yield* world.install("Stays"), yield* world.install("Leaves")]
+				for (const bot of [staying, leaving])
+					org.object.storage.db
+						.prepare(`INSERT INTO channel_members (channelId, userId) VALUES (?, ?)`)
+						.run(parentId, bot.userId)
+				objects.setUnreachable(orgTarget(org.id), true)
+				yield* messageIn(parent, parentId, owner)
+				objects.setUnreachable(orgTarget(org.id), false)
+				yield* org.as(owner, "channelMember.delete", {
+					id: world.membership(parentId, leaving.userId),
+				})
+				const start = objects.published.length
+				parent.storage.db.prepare(`UPDATE _outbox SET next_at = 0`).run()
+				yield* parent.alarm
+				const got = objects.published
+					.slice(start)
+					.filter((each) => each.envelope.eventType === "message.create")
+					.map((each) => each.botId)
+				expect(got).toEqual([staying.botId])
+			}),
+		))
+
 	it("asked again until the organization answers", () =>
 		run(
 			Effect.gen(function* () {
@@ -466,6 +493,76 @@ describe("a shared channel's message", () => {
 				expect(got(inBot.botId)).toBe(2)
 				expect(got(out.botId)).toBe(0)
 				expect(got(guestBot.id)).toBe(0)
+			}),
+		))
+})
+
+describe("a thread a guest organization opens in a shared channel", () => {
+	/** Two bots of the guest organization, one of them in its copy of the channel, and the host's in the channel. */
+	const makeGuestThread = Effect.gen(function* () {
+		const world = yield* makeSharedWorld
+		const { objects, org, owner, beta, guestOwner, mountId, parent, parentId } = world
+		const install = (into: typeof org, by: UserId, name: string) =>
+			Effect.map(
+				into.as(by, "bot.create", { name, scopes: ["messages:read"], organizationId: into.id }),
+				({ data }): Bot => ({ botId: data.id, userId: data.userId }),
+			)
+		const [member, other] = [
+			yield* install(beta, guestOwner, "In"),
+			yield* install(beta, guestOwner, "Out"),
+		]
+		const host = yield* install(org, owner, "Host")
+		yield* beta.as(guestOwner, "connectShare.member.add", { channelId: mountId, userId: member.userId })
+		yield* org.as(owner, "connectShare.member.add", { channelId: parentId, userId: host.userId })
+		const threadId = (yield* beta.as(
+			guestOwner,
+			"channel.createThread",
+			new CreateThreadRequest({
+				messageId: yield* messageIn(parent, parentId, guestOwner),
+				channelId: mountId,
+				organizationId: beta.id,
+			}),
+		)).data.id as ChannelId
+		const thread = yield* objects.get(channelTarget(threadId))
+		/** Which of the bots a message by `guestOwner` in `channelId` goes to. */
+		const told = (object: TestObject, channelId: ChannelId) =>
+			Effect.gen(function* () {
+				const start = objects.published.length
+				yield* messageIn(object, channelId, guestOwner)
+				yield* object.afterCommit
+				const got = new Set(
+					objects.published
+						.slice(start)
+						.filter((each) => each.envelope.eventType === "message.create")
+						.map((each) => each.botId),
+				)
+				return Object.entries({ member, other, host }).flatMap(([name, bot]) =>
+					got.has(bot.botId) ? [name] : [],
+				)
+			})
+		return { ...world, threadId, thread, told }
+	})
+
+	it("goes to that organization's bots that are in its copy; the channel's own messages to the host's", () =>
+		run(
+			Effect.gen(function* () {
+				const { thread, threadId, parent, parentId, told } = yield* makeGuestThread
+				expect(yield* told(thread, threadId)).toEqual(["member"])
+				expect(yield* told(parent, parentId)).toEqual(["host"])
+			}),
+		))
+
+	it("goes to all of that organization's bots when the channel is public", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, owner, thread, threadId, parent, parentId, told } = yield* makeGuestThread
+				org.object.storage.db
+					.prepare(`UPDATE channels SET type = 'public' WHERE id = ?`)
+					.run(parentId)
+				// The guest's copy follows the host channel's type.
+				yield* org.as(owner, "channel.update", { id: parentId, name: "open" })
+				expect(yield* told(thread, threadId)).toEqual(["member", "other"])
+				expect(yield* told(parent, parentId)).toEqual(["host"])
 			}),
 		))
 })
