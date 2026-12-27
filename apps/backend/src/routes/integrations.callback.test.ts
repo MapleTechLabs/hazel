@@ -87,7 +87,12 @@ const providers = new Map<string, (request: Request) => Promise<object>>([
 	],
 	[
 		"https://discord.com/api/v10/users/@me",
-		async () => ({ id: "dis-user", username: "dis", discriminator: "0", global_name: "Dis" }),
+		async () => ({
+			id: "dis-user",
+			username: "marker-handle",
+			discriminator: "0",
+			global_name: "Marker Name",
+		}),
 	],
 	[
 		"https://slack.com/api/oauth.v2.access",
@@ -1315,7 +1320,7 @@ describe("what spans and logs say of a connection", () => {
 				expect(back.outcome).toBe("success")
 				const line = telemetry.lines.find((entry) => entry.includes("AUDIT: Integration connected"))
 				expect(line).toContain("dis-user")
-				expect(telemetry.text()).not.toContain('Dis"')
+				expect(telemetry.text()).not.toMatch(/marker-handle|Marker Name/)
 			}),
 		))
 })

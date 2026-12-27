@@ -166,9 +166,10 @@ describe("a chat sync call to Discord that fails", () => {
 
 	it.effect("without an answer names the failure and is retried", () =>
 		Effect.gen(function* () {
-			const { error } = yield* against(() => "offline", deleteMessage(context(TEXT)))
+			const { error, recorded } = yield* against(() => "offline", deleteMessage(context(TEXT)))
 			expect(error).toMatchObject({ message: "Discord did not answer (TransportError)" })
 			expect(isRetryableSyncFailure(error)).toBe(true)
+			expect(recorded).not.toContain(TEXT)
 		}),
 	)
 })

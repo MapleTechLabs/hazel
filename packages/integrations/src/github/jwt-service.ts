@@ -2,7 +2,7 @@ import { createPrivateKey, type KeyObject } from "node:crypto"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Config, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
-import { transientHint } from "../common/transient-hint"
+import { transientHint } from "../common/transient-hint.ts"
 import { GITHUB_USER_AGENT } from "./user-agent.ts"
 
 // ============================================================================

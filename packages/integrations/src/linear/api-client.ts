@@ -7,7 +7,7 @@
 
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
-import { transientHint } from "../common/transient-hint"
+import { transientHint } from "../common/transient-hint.ts"
 
 // ============================================================================
 // Configuration

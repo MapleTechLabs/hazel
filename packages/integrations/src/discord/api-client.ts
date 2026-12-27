@@ -1,6 +1,6 @@
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Duration, Effect, Layer, Option, Result, Schema, Stream } from "effect"
-import { transientHint } from "../common/transient-hint"
+import { transientHint } from "../common/transient-hint.ts"
 
 export const DiscordAccountInfo = Schema.Struct({
 	externalAccountId: Schema.String,
