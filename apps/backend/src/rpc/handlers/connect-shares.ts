@@ -37,6 +37,7 @@ import { Directory } from "../../services/directory"
 import { OrgResolver } from "../../services/org-resolver"
 import { ConnectDirectoryEffects, toInviteWire } from "../../worker/objects/connect-wire"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
+import { isBotUser } from "../../worker/objects/org/bot-installs"
 import { endFormerMemberRings } from "../../worker/objects/org/call-ring"
 import { syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { dropMountedSearch } from "../../worker/objects/org/message-search"
@@ -642,6 +643,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							)
 							// As for any channel: a private one takes new people from an admin or owner.
 							yield* channelMemberPolicy.canCreate(channelId)
+							if (yield* isBotUser(userId)) yield* channelMemberPolicy.canAddBot(channelId)
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isNone(mount)) {
 								return yield* new ConnectConversationNotFoundError({

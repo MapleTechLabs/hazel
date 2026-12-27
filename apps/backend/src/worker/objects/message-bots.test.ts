@@ -205,15 +205,16 @@ describe("a message goes to", () => {
 			}),
 		))
 
-	it("a private channel: a bot from when it joins until it leaves", () =>
+	it("a private channel: a bot from when it is added until it is removed", () =>
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeBotWorld()
 				const { org, parentId, threadId } = world
 				const bot = yield* world.install("Helper")
-				yield* world.makeAdmin(bot)
 				expect(yield* world.told(bot, parentId)).toEqual([])
-				yield* org.as(bot.userId, "channelMember.create", { channelId: parentId })
+				org.object.storage.db
+					.prepare(`INSERT INTO channel_members (channelId, userId) VALUES (?, ?)`)
+					.run(parentId, bot.userId)
 				expect(yield* world.told(bot, parentId)).toEqual(everyKind)
 				expect(yield* world.told(bot, threadId)).toEqual(everyKind)
 				yield* org.as(world.owner, "channelMember.delete", {
