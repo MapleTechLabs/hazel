@@ -52,11 +52,17 @@ const configError = (message: string) =>
 	new ChatSyncProviderConfigurationError({ provider: "discord", message })
 
 /** Discord's answer, or a transport failure or timeout (no status: retryable). */
-const apiError = (error: { readonly _tag: string; readonly message: string; readonly status?: number }) => {
-	const status = error._tag === "DiscordApiError" ? error.status : undefined
+const apiError = (error: {
+	readonly _tag: string
+	readonly message: string
+	readonly status?: number
+	readonly reason?: { readonly _tag: string }
+}) => {
+	const answered = error._tag === "DiscordApiError"
+	const status = answered ? error.status : undefined
 	return new ChatSyncProviderApiError({
 		provider: "discord",
-		message: error.message,
+		message: answered ? error.message : `Discord did not answer (${error.reason?._tag ?? error._tag})`,
 		status,
 		detail: `discord_api_status_${status ?? "unknown"}`,
 	})
