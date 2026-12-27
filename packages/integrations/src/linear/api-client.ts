@@ -347,10 +347,8 @@ const ViewerResponse = Schema.Struct({
 // Error Message Parsing
 // ============================================================================
 
-/**
- * Parse Linear API error to provide user-friendly messages
- */
-const parseLinearErrorMessage = (errorMessage: string): string => {
+/** The user-friendly message of a refusal whose kind we know. */
+const knownLinearRefusal = (errorMessage: string): string | undefined => {
 	const lowerMessage = errorMessage.toLowerCase()
 
 	if (lowerMessage.includes("entity not found") || lowerMessage.includes("not found")) {
@@ -365,14 +363,18 @@ const parseLinearErrorMessage = (errorMessage: string): string => {
 		return "Rate limit exceeded, try again later"
 	}
 
-	return errorMessage
+	return undefined
 }
 
+/**
+ * Parse Linear API error to provide user-friendly messages
+ */
+const parseLinearErrorMessage = (errorMessage: string): string =>
+	knownLinearRefusal(errorMessage) ?? errorMessage
+
 /** The kind of a refusal, for callers that show no text of Linear's. */
-const describeLinearRefusal = (errorMessage: string): string => {
-	const parsed = parseLinearErrorMessage(errorMessage)
-	return parsed === errorMessage ? `Linear refused the request${transientHint(errorMessage)}` : parsed
-}
+const describeLinearRefusal = (errorMessage: string): string =>
+	knownLinearRefusal(errorMessage) ?? `Linear refused the request${transientHint(errorMessage)}`
 
 // ============================================================================
 // Retry Strategy

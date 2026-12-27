@@ -74,7 +74,10 @@ describe("T3CodeOAuthClient", () => {
 		Effect.gen(function* () {
 			const oauth = yield* T3CodeOAuthClient
 			const error = yield* Effect.flip(oauth.environmentInfo(origin))
-			expect(error.message).toBe("environmentInfo: the environment is unreachable")
+			expect(error).toMatchObject({
+				message: "environmentInfo: not a T3 Code environment",
+				status: 200,
+			})
 			const [printed] = Cause.prettyErrors(Cause.fail(error), { includeCauseInStack: true })
 			expect(printed?.stack).not.toContain("marker")
 		}).pipe(

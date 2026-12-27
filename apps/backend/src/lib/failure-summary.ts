@@ -32,12 +32,14 @@ const originOf = (cause: unknown): ReadonlyArray<string> => {
 
 /**
  * One line for a typed error: its tag, its message, and the reason, status and code it carries or
- * came from.
+ * came from. A text (`Effect.die("...")`) is its own line; any other value is named by its type, as
+ * it may hold what it was made from.
  */
 export const summarizeError = (error: unknown): string => {
 	const facts = (error ?? {}) as ErrorFacts
 	const tag = facts._tag
 	if (typeof tag !== "string") {
+		if (typeof error === "string") return error
 		return error instanceof Error ? (error.stack ?? `${error.name}: ${error.message}`) : typeof error
 	}
 	const { message } = facts

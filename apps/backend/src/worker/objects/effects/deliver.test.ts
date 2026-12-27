@@ -101,6 +101,16 @@ describe("the error an outbox row stores", () => {
 		)
 	})
 
+	it("keeps a defect that is a text", async () => {
+		const error = await storedFor(Cause.die("The insert returned no row"))
+		expect(error.message).toBe("botGateway.interaction failed: The insert returned no row")
+	})
+
+	it("names any other value by its type", async () => {
+		const error = await storedFor(Cause.die({ answer: TEXT }))
+		expect(error.message).toBe("botGateway.interaction failed: object")
+	})
+
 	it("keeps a defect's message and place", async () => {
 		const error = await storedFor(Cause.die(new TypeError("x is undefined", { cause: TEXT })))
 		expect(error.message).toContain("TypeError: x is undefined")

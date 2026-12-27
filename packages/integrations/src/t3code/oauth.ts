@@ -141,11 +141,16 @@ export class T3CodeOAuthClient extends Context.Service<T3CodeOAuthClient>()("T3C
 						Effect.fail(new T3CodeOAuthError({ message: `${step} timed out`, cause })),
 					HttpClientError: (error: HttpClientError.HttpClientError) =>
 						Effect.fail(
-							new T3CodeOAuthError({
-								message: `${step}: the environment is unreachable`,
-								// An answer that could not be read is named by its step and status.
-								cause: error.response ? undefined : error,
-							}),
+							error.response
+								? // An answer that could not be read is named by its step and status.
+									new T3CodeOAuthError({
+										message: `${step}: not a T3 Code environment`,
+										status: error.response.status,
+									})
+								: new T3CodeOAuthError({
+										message: `${step}: the environment is unreachable`,
+										cause: error,
+									}),
 						),
 					SchemaError: () =>
 						Effect.fail(new T3CodeOAuthError({ message: `${step}: not a T3 Code environment` })),
