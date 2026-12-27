@@ -131,14 +131,16 @@ export const announceMount = Effect.fn("OrgObject.connectAnnounceMount")(functio
 	})
 })
 
-/** The channel takes people: it is not a mount that is still settling. */
+/** The channel takes people: it is not a guest's mount that is still settling. */
 export const requireSettledMount = Effect.fn("OrgObject.requireSettledMount")(function* (
 	channelId: ChannelId,
 ) {
 	const since = yield* readObjectMeta(settlingKey(channelId))
 	if (Option.isNone(since)) return
 	const mount = yield* activeMountOf(channelId)
-	if (Option.isNone(mount) || (yield* Clock.currentTimeMillis) - Number(since.value) >= SETTLING_MS) return
+	// The marker may be of an earlier mount: a channel shared onward since has a host mount.
+	if (Option.isNone(mount) || mount.value.role !== "guest") return
+	if ((yield* Clock.currentTimeMillis) - Number(since.value) >= SETTLING_MS) return
 	return yield* new UnauthorizedError({
 		message: "The shared channel is still being set up",
 		detail: `channelId=${channelId}`,

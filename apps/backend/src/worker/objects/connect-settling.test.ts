@@ -207,7 +207,8 @@ describe("a mount before the host's first word", () => {
 	it("a mount that ends before the host's first word is the organization's own channel again", () =>
 		run(
 			Effect.gen(function* () {
-				const { beta, accepter, admin, share, join } = yield* makeWaitingWorld("private")
+				const { objects, beta, accepter, admin, member, share, join } =
+					yield* makeWaitingWorld("private")
 				const mountId = yield* share
 				expect(refusal(yield* join(admin, mountId))).toEqual(unauthorized)
 				const { conversationId } = firstRow<{ conversationId: string }>(
@@ -221,6 +222,28 @@ describe("a mount before the host's first word", () => {
 				})
 				ok(yield* join(admin, mountId))
 				expect(accessOf(beta.object, mountId)).toEqual([accepter, admin].sort())
+
+				// Shared onward it has a host mount, which waits for nobody.
+				const outsider = uuid() as UserId
+				yield* directoryUser(objects, outsider)
+				yield* makeOrg(objects, "gamma", outsider, [])
+				yield* beta.as(accepter, "connectShare.invite.create", {
+					channelId: mountId,
+					target: { kind: "slug", value: "gamma" },
+					allowGuestMemberAdds: true,
+				})
+				expect(
+					rows<{ role: string }>(
+						beta.object,
+						`SELECT role FROM connect_conversation_channels WHERE channelId = ? AND isActive = 1`,
+						mountId,
+					),
+				).toEqual([{ role: "host" }])
+				yield* beta.as(accepter, "organizationMember.update", {
+					id: orgMemberOf(beta.object, member),
+					role: "admin",
+				})
+				ok(yield* join(member, mountId))
 			}),
 		))
 })
