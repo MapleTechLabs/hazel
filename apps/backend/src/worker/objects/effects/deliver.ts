@@ -19,6 +19,7 @@ import type { ObjectStorage } from "../../../services/object-storage"
 import type { LiveKitRooms } from "../../../services/livekit"
 import type { ThreadNamer } from "../../../services/thread-namer"
 import type { Decisions } from "../../../services/decisions"
+import { summarizeCause } from "../../../lib/failure-summary"
 import { chatSyncAttachmentReceivers } from "../../../services/chat-sync/chat-sync-attachment-rehost"
 import { chatSyncDeliveryReceivers } from "../../../services/chat-sync/chat-sync-outbound"
 import {
@@ -165,7 +166,7 @@ const runLocal = <R>(sideOf: Side<R>, row: OutboxRow, sender: EffectSender) =>
 				// A refused sender stays refused: no retry.
 				if (error instanceof EffectSenderRefusedError)
 					return Effect.fail(failure(error.message, false))
-				return Effect.fail(failure(`${row.kind} failed: ${Cause.pretty(cause).slice(0, 500)}`))
+				return Effect.fail(failure(`${row.kind} failed: ${summarizeCause(cause)}`))
 			}),
 		)
 	})
@@ -296,7 +297,7 @@ export const applyReceivedEffect = (
 				? Effect.interrupt
 				: Effect.succeed({
 						_tag: "Rejected",
-						message: `${request.kind} failed: ${Cause.pretty(cause).slice(0, 500)}`,
+						message: `${request.kind} failed: ${summarizeCause(cause)}`,
 						retryable: true,
 					} as const),
 		),
