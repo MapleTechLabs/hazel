@@ -1,7 +1,7 @@
 /**
  * `/$orgSlug/my-settings/linked-accounts`: the user's own Discord and Slack accounts, linked so synced
- * messages are attributed to them. Linking leaves for the provider's OAuth page; its callback comes back
- * here with `?connection_status=&provider=` (the `callback` prop), which the page answers with a toast
+ * messages are attributed to them. Linking opens the provider's OAuth page (`ProviderPage`); its callback comes
+ * back here with `?connection_status=&provider=` (the `callback` prop), which the page answers with a toast
  * and a clean URL. Unlinking asks first.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
@@ -12,7 +12,8 @@ import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
-import { Leave, Navigate, ShowToast } from "../../../app/requests"
+import { BROWSER_NOT_OPENED, ProviderPage, ProviderPageOpened } from "../../../app/provider-page"
+import { Navigate, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { errorToast, successToast } from "../../../modals/feedback"
 import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
@@ -69,6 +70,7 @@ export const LinkedAccountsMessage = UiSchema.TaggedEnum({
 	PressedLink: { provider: LinkedProvider },
 	SucceededGetOAuthUrl: { url: Schema.String },
 	FailedGetOAuthUrl: { provider: LinkedProvider, reason: LinkFailure },
+	OpenedProviderPage: { opened: ProviderPageOpened },
 	PressedUnlink: { provider: LinkedProvider },
 	PressedCancelUnlink: {},
 	PressedConfirmUnlink: {},
@@ -104,6 +106,21 @@ export class GetOAuthUrl extends Command.Service<GetOAuthUrl>()("hazel/my-settin
 								Effect.succeed(M.FailedGetOAuthUrl({ provider, reason: reasonOf(error) })),
 							),
 						),
+		),
+	)
+}
+
+/** Opens the provider's OAuth page where the host shows it (`ProviderPage`). */
+export class OpenProviderPage extends Command.Service<OpenProviderPage>()(
+	"hazel/my-settings/OpenProviderPage",
+	{ args: { href: Schema.String }, success: LinkedAccountsMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(ProviderPage),
+			(page) =>
+				({ href }) =>
+					Effect.map(page.open(href), (opened) => M.OpenedProviderPage({ opened })),
 		),
 	)
 }
@@ -328,8 +345,15 @@ export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
 				? $.model
 				: $.evolve({ link: Link.Linking({ provider }) }).run(GetOAuthUrl.make({ orgId, provider }))
 		},
-		// The page is leaving; `Linking` keeps the button pending until it has.
-		SucceededGetOAuthUrl: ($, { url }) => $.run(Leave.make({ href: url })),
+		SucceededGetOAuthUrl: ($, { url }) => $.run(OpenProviderPage.make({ href: url })),
+		// Leaving, `Linking` keeps the button pending until it has. With the provider in the browser the
+		// page goes on, and the account shows once its row syncs.
+		OpenedProviderPage: ($, { opened }) => {
+			if (opened === "Here") return $.model
+			return opened === "Failed"
+				? failure($, BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED)
+				: $.set(idle($))
+		},
 		FailedGetOAuthUrl: ($, { provider, reason }) =>
 			failure(
 				$,
@@ -408,7 +432,11 @@ export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
 		),
 })
 
-export const linkedAccountsLayer = Layer.mergeAll(GetOAuthUrl.layer, DisconnectAccount.layer)
+export const linkedAccountsLayer = Layer.mergeAll(
+	GetOAuthUrl.layer,
+	OpenProviderPage.layer,
+	DisconnectAccount.layer,
+)
 
 /** The page with its Commands; the host provides `HazelApiClient` and `ClientData`. */
 export const LinkedAccountsPage = LinkedAccountsPageNoDeps.pipe(Component.provide(linkedAccountsLayer))

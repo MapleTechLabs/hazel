@@ -1,7 +1,7 @@
 /**
  * Chat sync's hosts on the app's clients: `ChatSyncBackend` for the settings pages and
  * `ChatMigrationBackend` for the migration wizard, over `HazelRpc`, the HTTP API client
- * (`HazelApiClient`, the providers' resources), `Clipboard` and `AppRequests` (an OAuth redirect leaves the app).
+ * (`HazelApiClient`, the providers' resources), `Clipboard` and `ProviderPage` (where an OAuth page opens).
  * Every host that has those runs them: the web, the phone.
  */
 import { HazelApiClient, HazelRpc } from "@hazel/client-data"
@@ -11,7 +11,7 @@ import type { ChatSyncChannelLink, ChatSyncConnection } from "@hazel/domain/mode
 import { EMAIL_CHAT_SYNC_PROVIDER, EmailMailboxMetadata, EmailMailboxSettings } from "@hazel/domain/rpc"
 import type { OrganizationId } from "@hazel/schema"
 import { Effect, Layer, Match, Option, Predicate, Schema } from "effect"
-import { AppRequest, AppRequests } from "../../app/requests"
+import { ProviderPage } from "../../app/provider-page"
 import { ChatMigrationBackend, type ListFailure, type OAuthReturn } from "../../chat/migration/backend"
 import type { Problem } from "../../chat/migration/model"
 import { type CommonReason, failCommon, toFailureMessage } from "../../lib/failure-message"
@@ -388,7 +388,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 	Effect.gen(function* () {
 		const rpc = yield* HazelRpc
 		const api = yield* HazelApiClient
-		const requests = yield* AppRequests
+		const providerPage = yield* ProviderPage
 		return {
 			// Read once: a reload must not resume (or toast) the same return again.
 			readOAuthReturn: Effect.sync((): OAuthReturn => {
@@ -487,7 +487,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 						failCommon<Problem>(),
 						Effect.mapError(problemOf),
 					),
-			redirect: (url) => requests.send(AppRequest.Leave({ href: url })),
+			redirect: providerPage.open,
 			migrate: (payload) =>
 				rpc("chatSync.migrate", payload).pipe(
 					Effect.map((response) => ({
@@ -518,5 +518,5 @@ export const chatMigrationBackendLayer = Layer.effect(
 	}),
 )
 
-/** Both hosts, on the host's `HazelRpc`, `HazelApiClient`, `Clipboard` and `AppRequests`. */
+/** Both hosts, on the host's `HazelRpc`, `HazelApiClient`, `Clipboard` and `ProviderPage`. */
 export const chatSyncLayer = Layer.mergeAll(chatSyncBackendLayer, chatMigrationBackendLayer)

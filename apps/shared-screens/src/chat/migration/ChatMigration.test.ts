@@ -2,7 +2,9 @@ import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
+import { BROWSER_NOT_OPENED } from "../../app/provider-page"
 import { ShowToast } from "../../app/requests"
+import { showPlainToast } from "../../lib/toast"
 import {
 	ChatMigrationEvents,
 	ChatMigrationMessage,
@@ -206,8 +208,64 @@ describe("chat migration wizard", () => {
 				}),
 			)
 			.expectExact(RedirectToProvider.make({ url: "https://slack.test/oauth" }))
-			.resolve(RedirectToProvider, Component.noop)
+			.resolve(RedirectToProvider, ChatMigrationMessage.OpenedProvider({ opened: "Here" }))
 			.expect(button("Opening..."))
+			.toExist()
+	})
+
+	/** Slack is not connected, and its consent page has `opened`. */
+	const authorizing = (opened: "Browser" | "Failed") =>
+		start()
+			.fire(byProp("choiceGroup", "label", "Platform"), "change", { selected: ["slack"] })
+			.resolve(
+				ListWorkspaces,
+				ChatMigrationMessage.FailedListWorkspaces({
+					organizationId: org,
+					provider: "slack",
+					problem: null,
+				}),
+			)
+			.fire(button("Connect Slack"), "press")
+			.resolve(
+				GetAuthorizationUrl,
+				ChatMigrationMessage.SucceededGetAuthorizationUrl({
+					organizationId: org,
+					url: "https://slack.test/oauth",
+				}),
+			)
+			.resolve(RedirectToProvider, ChatMigrationMessage.OpenedProvider({ opened }))
+
+	test("with the consent page in the browser, it goes on once the connection is made", () => {
+		authorizing("Browser")
+			.expectNone()
+			.expect(button("Connect Slack"))
+			.toExist()
+			.subscription(
+				`providerConnection:"${org}","slack"`,
+				ChatMigrationMessage.ChangedConnection({
+					organizationId: org,
+					provider: "slack",
+					isActive: false,
+				}),
+			)
+			.expectNone()
+			.subscription(
+				`providerConnection:"${org}","slack"`,
+				ChatMigrationMessage.ChangedConnection({
+					organizationId: org,
+					provider: "slack",
+					isActive: true,
+				}),
+			)
+			.expectExact(ListWorkspaces.make({ organizationId: org, provider: "slack" }))
+			.keepPending(ListWorkspaces)
+	})
+
+	test("a browser that did not open says so, and Connect can be pressed again", () => {
+		authorizing("Failed")
+			.expectExact(showPlainToast("error", BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED.description))
+			.resolve(ShowToast, Component.noop)
+			.expect(button("Connect Slack"))
 			.toExist()
 	})
 

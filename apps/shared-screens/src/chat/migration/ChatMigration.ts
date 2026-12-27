@@ -7,7 +7,9 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
+import { BROWSER_NOT_OPENED, ProviderPageOpened } from "../../app/provider-page"
 import { ShowToast } from "../../app/requests"
+import { connectionsStream } from "../../settings/integrations/data"
 import { ChatMigrationBackend } from "./backend"
 import {
 	CHAT_SYNC_MIGRATION_MAX_CHANNELS,
@@ -77,6 +79,13 @@ export const ChatMigrationMessage = UiSchema.TaggedEnum({
 	PressedAuthorize: {},
 	SucceededGetAuthorizationUrl: { organizationId: OrganizationId, url: Schema.String },
 	FailedGetAuthorizationUrl: { organizationId: OrganizationId, problem: Problem },
+	OpenedProvider: { opened: ProviderPageOpened },
+	/** The provider's connection changed while its page is in the browser. */
+	ChangedConnection: {
+		organizationId: OrganizationId,
+		provider: ChatSyncProvider,
+		isActive: Schema.Boolean,
+	},
 	ChangedWorkspaceSearch: { payload: TextField.ChangePayload },
 	PressedWorkspace: { id: Schema.String },
 	SucceededPrepare: {
@@ -107,6 +116,8 @@ export const ChatMigrationModel = Schema.Struct({
 	/** Back from a provider's OAuth before the organization was known: resumed once it is. */
 	resumeProvider: Schema.NullOr(ChatSyncProvider),
 	remembered: Schema.NullOr(Remembered),
+	/** The provider's consent page is open in the system's browser: the connection's row says when. */
+	isInBrowser: Schema.Boolean,
 })
 export type ChatMigrationModel = typeof ChatMigrationModel.Type
 
@@ -228,15 +239,16 @@ export class GetAuthorizationUrl extends Command.Service<GetAuthorizationUrl>()(
 	)
 }
 
-/** The browser leaves for the provider; the button stays pending until it has. */
+/** Opens the provider's consent page where the host shows it. */
 export class RedirectToProvider extends Command.Service<RedirectToProvider>()(
 	"hazel/chat-migration/RedirectToProvider",
-	{ args: { url: Schema.String }, success: Component.Noop },
+	{ args: { url: Schema.String }, success: ChatMigrationMessage },
 ) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const backend = yield* ChatMigrationBackend
-			return ({ url }) => backend.redirect(url).pipe(Effect.as(Component.noop))
+			return ({ url }) =>
+				Effect.map(backend.redirect(url), (opened) => ChatMigrationMessage.OpenedProvider({ opened }))
 		}),
 	)
 }
@@ -283,6 +295,23 @@ export const chatMigrationLayer = Layer.mergeAll(
 	RedirectToProvider.layer,
 	RunMigration.layer,
 )
+
+/**
+ * The organization's connection to `provider`, each time its row changes. The first answer is the
+ * connection as it was before the browser opened; what comes after is new.
+ */
+export const connectionChanges = (organizationId: OrganizationId, provider: ChatSyncProvider) =>
+	connectionsStream(
+		organizationId,
+		null,
+		(connections) =>
+			ChatMigrationMessage.ChangedConnection({
+				organizationId,
+				provider,
+				isActive: connections.some((connection) => connection.isActive),
+			}),
+		provider,
+	).pipe(Stream.drop(1))
 
 // UPDATE HELPERS
 
@@ -713,9 +742,11 @@ const load = ($: Do, provider: ChatSyncProvider) => {
 	const organizationId = $.props.organizationId
 	return organizationId === null
 		? $.run(showPlainToast("error", "No active organization"))
-		: $.evolve({ phase: () => Phase.Loading({ provider }), resumeProvider: () => null }).run(
-				ListWorkspaces.make({ organizationId, provider }),
-			)
+		: $.evolve({
+				phase: () => Phase.Loading({ provider }),
+				resumeProvider: () => null,
+				isInBrowser: () => false,
+			}).run(ListWorkspaces.make({ organizationId, provider }))
 }
 
 const prepare = (
@@ -743,6 +774,7 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			channelSearch: TextField.empty,
 			resumeProvider: null,
 			remembered: null,
+			isInBrowser: false,
 		}).run(ReadOAuthReturn.make({})),
 	update: {
 		CompletedReadOAuthReturn: ($, { provider }) =>
@@ -839,6 +871,31 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			$.model.phase._tag === "NeedsAuthorization" && isCurrent($.props, organizationId)
 				? $.run(RedirectToProvider.make({ url }))
 				: $.model,
+		// Leaving, the button stays pending until it has. With the provider in the browser the wizard waits
+		// here for the connection.
+		OpenedProvider: ($, { opened }) => {
+			const { phase } = $.model
+			if (opened === "Here" || phase._tag !== "NeedsAuthorization") return $.model
+			const settled = $.evolve({
+				phase: () => Phase.NeedsAuthorization({ ...phase, isRedirecting: false }),
+				isInBrowser: () => opened === "Browser",
+			})
+			return opened === "Failed"
+				? settled.run(
+						showPlainToast("error", BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED.description),
+					)
+				: settled
+		},
+		ChangedConnection: ($, { organizationId, provider, isActive }) => {
+			const { phase } = $.model
+			return isActive &&
+				$.model.isInBrowser &&
+				isCurrent($.props, organizationId) &&
+				phase._tag === "NeedsAuthorization" &&
+				phase.provider === provider
+				? load($, provider)
+				: $.model
+		},
 		FailedGetAuthorizationUrl: ($, { organizationId, problem }) => {
 			const { phase } = $.model
 			if (!isCurrent($.props, organizationId) || phase._tag !== "NeedsAuthorization") return $.model
@@ -998,6 +1055,8 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 	subscriptions: ({ props, model }) => {
 		const { organizationId } = props
 		const provider = model.resumeProvider
+		const authorizing =
+			model.isInBrowser && model.phase._tag === "NeedsAuthorization" ? model.phase.provider : null
 		return [
 			organizationId === null || provider === null
 				? null
@@ -1005,6 +1064,11 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 						Stream.make(
 							ChatMigrationMessage.ResumedProvider({ organizationId: org, provider: waiting }),
 						),
+					),
+			organizationId === null || authorizing === null
+				? null
+				: Subscription.make("providerConnection", [organizationId, authorizing], ([org, waiting]) =>
+						connectionChanges(org, waiting),
 					),
 		]
 	},

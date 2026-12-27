@@ -4,7 +4,7 @@
  */
 import { Command, Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
-import { appRequestsLayer } from "@hazel/shared-screens/app/requests"
+import { type AppRequest, appRequestsLayer, leaveForProvider } from "@hazel/shared-screens/app/requests"
 import { ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
 import { Duration, Effect, Layer, Schedule, Schema } from "effect"
 import { warmSyncObjects } from "~/db/warm"
@@ -18,6 +18,7 @@ import { rememberLastOrganization } from "../data/last-organization"
 import { saveKeybindingOverrides } from "../keybindings"
 import { saveSoundSettings, SoundSettings } from "../notification-sound"
 import { applyBadge, Badge } from "../platform/badge"
+import { openProviderPageWith } from "../platform/provider-page"
 import { SendHeartbeat, SendPresenceUpdate } from "../platform/presence/update"
 import { MarkNotificationRead, MarkOrganizationRead } from "../shell/notifications"
 import { HazelAuthClient } from "../auth/client"
@@ -262,8 +263,10 @@ export class CreateDm extends Command.Service<CreateDm>()("shell/CreateDm", {
 	)
 }
 
+const sendToShell = (request: AppRequest) => publish({ _tag: "AppRequest", request })
+
 /** Native pages' requests, each sent on the bus to the shell's `ReceivedAppRequest`. */
-const appRequests = appRequestsLayer((request) => publish({ _tag: "AppRequest", request }))
+export const appRequests = appRequestsLayer(sendToShell, openProviderPageWith(leaveForProvider(sendToShell)))
 
 /**
  * The Layers the shell's own Commands and native pages need, on the app's RPC and auth clients.
