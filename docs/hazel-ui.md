@@ -15,7 +15,8 @@ Hazel imports and composes the shared renderers with local components such as ch
 the composer and branded views. Icons, product extensions and SwiftUI views stay in Hazel.
 
 For a shared change, test it in Tessera first. Pin its new commit in
-`packages/ui/package.json`, update the Bun lockfile, then run `bun run --cwd packages/ui ui:generate`
+`packages/ui/package.json` and the same commit in `apps/ios/HazelUI/Package.swift` (the wire version
+must match), update the Bun lockfile and `Package.resolved`, then run `bun run --cwd packages/ui ui:generate`
 and review both the CSS and Swift output. Run `ui:check`, `test` and `test:browser`
 in that package. The design notes below describe the original implementation.
 
@@ -367,7 +368,7 @@ prove nothing.
 
 ### Native host (`@hazel/ui/native`) and the wire
 
-One batch per flush: `{"v": 2, "seq": n, "ops": [[name, ...fields]]}`. `seq` is exactly the previous plus
+One batch per flush: `{"v": 3, "seq": n, "ops": [[name, ...fields]]}`. `seq` is exactly the previous plus
 one, and Swift rejects a gap. Ids are numbers the host assigns; 0 is the root. A `props` value of `null`
 deletes that key. `remove` frees the whole subtree; `insert` of an existing or detached id moves it.
 
@@ -381,6 +382,11 @@ deletes that key. `remove` frees the whole subtree; `insert` of an existing or d
 | `events`  | id, event names it handles                                                         |
 | `detach`  | id (a kept-alive subtree held outside the tree, from `createContainer`)            |
 | `command` | request id, node id, name (`focus`, `blur`, `scrollTo`, `measure`, `select`), args |
+| `style`   | number, `{e: entries}`, once and before the first element with it (v3)             |
+
+A `style` prop is the number of its style, or `{s, d}` with the values set while rendering in `d`. A
+reset batch declares every style again. Tessera's Swift package reads the same wire, so the npm and the
+Swift pin must name the same commit: a build that speaks another version refuses the batch.
 
 Swift sends back `["fire", id, event, payload, seq]` and `["reply", requestId, ok, result]`, one JSON
 array each, to `__hazel.receive(json)`.

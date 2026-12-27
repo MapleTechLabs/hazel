@@ -191,9 +191,9 @@ final class RecoveryTests: XCTestCase {
         let data = WireEncoder.encode(.resync(seq: 3))
         XCTAssertEqual(String(decoding: data, as: UTF8.self), "[\"resync\",3]")
         XCTAssertEqual(try WireDecoder.decodeInbound(data), .resync(seq: 3))
-        let reset = try WireDecoder.decode(Data(#"{"v":2,"seq":9,"reset":true,"ops":[]}"#.utf8))
+        let reset = try WireDecoder.decode(Data(#"{"v":3,"seq":9,"reset":true,"ops":[]}"#.utf8))
         XCTAssertTrue(reset.reset)
-        XCTAssertFalse(try WireDecoder.decode(Data(#"{"v":2,"seq":9,"ops":[]}"#.utf8)).reset)
+        XCTAssertFalse(try WireDecoder.decode(Data(#"{"v":3,"seq":9,"ops":[]}"#.utf8)).reset)
     }
 
     /// The JS side as `host.ts` answers: a `resync` gets the whole tree back as one `reset` batch.
@@ -205,7 +205,7 @@ final class RecoveryTests: XCTestCase {
         JSON.parse(json).forEach(function (message) {
           if (message[0] !== "resync") return
           resyncs.push(message[1])
-          post({ v: 2, seq: 4, reset: true, ops: [["create", 1, "ts:stack"], ["insert", 0, 1, null]] })
+          post({ v: 3, seq: 4, reset: true, ops: [["create", 1, "ts:stack"], ["insert", 0, 1, null]] })
         })
       },
     }
@@ -235,11 +235,11 @@ final class RecoveryTests: XCTestCase {
     func testHostAsksOnceAndRecovers() async throws {
         let host = boot(Self.script)
         defer { host.engine.stop() }
-        post(host, #"{"v":2,"seq":1,"ops":[["create",2,"ts:text"],["insert",0,2,null]]}"#)
+        post(host, #"{"v":3,"seq":1,"ops":[["create",2,"ts:text"],["insert",0,2,null]]}"#)
         try await until("batch 1 applied") { host.tree.lastSeq == 1 }
         // A gap, then another: one resync, and the second is dropped while it is answered.
-        post(host, #"{"v":2,"seq":3,"ops":[]}"#)
-        post(host, #"{"v":2,"seq":4,"ops":[]}"#)
+        post(host, #"{"v":3,"seq":3,"ops":[]}"#)
+        post(host, #"{"v":3,"seq":4,"ops":[]}"#)
         try await until("recovered") { host.recovery == .recovered }
         XCTAssertEqual(host.tree.outline(), "#root#0\n  ts:stack#1")
         XCTAssertEqual(host.lastError, "batch 3: outOfOrder(expected: 2, got: 3)")
@@ -250,7 +250,7 @@ final class RecoveryTests: XCTestCase {
         }
         XCTAssertEqual(resyncs, "[1]")
         // Batches go on from the reset's seq.
-        post(host, #"{"v":2,"seq":5,"ops":[["props",1,{"gap":2}]]}"#)
+        post(host, #"{"v":3,"seq":5,"ops":[["props",1,{"gap":2}]]}"#)
         try await until("batch 5 applied") { host.tree.lastSeq == 5 }
     }
 
@@ -273,7 +273,7 @@ final class RecoveryTests: XCTestCase {
     func testRefusedResetIsNotAskedAgain() async throws {
         let host = boot(Self.script.replacingOccurrences(of: #"["insert", 0, 1, null]"#, with: #"["insert", 0, 99, null]"#))
         defer { host.engine.stop() }
-        post(host, #"{"v":2,"seq":2,"ops":[]}"#)
+        post(host, #"{"v":3,"seq":2,"ops":[]}"#)
         try await until("failed") { host.recovery == .failed }
         XCTAssertEqual(host.lastError, "batch 4: unknownNode(99)")
     }
