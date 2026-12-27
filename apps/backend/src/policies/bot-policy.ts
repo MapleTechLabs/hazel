@@ -6,7 +6,7 @@ import { withAnnotatedScope } from "../lib/policy-utils"
 import { OrgResolver } from "../services/org-resolver"
 
 /**
- * `canCreate` / `canInstall` / `canUninstall` run in the `OrgObject` (local org members);
+ * `canCreate` / `canList` / `canInstall` / `canUninstall` run in the `OrgObject` (local org members);
  * `canRead` / `canUpdate` / `canDelete` on the directory path, against D1 `bots`.
  */
 export class BotPolicy extends Context.Service<BotPolicy>()("BotPolicy/Policy", {
@@ -23,6 +23,17 @@ export class BotPolicy extends Context.Service<BotPolicy>()("BotPolicy/Policy", 
 			)(
 				withAnnotatedScope((scope) =>
 					orgResolver.requireScope(organizationId, scope, policyEntity, "create"),
+				),
+			)
+
+		/** The bots installed in an organization, for its members. */
+		const canList = (organizationId: OrganizationId) =>
+			ErrorUtils.refailUnauthorized(
+				policyEntity,
+				"select",
+			)(
+				withAnnotatedScope((scope) =>
+					orgResolver.requireScope(organizationId, scope, policyEntity, "select"),
 				),
 			)
 
@@ -96,7 +107,7 @@ export class BotPolicy extends Context.Service<BotPolicy>()("BotPolicy/Policy", 
 				),
 			)
 
-		return { canCreate, canRead, canUpdate, canDelete, canInstall, canUninstall } as const
+		return { canCreate, canList, canRead, canUpdate, canDelete, canInstall, canUninstall } as const
 	}),
 }) {
 	static readonly layer = Layer.effect(this, this.make).pipe(

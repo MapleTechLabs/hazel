@@ -16,11 +16,11 @@ final class TesseraHostTests: XCTestCase {
             capturedDenseSpace = ctx.space("2")
             capturedPrimaryColor = ctx.color("primary")
             ctx.emit("ready", ["tag": ctx.tag])
-            return Text(ctx.string("label")).modifier(ctx.styleModifier)
+            return Text(ctx.string("label")).modifier(ctx.surface)
         }
 
         try host.apply(#"""
-        {"v":2,"seq":1,"ops":[
+        {"v":3,"seq":1,"ops":[
           ["props",0,{"$themes":{
             "root":{"id":"root","space":{"2":8,"3":12},"radius":{"lg":8},"color":{"primary":{"light":[0.411765,0.219608,0.937255,1],"dark":[0.411765,0.219608,0.937255,1]},"fg":{"light":[0.035,0.035,0.044,1],"dark":[0.98,0.98,0.98,1]}}},
             "dense":{"id":"dense","parentId":"root","space":{"2":5,"3":8}}

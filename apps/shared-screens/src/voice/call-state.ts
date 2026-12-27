@@ -54,6 +54,8 @@ export const VoiceCallMessage = UiSchema.TaggedEnum({
 	PressedScreenShare: {},
 	OpenedStage: {},
 	ClosedStage: {},
+	/** The app went to another page: the view steps aside, unless it was opened on that page. */
+	LeftPage: {},
 	ChangedPeerVolume: { peerId: Schema.String, volume: Schema.Finite },
 	ToggledPeerMute: { peerId: Schema.String },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
@@ -98,6 +100,8 @@ export const VoiceCallModel = Schema.Struct({
 	isMuted: Schema.Boolean,
 	isDeafened: Schema.Boolean,
 	isStageOpen: Schema.Boolean,
+	/** The page (`routeKey`) the view was last opened over. */
+	stageRoute: Schema.NullOr(Schema.String),
 	/** By user id (a peer's id), so a choice outlives the call it was made in. */
 	peerSettings: Schema.Record(Schema.String, PeerSetting),
 	/** Null is the system's default device. */

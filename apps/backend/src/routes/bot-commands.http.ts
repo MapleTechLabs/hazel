@@ -33,7 +33,9 @@ import { BotGatewayService } from "../services/bot-gateway-service.ts"
 import { callObject } from "../worker/objects/calls.ts"
 import { ActiveIntegrationsCall, IntegrationAccessTokenCall } from "../worker/objects/org/integrations.ts"
 import { BotInstallRegionCall } from "../worker/objects/org/bot-install-grants.ts"
+import { VisibleChannelsCall } from "../worker/objects/org/channel-evidence.ts"
 import { createSseHeartbeatStream } from "./bot-commands.sse.ts"
+import { requireMember } from "./integration-resources.http.ts"
 import { orInternalServerError } from "../lib/infra-errors"
 
 const toIso = (value: Date | null) => (value === null ? null : value.toISOString())
@@ -198,6 +200,20 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				const currentUser = yield* CurrentUser.Context
 				const { orgId, botId, commandName } = params
 				const { channelId, arguments: args } = payload
+
+				yield* requireMember(orgId)
+				// A command runs in a channel its caller reads.
+				const readable = yield* callObject(VisibleChannelsCall, orgTarget(orgId), {
+					organizationId: orgId,
+					userId: currentUser.id,
+					channelIds: [channelId],
+				})
+				if (readable.length === 0) {
+					return yield* new UnauthorizedError({
+						message: "You can't run commands in this channel",
+						detail: `channelId=${channelId}`,
+					})
+				}
 
 				const botRepo = yield* BotRepo
 				const commandRepo = yield* BotCommandRepo

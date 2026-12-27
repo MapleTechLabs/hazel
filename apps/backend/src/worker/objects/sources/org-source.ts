@@ -15,6 +15,8 @@ import {
 	type UserId,
 } from "@hazel/schema"
 import { Effect } from "effect"
+import { toClientConnection, toClientLink } from "../../../services/chat-sync/chat-sync-settings"
+import { BLANK_BOT_SETTINGS } from "../directory-wire"
 import type { SyncPrincipal } from "../principal"
 import { type SyncTableSpec, syncTable } from "./rows"
 
@@ -235,7 +237,10 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 	// Projections: users and presence of members and participants, the installed bots.
 	toMembersAndPeers(schema.usersTable, "id", true),
 	toMembersAndPeers(schema.userPresenceStatusTable, "userId", false),
-	toMembers(schema.botsTable, true),
+	(affected) => ({
+		...toMembers(schema.botsTable, true)(affected),
+		toClient: (bot) => ({ ...bot, ...BLANK_BOT_SETTINGS, apiTokenHash: "" }),
+	}),
 	toMembers(schema.botCommandsTable, false),
 	byChannel(schema.channelsTable, "id"),
 	byChannel(schema.channelMembersTable, "channelId"),
@@ -266,8 +271,14 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 		dependsOn: MEMBERSHIP,
 		affectedPrincipals: affected,
 	}),
-	byMembership(schema.chatSyncConnectionsTable, "organizationId"),
-	byChannel(schema.chatSyncChannelLinksTable, "hazelChannelId"),
+	(affected) => ({
+		...byMembership(schema.chatSyncConnectionsTable, "organizationId")(affected),
+		toClient: toClientConnection,
+	}),
+	(affected) => ({
+		...byChannel(schema.chatSyncChannelLinksTable, "hazelChannelId")(affected),
+		toClient: toClientLink,
+	}),
 	// A linked channel's customer: the org's members who see the channel, never a Connect guest.
 	byChannel(schema.channelCustomersTable, "channelId", false, ["channelId"]),
 	// Who writes in linked channels (customer, team): the org's members, never a Connect guest.
@@ -294,7 +305,10 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 	byConversation(schema.connectParticipantsTable, "conversationId"),
 ]
 
-/** Member of the org or a Connect guest; `not_found` before the org exists here. */
+/**
+ * Member of the org or a Connect guest; `not_found` before the org exists here. A guest is another
+ * org's participant: this org's own participants come in as members or not at all.
+ */
 const authorize = (principal: SyncPrincipal) =>
 	Effect.gen(function* () {
 		const db = yield* Database.Database
@@ -308,7 +322,16 @@ const authorize = (principal: SyncPrincipal) =>
 		const guest = yield* db.first(
 			SQLite.from(schema.connectParticipantsTable)
 				.select("id")
-				.where(($) => [$.userId.eq(principal.userId), $.deletedAt.isNull()])
+				.where(($) => [
+					$.userId.eq(principal.userId),
+					$.deletedAt.isNull(),
+					SQLite.not(
+						SQLite.inSubquery(
+							$.homeOrganizationId,
+							SQLite.from(schema.organizationsTable).select("id"),
+						),
+					),
+				])
 				.limit(1),
 		)
 		if (guest._tag === "Some") return true as const

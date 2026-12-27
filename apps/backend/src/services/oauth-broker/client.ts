@@ -33,6 +33,7 @@ export const brokerAuthorizationUrl = Effect.fn("OAuthBrokerClient.authorization
 		readonly userId: UserId
 		readonly level: "organization" | "user"
 		readonly returnTo: string
+		readonly flow: string
 	},
 ) {
 	const signed = yield* signCustomerState(client.privateKey.sig as JsonWebKey, {

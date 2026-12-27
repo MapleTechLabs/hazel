@@ -16,6 +16,7 @@ export class ChannelRepo extends Context.Service<ChannelRepo>()("ChannelRepo", {
 		)
 		const db = yield* Database.Database
 
+		/** A public or private channel; a thread's or a direct message's name is not looked up. */
 		const findByOrgAndName = (organizationId: OrganizationId, name: string) =>
 			db.first(
 				SQLite.from(schema.channelsTable)
@@ -23,6 +24,7 @@ export class ChannelRepo extends Context.Service<ChannelRepo>()("ChannelRepo", {
 					.where(($) => [
 						$.organizationId.eq(organizationId),
 						$.name.eq(name),
+						$.type.in_("public", "private"),
 						$.deletedAt.isNull(),
 					])
 					.limit(1),

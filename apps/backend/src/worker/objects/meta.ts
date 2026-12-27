@@ -6,6 +6,8 @@
  *   upgrade an `x-hazel-object-id` header) and the first one stores it. The alarm reads it back.
  * - `ChannelObject`: `organizationId`, `conversationId` and `mountChannelIds` (a Connect host
  *   channel's guest mounts) from the last `setViewers`.
+ * - `OrgObject`: `connectMountSettling:<channel>`, when a Connect mount was made whose host has not
+ *   answered yet (`./org/connect.ts`).
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { ChannelId } from "@hazel/schema"

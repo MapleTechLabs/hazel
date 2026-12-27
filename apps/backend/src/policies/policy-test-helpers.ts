@@ -75,7 +75,7 @@ const emptyChannelRepoLayer = Layer.succeed(
 	}),
 )
 
-const emptyChannelMemberRepoLayer = Layer.succeed(
+export const emptyChannelMemberRepoLayer = Layer.succeed(
 	ChannelMemberRepo,
 	serviceShape<typeof ChannelMemberRepo>({
 		findByChannelAndUser: (_channelId: ChannelId, _userId: UserId) => Effect.succeedNone,

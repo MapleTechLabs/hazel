@@ -22,7 +22,7 @@ import { callObject } from "../../worker/objects/calls"
 import { channelTarget, orgTarget } from "../../worker/objects/kinds"
 import { ConnectIntegrationCall, DisconnectIntegrationCall } from "../../worker/objects/org/integrations"
 import { ObjectStubs } from "../../worker/objects/protocol"
-import type { TestObject } from "../../worker/objects/testing"
+import { makeTestObjectsWith, type TestObject } from "../../worker/objects/testing"
 import { Directory } from "../directory"
 import {
 	claimReceipt,
@@ -33,7 +33,13 @@ import {
 } from "./chat-sync-channel"
 import type { ChatSyncInbound } from "./chat-sync-inbound"
 import { createDiscordGatewayDispatchHandlers } from "./providers/discord/gateway-dispatch"
-import { callRpc, makeChatSyncWorld, ok, rows, runScoped } from "./testing-world"
+import {
+	connectDiscordAccount,
+	discordRequests,
+	guildListFailures,
+	ownedGuild,
+} from "./providers/discord/testing-api"
+import { callRpc, makeChatSyncOrg, makeChatSyncWorld, ok, rows, runScoped } from "./testing-world"
 
 const uuid = () => crypto.randomUUID()
 const GUILD = "111111111111111111"
@@ -152,6 +158,113 @@ describe("chat sync on the objects", () => {
 			}),
 		))
 
+	it("a saved link keeps syncing and can be changed whatever servers the account manages", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const rpc = (tag: Parameters<typeof call>[2], payload: Readonly<Record<string, unknown>>) =>
+					call(
+						world.org,
+						world.orgId,
+						tag,
+						{ organizationId: world.orgId, ...payload },
+						world.owner,
+					)
+				const failureOf = (exit: Exit.Exit<unknown, unknown>) =>
+					Exit.isFailure(exit)
+						? Option.getOrUndefined(Cause.findErrorOption(exit.cause))
+						: undefined
+				// The organization's account is in another server only.
+				yield* connectDiscordAccount(world.objects, world.orgId, world.owner, [
+					ownedGuild("999999999999999991"),
+				])
+				discordRequests.length = 0
+
+				/** Sends one message each way: whether it came in, how often it went out, and what is undelivered. */
+				let sent = 0
+				const copies = Effect.gen(function* () {
+					const id = `4444444444444450${++sent + 10}`
+					yield* world.inbound(discordCreate(id, `from discord ${sent}`))
+					yield* ok(
+						yield* call(
+							world.channel,
+							world.channelId,
+							"message.create",
+							{
+								channelId: world.channelId,
+								content: `from hazel ${sent}`,
+								embeds: null,
+								replyToMessageId: null,
+								threadChannelId: null,
+								authorId: world.owner,
+								deletedAt: null,
+							},
+							world.owner,
+						),
+					)
+					return {
+						in: (yield* world.transcript).some((line) => line.endsWith(`from discord ${sent}`)),
+						out: world.objects.chatSyncCalls.filter(
+							(each) => each.content === `from hazel ${sent}`,
+						).length,
+						waiting: chatSyncOutbox(world.channel),
+					}
+				})
+				const change = (to: Readonly<Record<string, unknown>>) =>
+					Effect.flatMap(
+						rpc("chatSync.channelLink.update", { syncChannelLinkId: world.channelLinkId, ...to }),
+						ok,
+					)
+
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+				yield* change({ isActive: false })
+				expect(yield* copies).toEqual({ in: false, out: 0, waiting: 0 })
+				yield* change({ isActive: true })
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+				yield* change({ direction: "external_to_hazel" })
+				expect(yield* copies).toEqual({ in: true, out: 0, waiting: 0 })
+				yield* change({ direction: "hazel_to_external" })
+				expect(yield* copies).toEqual({ in: false, out: 1, waiting: 0 })
+				yield* change({ direction: "both" })
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+				// None of it asks Discord which servers the account manages.
+				expect(discordRequests).toEqual([])
+
+				// A migration is refused before it changes anything, answered or not.
+				const saved = () =>
+					[
+						"chat_sync_connections",
+						"chat_sync_channel_links",
+						"channels",
+						"channel_members",
+						"_outbox",
+					].map((table) => rows(world.org, `SELECT * FROM ${table} ORDER BY rowid`))
+				const before = saved()
+				const migrate = rpc("chatSync.migrate", {
+					syncConnectionId: world.syncConnectionId,
+					channels: [
+						{ externalChannelId: DISCORD_CHANNEL, externalChannelName: "linked" },
+						{ externalChannelId: "777777777777777712", externalChannelName: "new" },
+					],
+					history: "30d",
+				})
+				expect(failureOf(yield* migrate)).toMatchObject({ _tag: "ChatSyncWorkspaceNotManagedError" })
+				guildListFailures.push(503)
+				expect(failureOf(yield* migrate)).toMatchObject({ _tag: "ChatSyncProviderUnavailableError" })
+				expect(saved()).toEqual(before)
+				expect(yield* copies).toEqual({ in: true, out: 1, waiting: 0 })
+
+				yield* ok(
+					yield* rpc("chatSync.channelLink.delete", { syncChannelLinkId: world.channelLinkId }),
+				)
+				expect(yield* copies).toEqual({ in: false, out: 0, waiting: 0 })
+				yield* ok(
+					yield* rpc("chatSync.connection.delete", { syncConnectionId: world.syncConnectionId }),
+				)
+				expect(yield* world.index()).toEqual([])
+			}),
+		))
+
 	it("inbound create maps a new Discord user, is deduped, and is not echoed back", () =>
 		run(
 			Effect.gen(function* () {
@@ -199,6 +312,53 @@ describe("chat sync on the objects", () => {
 				).toHaveLength(1)
 			}),
 		))
+
+	it(
+		"imports a page of history within workerd's subrequest depth limit",
+		() =>
+			run(
+				Effect.gen(function* () {
+					const objects = yield* makeTestObjectsWith({ subrequestDepthLimit: 16 })
+					const world = yield* makeChatSyncOrg(objects, { provider: "discord", workspaceId: GUILD })
+					const start = Date.UTC(2026, 0, 1)
+					const past = Array.from({ length: 100 }, (_, index) => {
+						const message = discordCreate(
+							`61000000000000${String(index).padStart(4, "0")}`,
+							`old ${index}`,
+						)
+						return {
+							...message,
+							event: { ...message.event, sentAt: start + index * 60_000 },
+						} as ChatSyncInbound
+					})
+					objects.chatSyncHistory.set(DISCORD_CHANNEL, past)
+					yield* ok(yield* world.linkChannel(DISCORD_CHANNEL, 100))
+
+					// Each object's alarm until nothing is pending. The org delivers a page's messages to the
+					// channel while the channel delivers each one's search entry back to the org.
+					const pending = (object: TestObject) =>
+						rows<{ n: number }>(
+							object,
+							`SELECT count(*) AS n FROM _outbox WHERE status = 'pending'`,
+						)[0]!.n
+					for (let round = 0; round < 100; round++) {
+						if (pending(world.org) + pending(world.channel) === 0) break
+						yield* Effect.sleep("2 millis")
+						yield* Effect.all([world.org.alarm, world.channel.alarm], { concurrency: 2 })
+					}
+
+					expect(objects.depthRefused).toEqual([])
+					expect(pending(world.org) + pending(world.channel)).toBe(0)
+					expect(
+						rows<{ content: string }>(
+							world.channel,
+							`SELECT content FROM messages ORDER BY createdAt, id`,
+						).map((message) => message.content),
+					).toEqual(past.map((_, index) => `old ${index}`))
+				}),
+			),
+		30_000,
+	)
 
 	it(
 		"a new link imports the channel's history in pages, backdated and silent",

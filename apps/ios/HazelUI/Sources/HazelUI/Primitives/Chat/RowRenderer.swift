@@ -52,8 +52,9 @@ public enum RowRenderer {
         // `mt-2` on a group's first row, none on a grouped one.
         let top = row.grouped ? 0 : Token.space("2")
         let edge = pinned ? Token.space("1") : 0
-        let left = edge + (pinned ? Token.space("2") : root.style.paddingX ?? 0)
-        let right = root.style.paddingX ?? 0
+        // Each side its own: a pinned row starts further in, but ends where every other row does.
+        let left = edge + (root.style.paddingStart ?? 0)
+        let right = root.style.paddingEnd ?? 0
         let padY = root.style.paddingY ?? 0
         let boxIndex = b.items.count
         var y = top + padY

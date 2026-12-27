@@ -6,17 +6,23 @@
  */
 import { CurrentUser, InvalidChannelRequestError } from "@hazel/domain"
 import { ChannelNotFoundError, CreateThreadRequest } from "@hazel/domain/rpc"
-import type { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
+import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Context, Effect, Exit, Option, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
 import { requireMember } from "../../routes/integration-resources.http"
+import {
+	connectDiscordAccount,
+	ownedGuild,
+	stubDiscordApi,
+} from "../../services/chat-sync/providers/discord/testing-api"
 import { Directory } from "../../services/directory"
 import { directoryReceivers } from "./effects/directory-effects"
 import { CurrentEffectSender, type EffectSender } from "./effects/registry"
 import { channelTarget, orgTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
+import { messageIn } from "./thread-testing"
 
 const uuid = () => crypto.randomUUID()
 
@@ -130,8 +136,9 @@ describe("cross-org channel isolation", () => {
 
 				// B's own channel, then a thread under it named with A's channel id.
 				const own = (yield* ok(yield* createChannel(world.b))) as { data: { id: ChannelId } }
-				// The message lives in B's ChannelObject; createThread only names it.
-				const messageId = uuid() as MessageId
+				// On a real message of it, so the id is what the thread is refused for.
+				const holder = yield* world.objects.get(channelTarget(own.data.id))
+				const messageId = yield* messageIn(holder, own.data.id, world.b.owner)
 				const thread = yield* call(
 					world.b.object,
 					world.b.id,
@@ -265,6 +272,9 @@ describe("cross-org channel isolation", () => {
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
+				stubDiscordApi()
+				const guild = ownedGuild("111111111111111111")
+				yield* connectDiscordAccount(world.objects, world.b.id, world.b.owner, [guild])
 				const connection = (yield* ok(
 					yield* call(
 						world.b.object,
@@ -273,7 +283,7 @@ describe("cross-org channel isolation", () => {
 						{
 							organizationId: world.b.id,
 							provider: "discord",
-							externalWorkspaceId: "111111111111111111",
+							externalWorkspaceId: guild.id,
 							externalWorkspaceName: "Guild",
 						},
 						world.b.owner,

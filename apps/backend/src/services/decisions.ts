@@ -15,13 +15,13 @@ export const DECISION_MODEL = "typesafe/jev-1.14"
 /** Under the outbox's delivery timeout (10 s), so a slow answer is this error, not a bare timeout. */
 const REQUEST_TIMEOUT_MS = 8_000
 
+/** Says how the request failed by its status or kind; it carries neither the request nor the answer. */
 export class DecisionsError extends Schema.TaggedError<DecisionsError, { readonly brand: unique symbol }>()(
 	"DecisionsError",
 	{
 		message: Schema.String,
 		/** False for an answer that will not change on a retry (a refused key, a bad request). */
 		retryable: Schema.Boolean,
-		cause: Schema.optional(Schema.Unknown),
 	},
 ) {}
 
@@ -116,42 +116,36 @@ export class Decisions extends Context.Service<
 							),
 						)
 						.pipe(
-							Effect.catchTag("HttpClientError", (cause) =>
+							Effect.catchTag("HttpClientError", (error) =>
 								Effect.fail(
 									new DecisionsError({
-										message: "OpenRouter request failed",
+										message: `OpenRouter request failed (${error.reason._tag})`,
 										retryable: true,
-										cause,
 									}),
 								),
 							),
 						)
 					if (response.status < 200 || response.status >= 300) {
-						const body = yield* response.text.pipe(
-							Effect.catchTag("HttpClientError", () => Effect.succeed("")),
-						)
 						return yield* new DecisionsError({
-							message: `Decisions request failed (${response.status}): ${body.slice(0, 300)}`,
+							message: `Decisions request failed (${response.status}, ${DECISION_MODEL})`,
 							// Rate limits and provider errors pass; a refused key or request does not.
 							retryable: response.status === 429 || response.status >= 500,
 						})
 					}
 					const decoded = yield* HttpClientResponse.schemaBodyJson(Answers)(response).pipe(
 						Effect.catchTags({
-							HttpClientError: (cause) =>
+							HttpClientError: () =>
 								Effect.fail(
 									new DecisionsError({
 										message: "OpenRouter answer could not be read",
 										retryable: true,
-										cause,
 									}),
 								),
-							SchemaError: (cause) =>
+							SchemaError: () =>
 								Effect.fail(
 									new DecisionsError({
 										message: "Unexpected Decisions answer",
 										retryable: false,
-										cause,
 									}),
 								),
 						}),

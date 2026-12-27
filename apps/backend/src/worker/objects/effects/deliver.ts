@@ -8,6 +8,7 @@ import { Database } from "@hazel/db"
 import { OutboxDeliveryError, type OutboxRow, withInbox } from "@hazel/sync-do"
 import { Cause, Effect, Option, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
+import type { InstallationTurn } from "../org/installation-index"
 import type { ApnsClient } from "../../../services/apns"
 import type { BotGatewayTransport } from "../../../services/bot-gateway-transport"
 import type { Directory } from "../../../services/directory"
@@ -76,8 +77,11 @@ export const objectReceivers: Record<ObjectKind, Side<Database.Database | SqlCli
 	customers: side(CustomersEffects, customersReceivers),
 }
 
-// SqlClient: the sender's own outbox, for a directory step that passes work on (`push-ownership.ts`).
-const directorySide = side<Directory | CurrentEffectSender | SqlClient>(DirectoryEffects, directoryReceivers)
+// SqlClient: the sender's own outbox, for a directory step that passes work on (`push-ownership.ts`);
+// Database: its own rows, for one that decides by them, in its turn (`installation-index.ts`).
+const directorySide = side<
+	Directory | CurrentEffectSender | SqlClient | Database.Database | InstallationTurn
+>(DirectoryEffects, directoryReceivers)
 const botGatewaySide = side<Database.Database | BotGatewayTransport | Directory>(
 	BotGatewayEffects,
 	botGatewayReceivers,
@@ -168,21 +172,22 @@ const runLocal = <R>(sideOf: Side<R>, row: OutboxRow, sender: EffectSender) =>
 
 /**
  * Every object's outbox `deliver`, as the object `kind` whose stored id `currentId` returns: the
- * sender identity receivers check (`ApplyEffectRequest.sender`).
+ * sender identity receivers check (`ApplyEffectRequest.sender`). `currentDepth`: `../call-depth.ts`.
  */
 export const deliverOutboxRowFrom =
-	(kind: ObjectKind, currentId: () => string | undefined) => (row: OutboxRow) =>
+	(kind: ObjectKind, currentId: () => string | undefined, currentDepth: () => number) => (row: OutboxRow) =>
 		Effect.suspend(() => {
 			const id = currentId()
 			// Rows are only written after an entry point carried the id; retry if not yet known.
 			if (id === undefined) return Effect.fail(failure(`Sender ${kind} has no id yet`))
-			return deliverOutboxRow(row, { kind, id })
+			return deliverOutboxRow(row, { kind, id }, currentDepth)
 		})
 
 /** Deliver one outbox row as `sender`. */
 export const deliverOutboxRow = (
 	row: OutboxRow,
 	sender: EffectSender,
+	currentDepth: () => number,
 ): Effect.Effect<
 	void,
 	OutboxDeliveryError,
@@ -198,6 +203,7 @@ export const deliverOutboxRow = (
 	| HtmlRenders
 	| LiveKitRooms
 	| ApnsClient
+	| InstallationTurn
 > =>
 	Effect.gen(function* () {
 		const target = parseEffectTarget(row.target)
@@ -221,6 +227,7 @@ export const deliverOutboxRow = (
 				payload: row.payload,
 				key: row.id,
 				sender,
+				depth: currentDepth() + 1,
 			})
 			.pipe(Effect.mapError((cause) => failure(`${row.target} unreachable: ${String(cause)}`)))
 		if (result._tag === "Rejected") return yield* failure(result.message, result.retryable)

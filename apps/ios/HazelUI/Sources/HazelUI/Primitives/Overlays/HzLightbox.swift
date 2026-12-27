@@ -166,8 +166,8 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     private var chromeHidden = false
     /// Where the viewer is in its life. A close while opening stops the opening motion and flies
     /// back from where the photo got to; nothing changes the pages once it is closing.
-    private enum Phase { case opening, open, closing, closed }
-    private var phase: Phase = .opening
+    enum Phase { case opening, open, closing, closed }
+    private(set) var phase: Phase = .opening
     /// The opening motion's animators and flying copy, for a close that interrupts them.
     private var opening: [UIViewPropertyAnimator] = []
     private var openFlyer: UIImageView?

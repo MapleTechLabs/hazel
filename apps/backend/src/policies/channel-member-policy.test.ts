@@ -30,7 +30,7 @@ interface ChannelMemberEntry {
 
 interface ChannelEntry {
 	organizationId: OrganizationId
-	type: "public" | "private" | "thread"
+	type: "public" | "private" | "thread" | "single" | "direct"
 	parentChannelId?: ChannelId | null
 }
 
@@ -144,10 +144,14 @@ describe("ChannelMemberPolicy", () => {
 	describe("canCreate on a thread (Follow)", () => {
 		const THREAD_ID = "00000000-0000-4000-8000-000000000821" as ChannelId
 		const PARENT_ID = "00000000-0000-4000-8000-000000000822" as ChannelId
-		const follow = (parentType: "public" | "private", inParent: boolean) => {
+		const follow = (
+			parentType: Exclude<ChannelEntry["type"], "thread">,
+			inParent: boolean,
+			role: Role = "member",
+		) => {
 			const actor = makeActor()
 			const layer = makePolicyLayer({
-				members: { [`${TEST_ORG_ID}:${actor.id}`]: "member" },
+				members: { [`${TEST_ORG_ID}:${actor.id}`]: role },
 				channels: {
 					[THREAD_ID]: { organizationId: TEST_ORG_ID, type: "thread", parentChannelId: PARENT_ID },
 					[PARENT_ID]: { organizationId: TEST_ORG_ID, type: parentType },
@@ -169,6 +173,18 @@ describe("ChannelMemberPolicy", () => {
 
 		it("allows a member of a private parent", async () => {
 			expect(Result.isSuccess(await follow("private", true))).toBe(true)
+		})
+
+		it("allows an admin outside a private parent", async () => {
+			expect(Result.isSuccess(await follow("private", false, "admin"))).toBe(true)
+		})
+
+		it.each(["single", "direct"] as const)("goes by who is in a %s parent, admins too", async (type) => {
+			for (const role of ["member", "admin", "owner"] as const) {
+				expect(Result.isSuccess(await follow(type, true, role))).toBe(true)
+				const outside = await follow(type, false, role)
+				expect(Result.isFailure(outside) && UnauthorizedError.is(outside.failure)).toBe(true)
+			}
 		})
 
 		it("denies someone outside a private parent", async () => {

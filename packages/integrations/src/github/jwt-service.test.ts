@@ -1,7 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { ConfigProvider, Effect, Exit, Layer } from "effect"
 import { generateKeyPairSync, verify } from "node:crypto"
+import { afterEach, vi } from "vitest"
 import { GitHubAppJWTService, generateAppJWT } from "./jwt-service"
+
+afterEach(() => void vi.unstubAllGlobals())
 
 const withEnv = (env: Record<string, string>) =>
 	GitHubAppJWTService.layer.pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))))
@@ -36,6 +39,27 @@ describe("GitHubAppJWTService", () => {
 			),
 		),
 	)
+
+	it.effect("names the sender of its requests, which GitHub requires", () => {
+		const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 })
+		const pem = privateKey.export({ type: "pkcs1", format: "pem" }).toString()
+		const at = "2026-01-01T00:00:00Z"
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) =>
+			new Request(input, init).headers.get("user-agent")
+				? Response.json({ token: "token", expires_at: at, created_at: at, updated_at: at })
+				: Response.json({ message: "Request forbidden" }, { status: 403 }),
+		)
+		return Effect.gen(function* () {
+			const service = yield* GitHubAppJWTService
+			const date = new Date(at)
+			expect(yield* service.getInstallation("1")).toEqual({ createdAt: date, updatedAt: date })
+			expect(yield* service.getInstallationToken("1")).toEqual({ token: "token", expiresAt: date })
+		}).pipe(
+			Effect.provide(
+				withEnv({ GITHUB_APP_ID: "1", GITHUB_APP_SLUG: "hazel", GITHUB_APP_PRIVATE_KEY: btoa(pem) }),
+			),
+		)
+	})
 
 	it.effect("dies on a partial GitHub App config", () =>
 		Effect.gen(function* () {

@@ -23,3 +23,4 @@ export * from "./embed-builder.ts"
 // These are re-exported but will cause build errors if used in browser context
 export * from "./jwt-service.ts"
 export * from "./payloads.ts"
+export * from "./user-agent.ts"

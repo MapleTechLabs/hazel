@@ -24,6 +24,7 @@ import {
 	DeleteConnectionFailure,
 	EmailInbox,
 	EmailInboxFailure,
+	NOT_PERMITTED,
 	emailFailureCopy,
 	formatSyncedAt,
 	HazelChannel,
@@ -33,6 +34,7 @@ import {
 	PROVIDER_ORDER,
 	PROVIDERS,
 	ResourceFailure,
+	providerFailureCopy,
 	resourceFailureCopy,
 	STATUS,
 	supportAddressError,
@@ -524,19 +526,17 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 		FailedCreateConnection: ($, { reason }) => {
 			const add = $.model.add
 			if (add === null) return $.model
-			const { name, copy } = PROVIDERS[add.provider]
+			const { copy } = PROVIDERS[add.provider]
 			return $.evolve({ add: () => ({ ...add, submitting: false }) }).run(
 				showToast(
 					errorToast(
 						toFailureMessage(reason, {
+							...providerFailureCopy(add.provider),
 							AlreadyExists: {
 								title: "Connection already exists",
 								description: copy.alreadyConnected,
 							},
-							NotConnected: {
-								title: `${name} not connected`,
-								description: copy.createNotConnected,
-							},
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -570,6 +570,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 								title: "Connection not found",
 								description: "This connection may have already been deleted.",
 							},
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),
@@ -682,6 +683,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 								title: "Inbox not found",
 								description: "This inbox may have already been removed.",
 							},
+							NotPermitted: NOT_PERMITTED,
 						}),
 					),
 				),

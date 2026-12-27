@@ -1,5 +1,5 @@
 import { OrganizationMemberRepo } from "@hazel/backend-core"
-import { ErrorUtils, policy } from "@hazel/domain"
+import { ErrorUtils, policy, UnauthorizedError } from "@hazel/domain"
 import type { OrganizationMember } from "@hazel/domain/models"
 import type { OrganizationId, OrganizationMemberId } from "@hazel/schema"
 import { Context, Effect, Layer, Option } from "effect"
@@ -16,36 +16,32 @@ export class OrganizationMemberPolicy extends Context.Service<OrganizationMember
 
 			const organizationMemberRepo = yield* OrganizationMemberRepo
 
-			const canCreate = (organizationId: OrganizationId) =>
+			/** An organization keeps an owner: its last one may neither leave nor take another role. */
+			const requireOtherOwner = Effect.fn(`${policyEntity}.requireOtherOwner`)(function* (
+				member: Pick<OrganizationMember.Type, "organizationId" | "userId">,
+			) {
+				if (yield* organizationMemberRepo.hasOtherOwner(member.organizationId, member.userId)) return
+				return yield* new UnauthorizedError({
+					message: "Make someone else an owner first",
+					detail: "An organization needs an owner",
+				})
+			})
+
+			/**
+			 * Nobody: a membership begins by accepting an invitation, by a public organization's join
+			 * link or by creating the organization, and each of those checks its own conditions.
+			 */
+			const canCreate = (_organizationId: OrganizationId) =>
 				ErrorUtils.refailUnauthorized(
 					policyEntity,
 					"create",
-				)(
-					policy(
-						policyEntity,
-						"create",
-						Effect.fn(`${policyEntity}.create`)(function* (actor) {
-							// Check if user is already a member
-							const currentMember = yield* organizationMemberRepo.findByOrgAndUser(
-								organizationId,
-								actor.id,
-							)
-
-							// If already a member, can't create another membership
-							if (Option.isSome(currentMember)) {
-								return yield* Effect.succeed(false)
-							}
-
-							// Allow users to join organizations
-							return yield* Effect.succeed(true)
-						}),
-					),
-				)
+				)(policy(policyEntity, "create", () => Effect.succeed(false)))
 
 			/**
 			 * A member may edit their own membership, admins and owners anyone's. A `role` change is
 			 * only for admins and owners: owners may set any role; admins may neither grant `owner`
-			 * nor change an owner's role. Pass the requested `role` (or none for other fields).
+			 * nor change an owner's role, and the last owner keeps theirs. Pass the requested `role`
+			 * (or none for other fields).
 			 */
 			const canUpdate = (
 				id: OrganizationMemberId,
@@ -70,7 +66,10 @@ export class OrganizationMemberPolicy extends Context.Service<OrganizationMember
 
 								const role = change?.role
 								if (role !== undefined && role !== member.role) {
-									if (isOwner) return true
+									if (isOwner) {
+										if (member.role === "owner") yield* requireOtherOwner(member)
+										return true
+									}
 									if (isAdmin) return role !== "owner" && member.role !== "owner"
 									// Members (and outsiders) may not change roles, their own included.
 									return false
@@ -83,6 +82,10 @@ export class OrganizationMemberPolicy extends Context.Service<OrganizationMember
 					),
 				)
 
+			/**
+			 * A member may leave, owners may remove anyone and admins anyone but an owner. The last
+			 * owner stays.
+			 */
 			const canDelete = (id: OrganizationMemberId) =>
 				ErrorUtils.refailUnauthorized(
 					policyEntity,
@@ -93,22 +96,17 @@ export class OrganizationMemberPolicy extends Context.Service<OrganizationMember
 							policyEntity,
 							"delete",
 							Effect.fn(`${policyEntity}.delete`)(function* (actor) {
-								// Self-removal always allowed
-								if (actor.id === member.userId) {
-									return yield* Effect.succeed(true)
-								}
-
-								// Admins can remove members
 								const currentMember = yield* organizationMemberRepo.findByOrgAndUser(
 									member.organizationId,
 									actor.id,
 								)
-
-								if (Option.isNone(currentMember)) {
-									return yield* Effect.succeed(false)
-								}
-
-								return yield* Effect.succeed(currentMember.value.role === "admin")
+								const actorRole = Option.map(currentMember, (row) => row.role)
+								const allowed =
+									actor.id === member.userId ||
+									Option.contains(actorRole, "owner") ||
+									(Option.contains(actorRole, "admin") && member.role !== "owner")
+								if (allowed && member.role === "owner") yield* requireOtherOwner(member)
+								return allowed
 							}),
 						),
 					),

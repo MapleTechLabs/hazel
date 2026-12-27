@@ -20,8 +20,9 @@ import { ObjectStubs } from "../../worker/objects/protocol"
 import { makeTestObjects, type TestObject, type TestObjects } from "../../worker/objects/testing"
 import { type ChatSyncInbound, routeChatSyncInbound } from "./chat-sync-inbound"
 import type { ChatSyncProviderId } from "./provider"
+import { connectDiscordAccount, ownedGuild, stubDiscordApi } from "./providers/discord/testing-api"
 
-const userOf = (id: string) =>
+export const userOf = (id: string) =>
 	new CurrentUser.Schema({
 		id: id as UserId,
 		role: "member",
@@ -85,10 +86,15 @@ export const makeChatSyncOrg = (objects: TestObjects, options: ChatSyncOrgOption
 		db.prepare(
 			`INSERT INTO organization_members (organizationId, userId, role) VALUES (?, ?, 'owner')`,
 		).run(orgId, owner)
-		db.prepare(
-			`INSERT INTO integration_connections (provider, organizationId, level, status, connectedBy, externalAccountId)
-			 VALUES (?, ?, 'organization', 'active', ?, ?)`,
-		).run(options.provider, orgId, owner, options.installedIn ?? null)
+		if (options.provider === "discord") {
+			stubDiscordApi()
+			yield* connectDiscordAccount(objects, orgId, owner, [ownedGuild(options.workspaceId)])
+		} else {
+			db.prepare(
+				`INSERT INTO integration_connections (provider, organizationId, level, status, connectedBy, externalAccountId)
+				 VALUES (?, ?, 'organization', 'active', ?, ?)`,
+			).run(options.provider, orgId, owner, options.installedIn ?? null)
+		}
 
 		const created = (yield* ok(
 			yield* callRpc(
