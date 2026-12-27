@@ -185,7 +185,7 @@ jobs:
                   if-no-files-found: ignore
 
             # Also when the job is cancelled (a timeout): the failed snapshots are what a re-record needs.
-            - name: Upload failed snapshots and the log
+            - name: Upload failed snapshots, the log and the result bundle
               if: always()
               uses: actions/upload-artifact@v4
               with:
@@ -194,4 +194,5 @@ jobs:
                       apps/ios/HazelUI/.build/snapshot-failures
                       apps/ios/HazelUI/.build/captures
                       apps/ios/HazelUI/.build/test-hazelui.log
+                      apps/ios/HazelUI/.build/test-hazelui.xcresult
                   if-no-files-found: ignore

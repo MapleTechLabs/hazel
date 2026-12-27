@@ -12,6 +12,7 @@ import type { AudioProcessorOptions } from "livekit-client"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import plainUrl from "@sapphi-red/web-noise-suppressor/rnnoise.wasm?url"
 import simdUrl from "@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url"
+import { audioAtFullSpeed } from "./audio-clock.testing"
 import { FRAME_SIZE, MODEL_DELAY, MODEL_RATE } from "./denoise"
 import { meterGraph } from "./devices"
 import { levelOf } from "./gate"
@@ -22,26 +23,6 @@ import { startRnnoise } from "./rnnoise"
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/**
- * Waits until `audio`'s clock keeps up with the page's. A machine's first context can say it is
- * running seconds before its device takes sound at full speed (CI's Macs), and what is measured
- * until then is silence, or a model that runs at a fraction of its rate.
- */
-const audioAtFullSpeed = async (audio: AudioContext, within = 20_000) => {
-	const from = performance.now()
-	let steady = 0
-	while (steady < 3) {
-		const page = performance.now()
-		if (page - from > within)
-			throw new Error(`the audio clock is at ${audio.currentTime.toFixed(2)} s after ${within} ms`)
-		const sound = audio.currentTime
-		await wait(200)
-		const speed = ((audio.currentTime - sound) * 1000) / (performance.now() - page)
-		steady = speed > 0.9 ? steady + 1 : 0
-	}
-	console.log(`[hazel-denoise] audio at full speed after ${Math.round(performance.now() - from)} ms`)
-}
 
 let context: AudioContext
 const cleanups: Array<() => Promise<void> | void> = []
