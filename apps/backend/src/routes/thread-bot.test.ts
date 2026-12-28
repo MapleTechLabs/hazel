@@ -255,11 +255,19 @@ for (const [name, { make, member }] of Object.entries(rooms))
 						yield* world.write(roomId, world.owner, "a question"),
 					)
 					for (const channelId of [roomId, threadId]) {
-						for (let index = 1; index <= 22; index++) {
-							// Apart in time, which is what they are ordered by.
-							yield* Effect.sleep("2 millis")
-							yield* world.write(channelId, world.owner, `message ${index}`)
-						}
+						const object = yield* world.objectOf(channelId)
+						const start = Date.now()
+						// Stored rather than sent: this is about reading them. Apart in time, their order.
+						for (let index = 1; index <= 22; index++)
+							rows(
+								object,
+								`INSERT INTO messages (id, channelId, authorId, content, createdAt) VALUES (?, ?, ?, ?, ?)`,
+								uuid(),
+								channelId,
+								world.owner,
+								`message ${index}`,
+								new Date(start + index).toISOString().replace("T", " ").slice(0, 23),
+							)
 						const page = yield* world.http.json(yield* world.latest(channelId))
 						expect(page.data.map((message: { content: string }) => message.content)).toEqual(
 							Array.from({ length: 20 }, (_, index) => `message ${22 - index}`),
