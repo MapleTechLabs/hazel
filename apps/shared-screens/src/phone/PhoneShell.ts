@@ -660,7 +660,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 							.key(`${href}:frame`)
 							.title(frame)
 							.surface("page")
-							.annotate(Tessera.Presentation, "adaptive")
 							.annotate(Apple.NavigationTitle, "inline")
 							.children(kept)
 			}
@@ -673,7 +672,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				const root = gateRoute ?? AppRoute.SelectOrganization()
 				const page = callOf(root)
 				const navigation = h.navigation
-					.annotate(Tessera.Presentation, "adaptive")
 					.key(`gate:${root._tag}`)
 					.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 					.children(
@@ -739,9 +737,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 					.loading(toast.intent === "loading")
 					.on("dismiss", PhoneShellMessage.DismissedToast({ id })),
 			)
-			const bar = h.tabBar
-				.annotate(Tessera.Presentation, "adaptive")
-				.tabs(TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })))
+			const bar = h.tabBar.tabs(
+				TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })),
+			)
 			// A DM ringing: a card over the screens, where the system does not ring for the app (CallKit).
 			const ring =
 				me === null
@@ -763,7 +761,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				.children(
 					ring,
 					h.navigation
-						.annotate(Tessera.Presentation, "adaptive")
 						.key(model.tab)
 						.pushedTabBar("hidden")
 						.rootToolbar(account)

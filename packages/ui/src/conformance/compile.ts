@@ -3,7 +3,7 @@
  * Swift's `ConformanceFixtures.compile` mirrors this line for line; `conformance.test.ts` checks it
  * against what the native host really sends for the same tree.
  */
-import { type Batch, type Json, type Op, WIRE_VERSION } from "../native/wire.ts"
+import { type Batch, type Json, type Op, WIRE_VERSION } from "@mapletechlabs/tessera/native/wire"
 import type { FixtureChild, FixtureNode } from "./schema.ts"
 
 export const compile = (root: FixtureNode): Batch => {

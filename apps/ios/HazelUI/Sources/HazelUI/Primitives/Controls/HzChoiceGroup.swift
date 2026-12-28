@@ -86,55 +86,36 @@ private struct ChoiceOptions: View {
     var body: some View {
         let container = HazelControlStyles.choiceGroup.style(
             part: "options", options: options, flags: flags, states: states, sizeClass: sizeClass)
-        // The system segmented control holds text only, and cannot disable one segment.
-        if node.presentation.mode == .system, style == "segmented", !multiple,
-           choices.allSatisfy({ $0.disabled != true && $0.icon == nil && $0.image == nil }) {
-            segmented
-        } else {
-            switch style {
-            case "segmented":
-                HStack(spacing: container.gap ?? 0) { ForEach(choices, id: \.value) { option($0) } }
-                    .padding(.horizontal, container.paddingX ?? 0)
-                    .padding(.vertical, container.paddingY ?? 0)
-                    .background(container.shape.fill(container.background?.color ?? .clear))
-            case "chips", "swatches":
-                HzFlow(spacing: container.gap ?? 0, lineSpacing: container.rowGap ?? 0) {
-                    ForEach(choices, id: \.value) { option($0) }
-                }
-            case "cards" where columns > 1 && sizeClass == .regular:
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: container.gap ?? 0, alignment: .top), count: columns),
-                    spacing: container.rowGap ?? 0
-                ) {
-                    ForEach(choices, id: \.value) { option($0).frame(maxHeight: .infinity, alignment: .top) }
-                }
-            case "cards" where columns == 1:
-                // One joined, ringed column: inner edges square, each card over the one before by a hairline.
-                VStack(spacing: -1) {
-                    ForEach(Array(choices.enumerated()), id: \.element.value) { index, choice in
-                        option(choice, joined: (index == 0, index == choices.count - 1))
-                            .zIndex(selected.contains(choice.value) ? 1 : 0)
-                    }
-                }
-            default:
-                VStack(alignment: .leading, spacing: container.rowGap ?? 0) {
-                    ForEach(choices, id: \.value) { option($0) }
+        switch style {
+        case "segmented":
+            HStack(spacing: container.gap ?? 0) { ForEach(choices, id: \.value) { option($0) } }
+                .padding(.horizontal, container.paddingX ?? 0)
+                .padding(.vertical, container.paddingY ?? 0)
+                .background(container.shape.fill(container.background?.color ?? .clear))
+        case "chips", "swatches":
+            HzFlow(spacing: container.gap ?? 0, lineSpacing: container.rowGap ?? 0) {
+                ForEach(choices, id: \.value) { option($0) }
+            }
+        case "cards" where columns > 1 && sizeClass == .regular:
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: container.gap ?? 0, alignment: .top), count: columns),
+                spacing: container.rowGap ?? 0
+            ) {
+                ForEach(choices, id: \.value) { option($0).frame(maxHeight: .infinity, alignment: .top) }
+            }
+        case "cards" where columns == 1:
+            // One joined, ringed column: inner edges square, each card over the one before by a hairline.
+            VStack(spacing: -1) {
+                ForEach(Array(choices.enumerated()), id: \.element.value) { index, choice in
+                    option(choice, joined: (index == 0, index == choices.count - 1))
+                        .zIndex(selected.contains(choice.value) ? 1 : 0)
                 }
             }
-        }
-    }
-
-    /// A single choice as `UISegmentedControl`, in the recipe's track colour.
-    private var segmented: some View {
-        let binding = Binding(get: { selected.first ?? "" }, set: { choose($0) })
-        return Picker(node.string("label") ?? "", selection: binding) {
-            ForEach(choices, id: \.value) { choice in
-                Text(choice.badge.map { "\(choice.label) \(HzSlider.format($0))" } ?? choice.label).tag(choice.value)
+        default:
+            VStack(alignment: .leading, spacing: container.rowGap ?? 0) {
+                ForEach(choices, id: \.value) { option($0) }
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .disabled(disabled)
     }
 
     private func option(_ choice: HzChoiceGroup.Choice, joined: (first: Bool, last: Bool)? = nil) -> some View {

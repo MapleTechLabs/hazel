@@ -38,7 +38,6 @@ export const viewTabs = <Msg, K extends string>(
 		tint: tab.look?.tint,
 	}))
 	const bar = h.tabBar
-		.annotate(Tessera.Presentation, "custom")
 		.appearance("page")
 		.tabs(tabs)
 		.selected(options.selected)

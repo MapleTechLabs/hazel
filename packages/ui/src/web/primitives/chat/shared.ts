@@ -9,10 +9,10 @@ import type { AttachmentLayout, IconName } from "../../../vocabulary/options.ts"
 import { ditherInitial } from "../../dither-seed.ts"
 import { fileIconSvg } from "../../file-icons.ts"
 import { svg } from "../../icons.ts"
-import { mark } from "../../motion.ts"
+import { mark } from "@mapletechlabs/tessera/web/motion"
 import { ditherLayer } from "../content/dither.ts"
 import { flag, part, type Plain, type Primitive } from "../define.ts"
-import { attachTip } from "@mapletechlabs/tessera/ui/web/primitives/overlays/tooltip"
+import { attachTip } from "../overlays/tooltip.ts"
 import { chatCss } from "./styles.ts"
 
 /** Raises `event` with `payload` if the view handles it; true when it did. */

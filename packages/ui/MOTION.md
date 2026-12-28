@@ -114,7 +114,7 @@ view holds its final pose until removal. Loops return to rest and resume when mo
 - **Press**: a button scales to 0.98 at once (no duration while it is pressed) and eases back on
   release (`fast`, `out`); the composer's send, a smaller target, to 0.96. Renderer CSS
   (`controls/styles.ts`, `controls/composer-styles.ts`); a disabled or loading button does not.
-- **Web**: a renderer marks the element with `data-motion="<trigger>"` (`src/web/motion.ts`); the CSS
+- **Web**: a renderer marks the element with `data-motion="<trigger>"` (Tessera's `web/motion`); the CSS
   plays it. An exit keeps the panel shown until its animation ends; a count change re-keys its number.
   The keyframes move `translate` and `scale`, never `transform`, so a renderer places an animated
   element with `transform` and the two compose: the action bar's centring, the composer's suggestions

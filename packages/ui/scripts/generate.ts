@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { hazelAppStyles, hazelAppThemes, hazelAppTokens, hazelStyles } from "../src/style/hazel.ts"
 import { DEFAULT_THEME_CUSTOMIZATION, themeOverrides } from "../src/theme.ts"
-import { generateCss, type GenerateCssOptions } from "./css.ts"
-import { generateSwift, type GenerateSwiftOptions } from "./swift.ts"
+import { generateCss, type GenerateCssOptions } from "@mapletechlabs/tessera/css"
+import { generateSwift, type GenerateSwiftOptions } from "@mapletechlabs/tessera/swift"
 import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
 
 /**

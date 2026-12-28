@@ -49,21 +49,16 @@ final class OverlayPresentationTests: XCTestCase {
         }
     }
 
-    func testSheetHintsOverrideCompactDetentsAndResetToLegacySizing() {
+    func testSheetHeightsFollowTheDetentAndTheSizeClass() {
         let node = Node(id: 1, tag: "ts:sheet")
         let sheet = HzSheet(tree: tree, node: node)
-        node.props = ["detent": "large", "annotations": [
-            "tessera.presentation": "system", "apple.dragIndicator": "hidden",
-            "apple.detents": ["medium", "future", "large"],
-        ]]
+        node.props = ["detent": "large"]
+        XCTAssertEqual(sheet.detents(.compact), [.large])
+        node.props = ["detent": "medium"]
         XCTAssertEqual(sheet.detents(.compact), [.medium, .large])
         XCTAssertEqual(sheet.detents(.regular), [.large])
-        XCTAssertEqual(node.presentation.dragIndicator, .hidden)
-        node.props["annotations"] = ["tessera.presentation": "system", "apple.detents": ["future"]]
+        node.props = ["fill": true]
         XCTAssertEqual(sheet.detents(.compact), [.large])
-        node.props["annotations"] = nil
-        XCTAssertEqual(sheet.detents(.compact), [.large])
-        XCTAssertNil(node.presentation.dragIndicator)
     }
 
     func testSheetPresents() async throws {

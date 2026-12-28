@@ -8,17 +8,14 @@ cross-platform-ui.md"). Spike: branch `t3/effect-ui-native-spike`, `apps/ios/eff
 
 ## Where to make changes
 
-The shared vocabulary, token definitions, recipes, CSS and Swift theme generators,
-TypeScript native host and reusable DOM renderers now live in
-[Tessera](https://github.com/MapleTechLabs/tessera). `@hazel/ui` keeps the public
-Hazel imports and composes the shared renderers with local components such as chat,
-the composer and branded views. Icons, product extensions and SwiftUI views stay in Hazel.
+The vocabulary, tokens, recipes, CSS and Swift theme generators, DOM renderers, icons and SwiftUI
+views are Hazel's, in `packages/ui` and `apps/ios/HazelUI`. What they stand on comes from
+[Tessera](https://github.com/MapleTechLabs/tessera): the primitives, the style engine, the hosts for the
+web and for native, the wire and the text field's edits.
 
-For a shared change, test it in Tessera first. Pin its new commit in
-`packages/ui/package.json` and the same commit in `apps/ios/HazelUI/Package.swift` (the wire version
-must match), update the Bun lockfile and `Package.resolved`, then run `bun run --cwd packages/ui ui:generate`
-and review both the CSS and Swift output. Run `ui:check`, `test` and `test:browser`
-in that package. The design notes below describe the original implementation.
+To take a new Tessera, pin its commit in `packages/ui/package.json`, run `bun install`, then
+`ui:generate`, `ui:check`, `test` and `test:browser` in that package. If `WIRE_VERSION` changed,
+`HazelUI/Wire/Wire.swift` has to follow. The design notes below describe the original implementation.
 
 ## Summary
 
@@ -400,7 +397,7 @@ A refused reset, or a fourth refusal within a minute, is not asked again. Debug 
 in a banner (`TreeDiagnostics`). Commands reach the
 host through `Renderer.Refs` and the vocabulary's `Host` service, as `OpenTui` does; the spike stubbed
 them; `Tessera.Host`'s commands return Effects that resolve on the reply. The protocol is versioned
-(`WIRE_VERSION`), and Swift refuses an unknown version. `src/native/wire.ts` is the single source;
+(`WIRE_VERSION`), and Swift refuses an unknown version. Tessera's `native/wire` is the single source;
 `HazelUI/Wire/Wire.swift` mirrors it by hand, and both decode the shared goldens to the same canonical
 text (C2).
 

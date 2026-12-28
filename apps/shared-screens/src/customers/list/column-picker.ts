@@ -25,7 +25,6 @@ const switchRow = <Msg>(
 	shown: boolean,
 ) =>
 	h.toggle
-		.annotate(Tessera.Presentation, "adaptive")
 		.label(COLUMN_NAME[column])
 		.checked(shown)
 		.on("change", ({ checked }) => options.onToggle(column, checked))

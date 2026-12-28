@@ -65,7 +65,6 @@ const note = (h: H, text: string) => h.text.key("note").role("caption").tone("mu
 
 const flag = (h: H, context: EditorContext, key: string, label: string) =>
 	h.toggle
-		.annotate(Tessera.Presentation, "adaptive")
 		.key(key)
 		.label(label)
 		.checked(isOn(context, key))

@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 // Lane A5: a redraw keeps focus on the control that caused it (`holdFocus`), and hover stays off touch.
-import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { createEngine, hazelAppStyles, hazelTokens, toHex } from "../../../../style/index.ts"
 import { create, type Primitive } from "../../../primitives.ts"

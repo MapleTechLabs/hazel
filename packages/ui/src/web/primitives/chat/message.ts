@@ -11,13 +11,13 @@ import type { CallSummary, MenuGroups, MessageRow } from "../../../vocabulary/co
 import type { IconName, MessageAction } from "../../../vocabulary/options.ts"
 import { hazelAppStyles } from "../../../style/hazel.ts"
 import { ditherInitial } from "../../dither-seed.ts"
-import { mark } from "../../motion.ts"
+import { mark } from "@mapletechlabs/tessera/web/motion"
 import { applyWebStyle } from "../../style.ts"
 import { ditherLayer } from "../content/dither.ts"
 import { ensureStyles as ensureContentStyles } from "../content/styles.ts"
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
 import { createMenuList } from "../overlays/menu-list.ts"
-import { attachTip } from "@mapletechlabs/tessera/ui/web/primitives/overlays/tooltip"
+import { attachTip } from "../overlays/tooltip.ts"
 import {
 	attachments,
 	badge,

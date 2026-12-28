@@ -23,7 +23,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
 8. Motion (2026-11-26): C3 gains a motion layer (`MOTION.md`): named durations and easings as tokens,
    per-trigger motion specs (enter, exit, counts, pop, loop), transition curves, and Reduce
    Motion as today's instant rule. Token codegen writes CSS and Swift `TesseraTheme` tokens (`HazelMotion` on iOS); renderers only
-   mark when (`src/web/motion.ts`).
+   mark when (Tessera's `web/motion`).
 9. Phase 4 contract wave (proposed 2026-11-27, awaiting the user): the patterns the remaining web
    pages need (`docs/hazel-ui-phase4.md`, "Pattern gaps"), written into `spec.ts`, `options.ts`,
    `content.ts` and `src/style/schema.ts` with declared recipes, stubs and `pending` fixtures. 19 new
@@ -72,7 +72,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | C0 scaffold   | `src/web/primitives/<group>/`, `HazelUI/Sources/HazelUI/{Wire,Tree,Runtime,Theme,Extensions,Primitives/<Group>}/`, `src/style/recipes/`, `src/custom/` |
 | C1 vocabulary | `src/vocabulary/spec.ts` (tags), `options.ts` (closed sets), `content.ts` (structured props), `Tessera.ts` (builders)                                  |
-| C2 wire       | `src/native/wire.ts`, mirrored by `HazelUI/.../Wire/Wire.swift`; goldens in `src/native/__goldens__/`                                                  |
+| C2 wire       | Tessera's `native/wire`, mirrored by `HazelUI/.../Wire/Wire.swift`; goldens in `src/native/__goldens__/`                                               |
 | C3 style      | `src/style/schema.ts`, `src/style/recipe.ts`, `scripts/generate.ts`                                                                                    |
 
 ## C0: where each lane writes

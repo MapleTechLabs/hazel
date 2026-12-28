@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import type { HeatmapDay } from "../../../../vocabulary/content.ts"
 import { create, type Primitive } from "../../../primitives.ts"
-import { scrollTo } from "../../list/scroll.ts"
+import { scrollTo } from "@mapletechlabs/tessera/web/scroll"
 import type { Plain } from "../../define.ts"
 import { calendarLayout, formatDayLong, stepDay, tooltipAnchor } from "./layout.ts"
 

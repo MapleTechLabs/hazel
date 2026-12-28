@@ -11,7 +11,7 @@ import {
 	obligations,
 } from "../native/host.ts"
 import { Tree } from "../native/tree.ts"
-import type { Batch } from "../native/wire.ts"
+import type { Batch } from "@mapletechlabs/tessera/native/wire"
 import { isTagKey, tagKeys, tags } from "../vocabulary/spec.ts"
 import { isImplemented } from "../web/primitives.ts"
 import { compile } from "./compile.ts"

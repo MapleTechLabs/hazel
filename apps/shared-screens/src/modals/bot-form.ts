@@ -97,7 +97,6 @@ export const botFormView = <Msg>(h: Tessera.H<Msg>, form: BotForm, on: BotFormMe
 	// HAZEL-GAP(po2-form-subheading): today "Advanced" is a 14px medium label over the row, no heading level.
 	h.text.strong().children("Advanced"),
 	h.toggle
-		.annotate(Tessera.Presentation, "adaptive")
 		.label("List in Marketplace")
 		.description("Allow other workspaces to discover and install this application")
 		.checked(form.isPublic)

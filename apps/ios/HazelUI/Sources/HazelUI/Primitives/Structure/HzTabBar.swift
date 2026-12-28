@@ -11,8 +11,7 @@ struct HzTabBar: View {
     let node: Node
 
     var body: some View {
-        let mode = node.presentation.mode
-        if mode == .custom || (mode == nil && node[prop: "appearance"]?.string == "page") {
+        if node[prop: "appearance"]?.string == "page" {
             PageTabs(tree: tree, node: node)
         } else {
             AppTabs(tree: tree, node: node)
