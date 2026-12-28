@@ -38,6 +38,9 @@ struct TextRevisions: Equatable {
         history = history.filter { $0.key >= r }
         if let base = history[r], text.utf16.starts(with: base.utf16), text.prefix(base.count).utf16.count == base.utf16.count {
             text = incoming.text + text.dropFirst(base.count)
+            // The Model can replace this same revision again before it sees our change. Only the suffix
+            // is local: never send an earlier replacement back as something the user typed.
+            history[r] = incoming.text
         }
         rev += 1
         edit = m

@@ -18,12 +18,13 @@ import {
 	PublicOrganizationInfo,
 	type WorkspaceSuggestion,
 } from "@hazel/domain/rpc"
-import { OrganizationId } from "@hazel/schema"
+import { OrganizationId, type UserId } from "@hazel/schema"
 import { Effect, Layer, Match, Option } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { currentObject } from "../../lib/current-object"
 import { OrganizationPolicy } from "../../policies/organization-policy"
 import { Directory } from "../../services/directory"
+import { peopleOnly } from "../../services/invitations"
 import { ContextDev, type ContextDevApi } from "../../worker/objects/customers/enrichment/client"
 import { forwardRpc } from "../../worker/objects/forward"
 import { orgTarget } from "../../worker/objects/kinds"
@@ -183,6 +184,17 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 			return currentUser
 		})
 
+		/** Joining by link is for people: an install makes a bot a member. After `projectUsers`. */
+		const requirePerson = Effect.fn("Organization.requirePerson")(function* (userId: UserId) {
+			const user = yield* db.first(
+				SQLite.from(schema.usersTable)
+					.select("userType")
+					.where(($) => [$.id.eq(userId)])
+					.limit(1),
+			)
+			if (Option.isSome(user) && user.value.userType === "machine") return yield* peopleOnly()
+		})
+
 		/** Update the org row (after `check`) and reproject `org_index`. */
 		const update = <E, R>(
 			id: OrganizationId,
@@ -311,7 +323,10 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 						}
 						return yield* forwardRpc<
 							OrganizationResponse,
-							OrganizationNotFoundError | PublicInviteDisabledError | AlreadyMemberError
+							| OrganizationNotFoundError
+							| PublicInviteDisabledError
+							| AlreadyMemberError
+							| UnauthorizedError
 						>(orgTarget(indexed.value.id), "organization.joinViaPublicInvite", { slug })
 					}
 
@@ -340,6 +355,7 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 							}
 
 							yield* join(org.id, "member")
+							yield* requirePerson(currentUser.id)
 							const general = yield* channelRepo.findByOrgAndName(org.id, "general")
 							if (Option.isSome(general)) {
 								yield* channelMemberRepo.insert({

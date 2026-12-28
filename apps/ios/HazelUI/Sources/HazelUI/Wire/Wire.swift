@@ -2,12 +2,12 @@ import CoreFoundation
 import Foundation
 import JavaScriptCore
 
-// The native wire, v2 (contract C2): a hand mirror of `packages/ui/src/native/wire.ts`, the single
+// The native wire, v3 (contract C2): a hand mirror of `packages/ui/src/native/wire.ts`, the single
 // source. `GoldenTests` decodes the shared goldens (`packages/ui/src/native/__goldens__`) to the same
 // canonical text as `wire.test.ts`, so a change on one side without the other fails a test.
 
 /// The wire version this build applies; any other `v` is refused.
-public let WIRE_VERSION = 2
+public let WIRE_VERSION = 3
 
 /// A node id the JS host assigns; 0 is the root.
 public typealias NodeId = Int
@@ -43,11 +43,14 @@ public enum Op: Sendable, Hashable {
     case events(id: NodeId, names: [String])
     case detach(id: NodeId)
     case command(request: Int, id: NodeId, name: CommandName, args: JSONValue)
+    /// Gives a style a number, once and before the first element with it. A `style` prop is that number,
+    /// or `{s, d}` with the values set while rendering in `d`.
+    case style(number: Int, declared: JSONValue)
 }
 
-/// One flush from the JS host: `{"v": 2, "seq": n, "ops": [[name, ...fields], ...]}`. A `reset`
-/// batch (`"reset": true`, the answer to `resync`) is the whole tree: it replaces Swift's, whatever
-/// its `seq`.
+/// One flush from the JS host: `{"v": 3, "seq": n, "ops": [[name, ...fields], ...]}`. A `reset`
+/// batch (`"reset": true`, the answer to `resync`) is the whole tree and every style: it replaces
+/// Swift's, whatever its `seq`.
 public struct Batch: Sendable, Hashable {
     public let seq: Int
     public let ops: [Op]
@@ -164,6 +167,11 @@ public enum WireDecoder {
             guard let command = CommandName(rawValue: try string(3)) else { throw WireError.malformed("command: field 3") }
             let args = fields.count > 4 ? value(fields[4]) : .null
             return .command(request: try int(1), id: try int(2), name: command, args: args)
+        case "style":
+            guard fields.count > 2, let declared = fields[2] as? [String: Any], let entries = declared["e"] as? [Any] else {
+                throw WireError.malformed("style: field 2")
+            }
+            return .style(number: try int(1), declared: .object(["e": value(entries)]))
         default:
             throw WireError.unknownOp(name)
         }
@@ -229,6 +237,7 @@ public enum WireText {
         case let .events(id, names): "events \(id) [\(names.joined(separator: ","))]"
         case let .detach(id): "detach \(id)"
         case let .command(request, id, name, args): "command \(request) \(id) \(name.rawValue) \(describe(args))"
+        case let .style(number, declared): "style \(number) \(describe(declared))"
         }
     }
 

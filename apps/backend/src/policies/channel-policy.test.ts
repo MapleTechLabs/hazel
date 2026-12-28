@@ -5,6 +5,7 @@ import type { ChannelId, OrganizationId } from "@hazel/schema"
 import { Effect, Result, Layer, Context } from "effect"
 import { ChannelPolicy } from "./channel-policy.ts"
 import {
+	emptyChannelMemberRepoLayer,
 	makeActor,
 	makeEntityNotFound,
 	makeOrgResolverLayer,
@@ -38,6 +39,7 @@ const makePolicyLayer = (
 ) =>
 	Layer.effect(ChannelPolicy, ChannelPolicy.make).pipe(
 		Layer.provide(makeChannelRepoLayer(channels)),
+		Layer.provide(emptyChannelMemberRepoLayer),
 		Layer.provide(makeOrgResolverLayer(members)),
 	)
 

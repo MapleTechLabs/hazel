@@ -1,5 +1,30 @@
 import { describe, expect, it } from "@effect/vitest"
-import { isGitHubPRUrl, parseGitHubPRUrl } from "./api-client"
+import { Effect } from "effect"
+import { afterEach, vi } from "vitest"
+import { GitHubApiClient, isGitHubPRUrl, parseGitHubPRUrl } from "./api-client"
+
+afterEach(() => void vi.unstubAllGlobals())
+
+describe("GitHub API client requests", () => {
+	it.effect("name their sender, which GitHub requires", () => {
+		const refused: Array<string> = []
+		vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init)
+			if (request.headers.get("user-agent")) return Response.json({ total_count: 0, repositories: [] })
+			refused.push(new URL(request.url).pathname)
+			return Response.json({ message: "Request forbidden" }, { status: 403 })
+		})
+		return Effect.gen(function* () {
+			const github = yield* GitHubApiClient
+			// Only the first of these answers is one the call can read.
+			expect(yield* github.fetchRepositories("token", 1, 30)).toMatchObject({ repositories: [] })
+			yield* Effect.exit(github.fetchPR("foo", "bar", 1, "token"))
+			yield* Effect.exit(github.fetchPRPublic("foo", "bar", 1))
+			yield* Effect.exit(github.getAccountInfo("token"))
+			expect(refused).toEqual([])
+		}).pipe(Effect.provide(GitHubApiClient.layer))
+	})
+})
 
 describe("GitHub API client URL parsing", () => {
 	describe("parseGitHubPRUrl", () => {

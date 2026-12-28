@@ -1,5 +1,7 @@
 import { ChannelMemberRepo, ChannelRepo, OrganizationMemberRepo } from "@hazel/backend-core"
 import { ErrorUtils, policy } from "@hazel/domain"
+import type { Channel } from "@hazel/domain/models"
+import { CurrentBotScopes } from "@hazel/domain/scopes"
 import type { ChannelId, ChannelMemberId } from "@hazel/schema"
 import { Context, Effect, Layer, Option } from "effect"
 import { isAdminOrOwner } from "../lib/policy-utils"
@@ -18,6 +20,15 @@ export class ChannelMemberPolicy extends Context.Service<ChannelMemberPolicy>()(
 			const channelRepo = yield* ChannelRepo
 			const organizationMemberRepo = yield* OrganizationMemberRepo
 
+			/** The channel people join: a thread (Follow) goes by its parent channel. */
+			const sourceOf = (channel: Pick<Channel.Type, "id" | "type" | "parentChannelId">) =>
+				channel.type === "thread" && channel.parentChannelId !== null
+					? Effect.map(
+							channelRepo.findById(channel.parentChannelId),
+							Option.getOrElse(() => channel),
+						)
+					: Effect.succeed(channel)
+
 			const canCreate = (channelId: ChannelId) =>
 				ErrorUtils.refailUnauthorized(
 					policyEntity,
@@ -33,33 +44,55 @@ export class ChannelMemberPolicy extends Context.Service<ChannelMemberPolicy>()(
 									actor.id,
 								)
 
-								if (Option.isSome(orgMember) && isAdminOrOwner(orgMember.value.role)) {
-									return yield* Effect.succeed(true)
-								}
+								if (Option.isNone(orgMember)) return false
+
+								const source = yield* sourceOf(channel)
 
 								// For public channels, any org member can join
-								if (channel.type === "public" && Option.isSome(orgMember)) {
-									return yield* Effect.succeed(true)
-								}
+								if (source.type === "public") return true
 
-								// A thread (Follow) is open to whoever is in its parent channel, or to any
-								// org member when the parent is public.
-								if (
-									channel.type === "thread" &&
-									channel.parentChannelId !== null &&
-									Option.isSome(orgMember)
-								) {
-									const parentId = channel.parentChannelId
-									const parent = yield* channelRepo.findById(parentId)
-									if (Option.isSome(parent) && parent.value.type === "public") return true
-									const inParent = yield* channelMemberRepo.findByChannelAndUser(
-										parentId,
-										actor.id,
-									)
-									return Option.isSome(inParent)
-								}
+								const isAdmin = isAdminOrOwner(orgMember.value.role)
+								const isBot = Option.isSome(
+									Option.flatten(yield* Effect.serviceOption(CurrentBotScopes)),
+								)
+								// Admins join private channels, but a bot is added by someone in it; a
+								// direct message is for the people in it.
+								if (isAdmin && !isBot && source.type !== "single" && source.type !== "direct")
+									return true
+								if (!isAdmin && channel.type !== "thread") return false
+								const inSource = yield* channelMemberRepo.findByChannelAndUser(
+									source.id,
+									actor.id,
+								)
+								return Option.isSome(inSource)
+							}),
+						),
+					),
+				)
 
-								return yield* Effect.succeed(false)
+			/** Adding a bot: to a public channel by any member, to any other by someone in it. */
+			const canAddBot = (channelId: ChannelId) =>
+				ErrorUtils.refailUnauthorized(
+					policyEntity,
+					"create",
+				)(
+					channelRepo.with(channelId, (channel) =>
+						policy(
+							policyEntity,
+							"create",
+							Effect.fn(`${policyEntity}.addBot`)(function* (actor) {
+								const orgMember = yield* organizationMemberRepo.findByOrgAndUser(
+									channel.organizationId,
+									actor.id,
+								)
+								if (Option.isNone(orgMember)) return false
+								const source = yield* sourceOf(channel)
+								if (source.type === "public") return true
+								const inSource = yield* channelMemberRepo.findByChannelAndUser(
+									source.id,
+									actor.id,
+								)
+								return Option.isSome(inSource)
 							}),
 						),
 					),
@@ -167,7 +200,7 @@ export class ChannelMemberPolicy extends Context.Service<ChannelMemberPolicy>()(
 					),
 				)
 
-			return { canCreate, canRead, canUpdate, canDelete } as const
+			return { canCreate, canAddBot, canRead, canUpdate, canDelete } as const
 		}),
 	},
 ) {

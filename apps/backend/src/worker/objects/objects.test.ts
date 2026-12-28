@@ -15,6 +15,7 @@ import { resolveTarget } from "../../rpc/routing"
 import { Directory } from "../../services/directory"
 import { channelTarget, orgTarget } from "./kinds"
 import { currentInvokePrincipal, encodeInvokePrincipal } from "./principal"
+import { installBot } from "./thread-testing"
 import { makeTestObjects, type TestObject } from "./testing"
 
 const uuid = () => crypto.randomUUID()
@@ -55,9 +56,9 @@ interface Seed {
 }
 
 /** An org with an owner and a member (rows written straight into its SQLite). */
-const seedOrg = (org: TestObject): Seed => {
+const seedOrg = (org: TestObject, orgId = uuid() as OrganizationId): Seed => {
 	const seed: Seed = {
-		orgId: uuid() as OrganizationId,
+		orgId,
 		owner: uuid() as UserId,
 		member: uuid() as UserId,
 		outsider: uuid() as UserId,
@@ -165,14 +166,13 @@ describe("objects", () => {
 		run(
 			Effect.gen(function* () {
 				const objects = yield* makeTestObjects
-				const org = yield* objects.get(orgTarget("o"))
-				const seed = seedOrg(org)
+				const orgId = uuid() as OrganizationId
+				const org = yield* objects.get(orgTarget(orgId))
+				const seed = seedOrg(org, orgId)
 				const { data } = yield* createChannel(org, seed, "public")
 				const channel = yield* objects.get(channelTarget(data.id))
 				// A bot installed in the org gets the channel's message events.
-				channel.storage.db
-					.prepare(`INSERT INTO channel_bots (botId, botUserId) VALUES (?, ?)`)
-					.run(uuid(), uuid())
+				installBot(org, seed.orgId, channel, seed.owner)
 
 				const ok = yield* call(
 					channel,

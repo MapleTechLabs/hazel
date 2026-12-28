@@ -22,6 +22,20 @@ test("customer revenue bounds preserve decimal input without accepting a numeric
 	expect(minorOf("Infinity", "USD")).toBeUndefined()
 })
 
+test("a comma that groups thousands is not read as a decimal separator", () => {
+	expect(minorOf("1,000", "USD")).toBe(100_000)
+	expect(minorOf("1,000,000", "USD")).toBe(100_000_000)
+	expect(minorOf("12,500.75", "USD")).toBe(1_250_075)
+	expect(minorOf("1,000", "JPY")).toBe(1000)
+	// Not a grouping: the comma is a decimal separator, or the text is not one number.
+	expect(minorOf("1,5", "EUR")).toBe(150)
+	expect(minorOf("1,00", "EUR")).toBe(100)
+	expect(minorOf("0,250", "EUR")).toBe(25)
+	expect(minorOf("1000,50", "EUR")).toBe(100_050)
+	expect(minorOf("1,00,000", "USD")).toBeUndefined()
+	expect(minorOf("1.000,50", "EUR")).toBeUndefined()
+})
+
 const ADA = Schema.decodeSync(UserId)("00000002-0000-4000-8000-000000000001")
 const GRACE = Schema.decodeSync(UserId)("00000002-0000-4000-8000-000000000002")
 const id = (n: number) =>

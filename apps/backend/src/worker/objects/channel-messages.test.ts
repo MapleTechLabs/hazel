@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
 import { channelTarget, orgTarget, userTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
+import { installBot } from "./thread-testing"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
 
 const uuid = () => crypto.randomUUID()
@@ -496,6 +497,12 @@ describe("ChannelObject messages", () => {
 				world.org.storage.db
 					.prepare(`UPDATE channels SET parentChannelId = ? WHERE id = ?`)
 					.run(parent.id, thread.id)
+				// The fixture's channels carry no access rows; a thread's followers must read its parent.
+				world.org.storage.db
+					.prepare(
+						`INSERT INTO channel_access (userId, channelId, organizationId) VALUES (?, ?, ?)`,
+					)
+					.run(world.alice, parent.id, world.orgId)
 				world.org.storage.db
 					.prepare(`UPDATE channel_members SET isMuted = 1 WHERE channelId = ? AND userId = ?`)
 					.run(parent.id, world.alice)
@@ -555,9 +562,7 @@ describe("ChannelObject messages", () => {
 			Effect.gen(function* () {
 				const world = yield* makeWorld
 				const channel = yield* world.channel("public")
-				channel.object.storage.db
-					.prepare(`INSERT INTO channel_bots (botId, botUserId) VALUES (?, ?)`)
-					.run(uuid(), uuid())
+				installBot(world.org, world.orgId, channel.object, world.author)
 				const sent = yield* send(world, channel, world.author, "draft")
 
 				const denied = yield* call(
