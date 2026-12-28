@@ -126,6 +126,10 @@
 			"drift": 0.743,
 			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
 		},
+		"light-regular/toggle/states.description-none": {
+			"drift": 0.545,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
 		"dark-regular/actionBar/default": {
 			"drift": 0.237
 		},
@@ -242,6 +246,10 @@
 		"dark-regular/tabBar/ios-plain.activity": {
 			"drift": 0.743,
 			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-regular/toggle/states.description-none": {
+			"drift": 0.545,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
 		},
 		"light-compact/actionBar/default": {
 			"drift": 0.282
@@ -397,6 +405,26 @@
 		"light-compact/tableRow/states": {
 			"drift": 0.359
 		},
+		"light-compact/toggle/states": {
+			"drift": 0.352,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"light-compact/toggle/states.checked-disabled": {
+			"drift": 0.384,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"light-compact/toggle/states.checked-true": {
+			"drift": 0.377,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"light-compact/toggle/states.description-none": {
+			"drift": 0.455,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"light-compact/toggle/states.disabled-true": {
+			"drift": 0.353,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
 		"dark-compact/actionBar/default": {
 			"drift": 0.268
 		},
@@ -541,6 +569,26 @@
 		},
 		"dark-compact/tableRow/states": {
 			"drift": 0.384
+		},
+		"dark-compact/toggle/states": {
+			"drift": 0.365,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"dark-compact/toggle/states.checked-disabled": {
+			"drift": 0.38,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"dark-compact/toggle/states.checked-true": {
+			"drift": 0.38,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"dark-compact/toggle/states.description-none": {
+			"drift": 0.477,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
+		},
+		"dark-compact/toggle/states.disabled-true": {
+			"drift": 0.327,
+			"note": "iOS draws Apple's switch, which a layer snapshot captures without its thumb; the web draws Hazel's"
 		}
 	}
 }
