@@ -136,7 +136,7 @@ export const Suggestion = Schema.Struct({
 })
 export type Suggestion = typeof Suggestion.Type
 
-/** A page of the app the palette jumps to (the host's `shell/destinations.ts`, resolved to hrefs). */
+/** A page of the app the palette jumps to (`app/destinations.ts`, resolved to hrefs). */
 export const PaletteDestination = Schema.Struct({
 	id: Schema.String,
 	label: Schema.String,
@@ -160,14 +160,18 @@ export const PaletteProps = Schema.Struct({
 	orgSlug: Schema.String,
 	theme: ThemePreference,
 	destinations: Schema.Array(PaletteDestination),
-	/** The quick actions' key hints as the platform labels them (`⇧⌘F`); none for an unbound key. */
-	shortcuts: Schema.Struct({
-		search: Schema.String,
-		createChannel: Schema.String,
-		createDm: Schema.String,
-		invite: Schema.String,
-		aiPanel: Schema.NullOr(Schema.String),
-	}),
+	/** The quick actions' key hints as the platform labels them (`⇧⌘F`); null on a phone, none for an unbound key. */
+	shortcuts: Schema.NullOr(
+		Schema.Struct({
+			search: Schema.String,
+			createChannel: Schema.String,
+			createDm: Schema.String,
+			invite: Schema.String,
+			aiPanel: Schema.NullOr(Schema.String),
+		}),
+	),
+	/** The quick actions only some hosts can carry out: the invite modal and the AI panel. */
+	offers: Schema.Struct({ invite: Schema.Boolean, aiPanel: Schema.Boolean }),
 	nowMs: Schema.Finite,
 })
 export type PaletteProps = typeof PaletteProps.Type

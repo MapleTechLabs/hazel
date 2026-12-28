@@ -283,7 +283,8 @@ private struct PaletteBody: View {
     }
 }
 
-/// One result: its icon or face, the label, the description at the end; washed while highlighted or
+/// One result: its icon or face, the label, the description at the end (under it when the two do not
+/// fit on one line, so neither hides the other); washed while highlighted or
 /// pressed. At least 44pt tall.
 private struct PaletteRow: View {
     let item: PaletteItem
@@ -317,10 +318,16 @@ private struct PaletteRow: View {
                 HazelIcon(name: name, size: icon.size)
                     .foregroundStyle((icon.color ?? .token(TesseraTheme.Colors.fg_2)).color)
             }
-            Text(item.label).lineLimit(1).hzText(row.merged(label), sizeClass)
+            let title = Text(item.label).lineLimit(1).hzText(row.merged(label), sizeClass)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let text = item.description {
-                Text(text).lineLimit(1).fixedSize().hzText(description, sizeClass)
+                let detail = Text(text).lineLimit(1).hzText(description, sizeClass)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: row.gap ?? 0) { title; detail.fixedSize() }
+                    VStack(alignment: .leading, spacing: 0) { title; detail }
+                }
+            } else {
+                title
             }
         }
         .padding(.horizontal, row.paddingX ?? 0)

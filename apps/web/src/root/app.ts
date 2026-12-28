@@ -49,7 +49,9 @@ import { modalOf } from "./modals"
 import { nativePageOf } from "./native-pages"
 import { layoutOf } from "./viewport"
 import { channelKeysOf } from "@hazel/shared-screens/chat/pages/channel/host"
-import { paletteDestinations, paletteShortcuts, ShellCommandPalette } from "./palette"
+import { paletteShortcuts, ShellCommandPalette } from "./palette"
+import { paletteDestinations } from "@hazel/shared-screens/app/destinations"
+import { hostHas } from "../shell/destinations"
 import {
 	type ChromeData,
 	dockSidebar,
@@ -233,8 +235,9 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						userId: data.user.id,
 						orgSlug: data.orgSlug,
 						theme: model.themePreference,
-						destinations: paletteDestinations(data.orgSlug),
+						destinations: paletteDestinations(data.orgSlug, hostHas),
 						shortcuts: paletteShortcuts(keys["aiPanel.toggle"], model.keyboardPlatform),
+						offers: { invite: true, aiPanel: true },
 						nowMs: model.nowMs,
 					},
 					onEmit: {

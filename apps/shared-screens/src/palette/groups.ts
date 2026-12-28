@@ -138,30 +138,32 @@ const customerUserEntry = (model: PaletteModel, user: CustomerUserSummary): Entr
 }
 
 /** The quick actions in today's order, with the host's key labels. */
-const quickActions = ({ shortcuts }: PaletteProps): ReadonlyArray<Entry> => {
+const quickActions = ({ shortcuts, offers }: PaletteProps): ReadonlyArray<Entry> => {
 	const action = (id: string, label: string, icon: IconName, text: string, shortcut?: string | null) => {
 		const item = { id, label, icon }
 		return { item: shortcut ? { ...item, shortcut } : item, text }
 	}
+	const invite = action("action:invite", "Invite members", "user-plus", "invite members", shortcuts?.invite)
+	const aiPanel = action(
+		"action:ai-panel",
+		"Ask the AI assistant",
+		"sparkles",
+		"ask the ai assistant chat t3 code",
+		shortcuts?.aiPanel,
+	)
 	return [
-		action("action:search", "Search messages", "search", "search messages find", shortcuts.search),
-		action("action:create-channel", "Create channel", "plus", "create channel", shortcuts.createChannel),
+		action("action:search", "Search messages", "search", "search messages find", shortcuts?.search),
+		action("action:create-channel", "Create channel", "plus", "create channel", shortcuts?.createChannel),
 		action(
 			"action:start-dm",
 			"Start conversation",
 			"messages",
 			"start conversation new dm",
-			shortcuts.createDm,
+			shortcuts?.createDm,
 		),
 		action("action:join-channel", "Join channel", "plus", "join channel"),
-		action("action:invite", "Invite members", "user-plus", "invite members", shortcuts.invite),
-		action(
-			"action:ai-panel",
-			"Ask the AI assistant",
-			"sparkles",
-			"ask the ai assistant chat t3 code",
-			shortcuts.aiPanel,
-		),
+		...(offers.invite ? [invite] : []),
+		...(offers.aiPanel ? [aiPanel] : []),
 	]
 }
 

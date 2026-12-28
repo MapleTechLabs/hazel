@@ -1,5 +1,6 @@
 import { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
+import { withMentionNames } from "../activity/format"
 import type { SearchFilter, SearchResult } from "./model"
 import {
 	autocompleteOf,
@@ -137,4 +138,13 @@ describe("recent searches", () => {
 
 test("a preview drops markdown markers", () => {
 	expect(previewOf("the **bold** and `code` and _it_")).toBe("the bold and code and it")
+})
+
+test("a preview names mentions and keeps what is not markdown", () => {
+	const shown = (content: string) => previewOf(withMentionNames(content, { u1: "Ada Lovelace" }))
+	expect(shown("@[userId:u1] find files matching *.ts")).toBe("@Ada Lovelace find files matching *.ts")
+	expect(shown("@[userId:constructor] hi")).toBe("@unknown hi")
+	expect(shown("@[directive:channel] `SELECT * FROM users` in ~/work")).toBe(
+		"@channel `SELECT * FROM users` in ~/work",
+	)
 })

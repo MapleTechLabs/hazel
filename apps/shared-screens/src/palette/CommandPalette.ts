@@ -565,7 +565,9 @@ const createChannelBody = (h: H, page: Extract<PageState, { _tag: "CreateChannel
 			.axis("horizontal")
 			.align("center")
 			.children(
-				h.text.role("caption").tone("muted").children("Tab to switch fields"),
+				h.props.shortcuts === null
+					? null
+					: h.text.role("caption").tone("muted").children("Tab to switch fields"),
 				h.spacer,
 				h.button
 					.label(page.isSubmitting ? "Creating..." : "Create")
@@ -663,7 +665,9 @@ export const CommandPaletteNoDeps = PaletteDef.make({
 		SelectedItem: ($, { id }) => selectedItem($, id),
 		PressedBack: ($) => goBackOrClose($),
 		// Escape with an empty field (the palette clears a query first) or a press on the scrim.
-		DismissedPalette: ($) => (isFormPage($.model.page) ? close($) : goBackOrClose($)),
+		// A phone's Cancel or swipe down puts its whole sheet away.
+		DismissedPalette: ($) =>
+			isFormPage($.model.page) || $.props.shortcuts === null ? close($) : goBackOrClose($),
 		UpdatedChannels: ($, { channels }) => $.evolve({ channels: () => channels }),
 		UpdatedDmChannels: ($, { dmChannels }) => $.evolve({ dmChannels: () => dmChannels }),
 		UpdatedCustomers: ($, { customers }) => $.evolve({ customers: () => customers }),
