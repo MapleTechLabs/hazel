@@ -257,26 +257,53 @@ interface AttachmentRow {
 	readonly fileName: string
 }
 
+interface NamedUser {
+	readonly id: UserId
+	readonly firstName?: string
+	readonly lastName?: string
+}
+
 const dateOf = (filter: SearchFilter | undefined) => (filter ? parseDateFilter(filter.value) : null)
 
 const decodeUserId = Schema.decodeUnknownOption(UserId)
 
-/** A loaded message, the people it mentions by the names the loaded rows know (the server names a hit's). */
-const textIn = (data: Data, content: string): string => {
-	const names: Record<string, string> = {}
-	for (const id of mentionedUserIds(content)) {
-		const user = Option.map(decodeUserId(id), (userId) => data.collections.userCollection.get(userId))
-		if (Option.isSome(user) && user.value !== undefined)
-			names[id] = `${user.value.firstName ?? ""} ${user.value.lastName ?? ""}`.trim()
-	}
-	return withMentionNames(content, names)
+type Names = Readonly<Record<string, string>>
+
+/** The people the messages mention, by the names the loaded rows know (the server names a hit's). */
+const mentionNamesStream = (
+	{ collections, liveQueryStream }: Data,
+	found: ReadonlyArray<ResultRow>,
+): Stream.Stream<Names> => {
+	const ids = found.flatMap((row) =>
+		mentionedUserIds(row.message.content).flatMap((id) => Option.toArray(decodeUserId(id))),
+	)
+	return ids.length === 0
+		? Stream.succeed({})
+		: liveQueryStream<NamedUser, Names>(
+				(q) =>
+					q
+						.from({ user: collections.userCollection })
+						.where(({ user }) => inArray(user.id, [...new Set(ids)]))
+						.select(({ user }) => ({
+							id: user.id,
+							firstName: user.firstName,
+							lastName: user.lastName,
+						})),
+				(users) =>
+					Object.fromEntries(
+						users.map((user) => [
+							user.id,
+							`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
+						]),
+					),
+			)
 }
 
 /** `has:` as today applies it: files and images by attachment, links by text, embeds by field. */
 const toResults = (
-	data: Data,
 	found: ReadonlyArray<ResultRow>,
 	attachments: ReadonlyArray<AttachmentRow>,
+	mentionNames: Names,
 	has: SearchFilter | undefined,
 ): ReadonlyArray<SearchResult> => {
 	const counts = new Map<string, number>()
@@ -304,7 +331,7 @@ const toResults = (
 	return kept.map((row): SearchResult => ({
 		messageId: row.message.id,
 		channelId: row.message.channelId,
-		content: textIn(data, row.message.content),
+		content: withMentionNames(row.message.content, mentionNames),
 		createdAtMs: row.message.createdAt.getTime(),
 		authorName: row.author
 			? `${row.author.firstName ?? ""} ${row.author.lastName ?? ""}`.trim()
@@ -360,28 +387,30 @@ const loadedResultsStream = (
 		)
 		.pipe(
 			Stream.switchMap((found) =>
-				(found.length === 0
-					? Stream.succeed<ReadonlyArray<AttachmentRow>>([])
-					: data.liveQueryStream<AttachmentRow, ReadonlyArray<AttachmentRow>>(
-							(q) =>
-								q
-									.from({ attachment: attachmentCollection })
-									.where(({ attachment }) =>
-										and(
-											inArray(
-												attachment.messageId,
-												found.map((row) => row.message.id),
+				Stream.zipLatest(
+					found.length === 0
+						? Stream.succeed<ReadonlyArray<AttachmentRow>>([])
+						: data.liveQueryStream<AttachmentRow, ReadonlyArray<AttachmentRow>>(
+								(q) =>
+									q
+										.from({ attachment: attachmentCollection })
+										.where(({ attachment }) =>
+											and(
+												inArray(
+													attachment.messageId,
+													found.map((row) => row.message.id),
+												),
+												eq(attachment.status, "complete"),
 											),
-											eq(attachment.status, "complete"),
-										),
-									)
-									.select(({ attachment }) => ({
-										messageId: attachment.messageId,
-										fileName: attachment.fileName,
-									})),
-							(attachments) => attachments,
-						)
-				).pipe(Stream.map((attachments) => toResults(data, found, attachments, has))),
+										)
+										.select(({ attachment }) => ({
+											messageId: attachment.messageId,
+											fileName: attachment.fileName,
+										})),
+								(attachments) => attachments,
+							),
+					mentionNamesStream(data, found),
+				).pipe(Stream.map(([attachments, names]) => toResults(found, attachments, names, has))),
 			),
 		)
 }

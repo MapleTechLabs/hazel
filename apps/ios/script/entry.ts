@@ -180,7 +180,7 @@ const root = (signOut: Effect.Effect<void>) =>
 			me,
 			Option.isSome(remembered) ? remembered.value.organizationId : null,
 		)
-		const host = yield* makePhoneHost(session, signOut)
+		const host = yield* makePhoneHost({ ...session, userId: me.id }, signOut)
 		// Each organization the session settles in is where the next cold start opens; its likely-next
 		// channels keep syncing in the background, so opening one finds its messages in.
 		// The organization the record names: a later confirmation must not put back the one it
