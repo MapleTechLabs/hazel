@@ -19,6 +19,7 @@ import {
 	showToast,
 	statusLine,
 } from "./PhoneShell"
+import { closePalette, openPalette } from "./palette"
 
 const C = "00000003-0000-4000-8000-000000000001"
 const me = {
@@ -243,5 +244,22 @@ describe("PhoneShell account menu and modals", () => {
 		expect(statusLine({ emoji: "🤒", message: null, expiresAtMs: null })).toBe("🤒")
 		expect(statusLine({ emoji: null, message: "Heads down", expiresAtMs: null })).toBe("Heads down")
 		expect(statusLine({ emoji: null, message: null, expiresAtMs: null })).toBeNull()
+	})
+})
+
+describe("the command palette", () => {
+	it("opens fresh each time, and closed stays mounted for its last pick's Commands", () => {
+		const first = openPalette(empty, "home")
+		expect(first.palette).toEqual({ page: "home", opened: 1, isOpen: true })
+		const closed = closePalette(first)
+		expect(closed.palette).toEqual({ page: "home", opened: 1, isOpen: false })
+		expect(openPalette(closed, "search").palette).toEqual({ page: "search", opened: 2, isOpen: true })
+		expect(closePalette(empty)).toBe(empty)
+	})
+
+	it("goes with its workspace", () => {
+		const searching = openPalette(receiveSession(empty, sessionOf("hazel")), "search")
+		expect(receiveSession(searching, sessionOf("hazel")).palette).toEqual(searching.palette)
+		expect(receiveSession(searching, sessionOf("acme")).palette).toBeNull()
 	})
 })

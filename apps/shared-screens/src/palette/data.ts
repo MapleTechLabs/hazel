@@ -2,9 +2,10 @@
  * The palette's live queries over the app's `ClientData` (today's `subscription.ts` and
  * `search-subscription.ts`). Each stream emits the rows as the palette keeps them, on every change.
  */
-import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
+import { type ChannelId, type OrganizationId, UserId } from "@hazel/schema"
 import { and, eq, gt, ilike, inArray, isNull, lt, not, or } from "@tanstack/db"
-import { Stream } from "effect"
+import { Option, Schema, Stream } from "effect"
+import { mentionedUserIds, plainTextOf } from "../activity/format"
 import { type Data, withData } from "../app/live"
 import { groupRows } from "../customers/data/groups"
 import { withCustomersSourceIn } from "../customers/data/queries"
@@ -258,8 +259,22 @@ interface AttachmentRow {
 
 const dateOf = (filter: SearchFilter | undefined) => (filter ? parseDateFilter(filter.value) : null)
 
+const decodeUserId = Schema.decodeUnknownOption(UserId)
+
+/** A message as plain text, the people it mentions by the names the loaded rows know. */
+const textIn = (data: Data, content: string): string => {
+	const names: Record<string, string> = {}
+	for (const id of mentionedUserIds(content)) {
+		const user = Option.map(decodeUserId(id), (userId) => data.collections.userCollection.get(userId))
+		if (Option.isSome(user) && user.value !== undefined)
+			names[id] = `${user.value.firstName ?? ""} ${user.value.lastName ?? ""}`.trim()
+	}
+	return plainTextOf(content, names)
+}
+
 /** `has:` as today applies it: files and images by attachment, links by text, embeds by field. */
 const toResults = (
+	data: Data,
 	found: ReadonlyArray<ResultRow>,
 	attachments: ReadonlyArray<AttachmentRow>,
 	has: SearchFilter | undefined,
@@ -289,7 +304,7 @@ const toResults = (
 	return kept.map((row): SearchResult => ({
 		messageId: row.message.id,
 		channelId: row.message.channelId,
-		content: row.message.content,
+		content: textIn(data, row.message.content),
 		createdAtMs: row.message.createdAt.getTime(),
 		authorName: row.author
 			? `${row.author.firstName ?? ""} ${row.author.lastName ?? ""}`.trim()
@@ -366,7 +381,7 @@ const loadedResultsStream = (
 									})),
 							(attachments) => attachments,
 						)
-				).pipe(Stream.map((attachments) => toResults(found, attachments, has))),
+				).pipe(Stream.map((attachments) => toResults(data, found, attachments, has))),
 			),
 		)
 }
@@ -479,4 +494,5 @@ export const hitLookupOf = (data: Data): HitLookup => ({
 				}
 	},
 	channelNameOf: (channelId) => data.collections.channelCollection.get(channelId)?.name ?? null,
+	textOf: (content) => textIn(data, content),
 })

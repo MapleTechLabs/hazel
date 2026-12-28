@@ -30,16 +30,17 @@ const filter = (type: SearchFilter["type"], value: string, id = value): SearchFi
 const lookup = {
 	authorOf: () => ({ name: "Bea Last", avatarUrl: "https://a.test/b.png" }),
 	channelNameOf: () => "random",
+	textOf: (content: string) => content.replace("@[userId:u1]", "@Ada"),
 }
 
-const hit = (n: number, createdAtMs: number) =>
+const hit = (n: number, createdAtMs: number, snippet = `snippet ${n}`) =>
 	resultOfHit(
 		{
 			messageId: messageId(n),
 			channelId,
 			authorId: userId,
 			createdAt: new Date(createdAtMs),
-			snippet: `snippet ${n}`,
+			snippet,
 			highlights: [],
 		},
 		lookup,
@@ -98,6 +99,10 @@ describe("mergeSearchResults", () => {
 			createdAtMs: 3_000,
 		})
 	})
+})
+
+test("a hit's snippet names the people it mentions", () => {
+	expect(hit(1, 1_000, "@[userId:u1] is on it").content).toBe("@Ada is on it")
 })
 
 describe("the typed filter", () => {

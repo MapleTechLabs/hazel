@@ -39,6 +39,7 @@ import {
 } from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { composerFilesLayer } from "./composer-files"
 import { customersLayer } from "./customers"
+import { paletteStorageLayer } from "./palette"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
 import { notificationPreviewsLayer, soundStore } from "./sounds"
@@ -91,7 +92,7 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 			? Effect.sync(() => navigation.intend(ShellIntent.OpenModal({ modal: modal._tag })))
 			: notYet(modalLabelOf(modal._tag))
 	},
-	OpenCommandPalette: () => notYet("Search"),
+	OpenCommandPalette: ({ page }) => Effect.sync(() => navigation.intend(ShellIntent.OpenPalette({ page }))),
 	SignOut: () => signOut,
 	CreateDm: ({ userId }) => Effect.sync(() => navigation.intend(ShellIntent.Compose({ userId }))),
 	SetTheme: ({ preference }) => themeStore.set(preference),
@@ -237,6 +238,8 @@ export const makePhoneHost = (session: PhoneSession, signOut: Effect.Effect<void
 			avatarCropperLayer,
 			notificationPreviewsLayer,
 			preferences,
+			// Search and the command palette: the channels and searches used lately.
+			paletteStorageLayer,
 			// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
 			customersLayer,
 			// OAuth consent (an agent asking for access): the same API layer as the web's.
