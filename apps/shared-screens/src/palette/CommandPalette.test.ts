@@ -60,10 +60,19 @@ const props = (page: PalettePage): PaletteProps => ({
 		},
 	],
 	shortcuts: { search: "⇧⌘F", createChannel: "⌥⌘N", createDm: "⌥⌘D", invite: "⌥⌘I", aiPanel: "⌘J" },
+	offers: { invite: true, aiPanel: true },
 	nowMs: NOW,
 })
 
 const start = (page: PalettePage = "home") => Scene.start(CommandPaletteNoDeps, props(page))
+
+/** As the phone mounts it: no keyboard, no invite modal, no AI panel. */
+const startOnPhone = (page: PalettePage) =>
+	Scene.start(CommandPaletteNoDeps, {
+		...props(page),
+		shortcuts: null,
+		offers: { invite: false, aiPanel: false },
+	})
 
 const paletteNode: Locator.Locator = Locator.make("<ts:commandPalette>", (root) =>
 	Locator.all(root, Locator.tag("ts:commandPalette")),
@@ -131,6 +140,28 @@ describe("home", () => {
 		expect(titlesOf(s)).toEqual(["Workspace settings"])
 		typed(s, "gen")
 		expect(labelsIn(s, "Channels")).toEqual(["general"])
+	})
+
+	test("a phone offers no invite, AI panel or key hints", () => {
+		const actions = groupsOf(startOnPhone("home")).find((group) => group.title === "Quick actions")?.items
+		expect(actions?.map((item) => item.label)).toEqual([
+			"Search messages",
+			"Create channel",
+			"Start conversation",
+			"Join channel",
+		])
+		expect(actions?.filter((item) => "shortcut" in item)).toEqual([])
+		startOnPhone("create-channel").expect(Locator.text("Tab to switch fields")).toBeAbsent()
+	})
+
+	test("Cancel on a phone closes the sheet from any page; Escape on a desk goes back first", () => {
+		const phone = startOnPhone("home")
+		select(phone, "action:search")
+		phone.fire(paletteNode, "dismiss").emitted(PaletteEvents.RequestedClose())
+		const desk = start()
+		select(desk, "action:search")
+		desk.fire(paletteNode, "dismiss")
+		expect(propOf(desk, "placeholder")).toBe("Where would you like to go?")
 	})
 
 	test("a channel is remembered, opened, and the palette closes", () => {

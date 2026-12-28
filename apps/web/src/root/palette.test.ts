@@ -8,7 +8,9 @@ import { AppRoute, chatMessageHref, hrefOf } from "../route"
 import { contextOf, shellSignedIn } from "../test/root-fixtures"
 import { update } from "./logic"
 import { AppMessage } from "./message"
-import { paletteDestinations, paletteShortcuts } from "./palette"
+import { paletteDestinations } from "@hazel/shared-screens/app/destinations"
+import { hostHas } from "../shell/destinations"
+import { paletteShortcuts } from "./palette"
 
 /** The shell's command palette: every way of opening it, closing it, and what it hands the host. */
 
@@ -65,7 +67,7 @@ describe("the palette's data", () => {
 	})
 
 	test("pages keep today's groups, the pinned one first", () => {
-		const pages = paletteDestinations("hazel")
+		const pages = paletteDestinations("hazel", hostHas)
 		expect(pages[0]).toMatchObject({ id: "home", group: "Navigation", pinned: true, href: "/hazel" })
 		expect(pages.find((page) => page.id === "settingsTeam")).toMatchObject({
 			group: "Workspace settings",

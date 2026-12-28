@@ -34,6 +34,7 @@ import {
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { signOutJsc } from "./auth"
 import { installDemo } from "./demo"
+import { forgetPaletteRecents } from "./palette"
 import { forgetLastSession, type LastSession, readLastSession, saveLastSession } from "./last-session"
 import { mark } from "./marks"
 import { makePhoneHost, navigation, signedOutSession } from "./phone-host"
@@ -91,6 +92,9 @@ const mountShell = (host: Effect.Success<ReturnType<typeof makePhoneHost>>) =>
 		).pipe(Effect.provide(host))
 	})
 
+/** What this phone kept of the signed-in user: the session record and the palette's recents. */
+const forgetSession = Effect.andThen(forgetLastSession, forgetPaletteRecents)
+
 /**
  * Ends the session and starts the script over, at the sign-in screen: the device's push
  * registration first (while the session can still say whose it is), then the session on the API
@@ -98,7 +102,7 @@ const mountShell = (host: Effect.Success<ReturnType<typeof makePhoneHost>>) =>
  */
 const signOutAndRestart = Effect.gen(function* () {
 	const controls = yield* NativeSessionControls
-	yield* forgetLastSession
+	yield* forgetSession
 	yield* pushSignOut
 	yield* signOutJsc(appShell().server).pipe(Effect.ignore)
 	yield* controls.signOut
@@ -176,7 +180,7 @@ const root = (signOut: Effect.Effect<void>) =>
 			me,
 			Option.isSome(remembered) ? remembered.value.organizationId : null,
 		)
-		const host = yield* makePhoneHost(session, signOut)
+		const host = yield* makePhoneHost({ ...session, userId: me.id }, signOut)
 		// Each organization the session settles in is where the next cold start opens; its likely-next
 		// channels keep syncing in the background, so opening one finds its messages in.
 		// The organization the record names: a later confirmation must not put back the one it
@@ -251,7 +255,7 @@ const confirmUser = (
 		const isMember = me.id === start.me.id && (yield* isMemberOf(me.id, start.organizationId))
 		if (signOutState === "SigningOut") return
 		if (!isMember) {
-			yield* forgetLastSession
+			yield* forgetSession
 			appShell().restart()
 			return
 		}
@@ -322,7 +326,7 @@ const program = Effect.gen(function* () {
 	)
 	if (!controls.hasCredential()) {
 		// A new session may be another user's: never start it from the last one's record.
-		yield* forgetLastSession
+		yield* forgetSession
 		yield* clearWidget
 		// The shell on the sign-in page (`app/gate`); signing in starts the script over, signed in.
 		yield* mountShell(yield* makePhoneHost(signedOutSession, signOut))
