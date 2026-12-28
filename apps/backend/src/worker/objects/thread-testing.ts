@@ -9,7 +9,7 @@ import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/d
 import { Directory } from "../../services/directory"
 import { channelTarget, orgTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
-import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
+import { makeTestObjectsWith, type TestObject, type TestObjects, type TestObjectsOptions } from "./testing"
 
 export const uuid = () => crypto.randomUUID()
 
@@ -122,9 +122,9 @@ export const messageIn = (channel: TestObject, channelId: ChannelId, author: Use
 	Effect.map(postIn(channel, channelId, author, "a message"), (exit): MessageId => ok(exit).data.id)
 
 /** A channel of everyone in the org, with a thread that `follower` follows. */
-export const makeWorld = (type: "public" | "private" = "private") =>
+export const makeWorld = (type: "public" | "private" = "private", options: TestObjectsOptions = {}) =>
 	Effect.gen(function* () {
-		const objects = yield* makeTestObjects
+		const objects = yield* makeTestObjectsWith(options)
 		const [owner, follower, other] = [uuid(), uuid(), uuid()] as [UserId, UserId, UserId]
 		yield* Effect.forEach([owner, follower, other], (id) => directoryUser(objects, id))
 		const org = yield* makeOrg(objects, "acme", owner, [follower, other])
@@ -175,3 +175,24 @@ export const removeFromParent = (world: World, by: UserId) =>
 	world.org.as(by, "channelMember.delete", {
 		id: membershipOf(world, world.parentId, world.follower),
 	})
+
+/** A bot installed in the organization, as `org` and `channel` (one of its channels) store it. */
+export const installBot = (
+	org: TestObject,
+	organizationId: OrganizationId,
+	channel: TestObject,
+	installedBy: UserId,
+) => {
+	const [botId, userId] = [uuid(), uuid()]
+	const { db } = org.storage
+	db.prepare(`INSERT INTO bots (id, userId, createdBy, name, apiTokenHash) VALUES (?, ?, ?, 'Bot', ?)`).run(
+		botId,
+		userId,
+		installedBy,
+		uuid(),
+	)
+	db.prepare(
+		`INSERT INTO bot_installations (id, botId, organizationId, installedBy) VALUES (?, ?, ?, ?)`,
+	).run(uuid(), botId, organizationId, installedBy)
+	channel.storage.db.prepare(`INSERT INTO channel_bots (botId, botUserId) VALUES (?, ?)`).run(botId, userId)
+}

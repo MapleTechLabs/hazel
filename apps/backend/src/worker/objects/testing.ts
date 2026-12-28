@@ -46,7 +46,7 @@ import { makeRpcDispatcher, type RpcDispatcherShape } from "../../rpc/dispatch"
 import { objectHandlersLive } from "./handlers"
 import type { InvokePrincipal } from "./principal"
 import { formatTarget, type ObjectTarget } from "./kinds"
-import type { ApplyEffectResult } from "./effects/registry"
+import { type ApplyEffectResult, CurrentEffectSender } from "./effects/registry"
 import { ObjectStubs } from "./protocol"
 import { makeObjectRuntime, type ObjectRuntime } from "./runtime"
 
@@ -296,11 +296,21 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 				invoke: (request) =>
 					settled(isolated(Effect.flatMap(get(target), (object) => object.invoke(request)))),
 				call: (request) =>
-					settled(
-						isolated(
+					Effect.gen(function* () {
+						const made = isolated(
 							Effect.flatMap(get(target), (object) => object.call(structuredClone(request))),
-						),
-					).pipe(Effect.map((response) => structuredClone(response))),
+						)
+						const sender = Option.getOrUndefined(yield* Effect.serviceOption(CurrentEffectSender))
+						if (request.depth === undefined || sender === undefined || sender.kind === "worker")
+							return yield* settled(made)
+						if (unreachable.has(formatTarget(target)))
+							return yield* new ObjectUnreachableError({ target: formatTarget(target) })
+						const arrivedAt = yield* depths.callFrom(
+							formatTarget(sender),
+							`${formatTarget(target)} ${request.name}`,
+						)
+						return yield* depths.incoming(formatTarget(target), arrivedAt, made)
+					}).pipe(Effect.map((response) => structuredClone(response))),
 				// Point-in-time recovery is workerd's (`ctx.storage`): the fake storage has none.
 				bookmark: () => Effect.die("Point-in-time recovery is not available on test objects"),
 				reset: () => Effect.die("Test objects cannot be reset"),
@@ -491,8 +501,11 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 					...object,
 					invoke: (request) =>
 						settled(depths.incoming(formatTarget(target), 1, object.invoke(request))),
+					// One with a depth is made inside a delivery, which must not wait on itself.
 					call: (request) =>
-						settled(depths.incoming(formatTarget(target), 1, object.call(request))),
+						request.depth === undefined
+							? settled(depths.incoming(formatTarget(target), 1, object.call(request)))
+							: object.call(request),
 					// An alarm is an event of its own: nothing called it.
 					alarm: depths.incoming(formatTarget(target), 0, object.alarm),
 					storage,

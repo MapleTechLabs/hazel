@@ -18,6 +18,17 @@ import { enqueueEffect } from "../effects/registry"
 import { publishChannelAccess, syncMemberAccess } from "./channel-access"
 import { projectUsers, removeUserProjection } from "./projections"
 
+/** Whether `userId` is a bot the org has a copy of. */
+export const isBotUser = (userId: UserId) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.first(
+			SQLite.from(schema.botsTable)
+				.select("id")
+				.where(($) => [$.userId.eq(userId)])
+				.limit(1),
+		),
+	).pipe(Effect.map(Option.isSome))
+
 /** Replace the org's copy of the bot (and its commands, when given). */
 export const upsertBotProjection = Effect.fn("OrgObject.upsertBotProjection")(function* (
 	payload: BotProjectionPayload,

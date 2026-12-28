@@ -59,6 +59,7 @@ import {
 	botInstallRegion,
 	BotInstallRegionCall,
 } from "./org/bot-install-grants"
+import { messageBots, MessageBotsCall } from "./org/message-bots"
 import {
 	isOrgAdmin,
 	IsOrgAdminCall,
@@ -181,6 +182,7 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 		receiver(IsOrgAdminCall, isOrgAdmin),
 		receiver(RedeemBotInstallGrantCall, redeemBotInstallGrant),
 		receiver(BotInstallRegionCall, botInstallRegion),
+		receiver(MessageBotsCall, messageBots),
 		receiver(OrganizationUsersCall, organizationUsers),
 		receiver(OrganizationChannelsCall, organizationChannels),
 		receiver(CustomerMembersCall, customerMembers),

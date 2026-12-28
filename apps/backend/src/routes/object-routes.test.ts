@@ -4,19 +4,12 @@
  * Each must land in the channel's `ChannelObject` with `message.create`'s side effects.
  */
 import { createHash } from "node:crypto"
-import { NodeHttpPlatform, NodeServices } from "@effect/platform-node"
-import { BotRepo } from "@hazel/backend-core"
-import { Database, SQLite, schema } from "@hazel/db"
+import { SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
-import { BotCommandsApiGroup, BotsApiGroup, MessagesApiGroup } from "@hazel/domain/http"
 import type { BotId, ChannelId, ChannelWebhookId, OrganizationId, UserId } from "@hazel/schema"
-import { Cause, Context, Effect, Exit, Layer, Option, type Scope } from "effect"
-import { Etag, HttpRouter } from "effect/http"
-import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { Cause, Context, Effect, Exit, Option, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
-import { BotGatewayService } from "../services/bot-gateway-service"
 import { Directory } from "../services/directory"
-import { RateLimiterAllowAll } from "../services/rate-limiter"
 import { callObject } from "../worker/objects/calls"
 import { channelTarget, orgTarget } from "../worker/objects/kinds"
 import { ConnectIntegrationCall } from "../worker/objects/org/integrations"
@@ -24,9 +17,7 @@ import { ObjectStubs } from "../worker/objects/protocol"
 import { makeTestObjects, type TestObject, type TestObjects } from "../worker/objects/testing"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../rpc/dispatch"
 import { encodeInvokePrincipal } from "../worker/objects/principal"
-import { HttpApiV1BotsLive } from "./api-v1/bots.http"
-import { HttpMessagesApiLive } from "./api-v1/messages.http"
-import { HttpBotCommandsLive } from "./bot-commands.http"
+import { botHttp } from "./bot-http.testing"
 import { deliverWebhook } from "./incoming-webhooks.http"
 import { dispatchGitHubEvent } from "./webhooks.http"
 
@@ -47,7 +38,7 @@ interface World {
 	readonly worker: <A, E>(effect: Effect.Effect<A, E, ObjectStubs | Directory>) => Effect.Effect<A, E>
 }
 
-/** An org with alice, one public channel whose viewers include `extraViewers`. */
+/** An org with alice and the installed `bots`, one public channel whose viewers include `extraViewers`. */
 const makeWorld = (
 	extraViewers: ReadonlyArray<UserId> = [],
 	bots: ReadonlyArray<{ botId: BotId; botUserId: UserId }> = [],
@@ -72,6 +63,14 @@ const makeWorld = (
 			channelId,
 			alice,
 		)
+		for (const { botId, botUserId } of bots) {
+			db.prepare(
+				`INSERT INTO bots (id, userId, createdBy, name, apiTokenHash) VALUES (?, ?, ?, 'Helper', ?)`,
+			).run(botId, botUserId, alice, uuid())
+			db.prepare(
+				`INSERT INTO bot_installations (id, botId, organizationId, installedBy) VALUES (?, ?, ?, ?)`,
+			).run(uuid(), botId, orgId, alice)
+		}
 		const channel = yield* objects.get(channelTarget(channelId))
 		const applied = yield* channel.applyEffect({
 			objectId: channelId,
@@ -117,54 +116,6 @@ const messagesIn = (object: TestObject) =>
 
 const failureOf = (exit: Exit.Exit<unknown, unknown>) =>
 	Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
-
-/** The public bot API over `world`'s objects, authenticated as the bot holding `token`. */
-const botHttp = (world: World, token: string) =>
-	Effect.gen(function* () {
-		const directory = Context.get(world.objects.directory, Directory)
-		const routes = Layer.mergeAll(HttpMessagesApiLive, HttpApiV1BotsLive, HttpBotCommandsLive).pipe(
-			Layer.provideMerge(BotRepo.layer),
-			Layer.provideMerge(Layer.succeed(Database.Database, directory.db)),
-			Layer.provideMerge(Layer.succeedContext(world.objects.directory)),
-			Layer.provideMerge(Layer.succeed(ObjectStubs, world.objects.stubs)),
-			Layer.provideMerge(RateLimiterAllowAll),
-			// Only a user's own requests (running a command) reach these two.
-			Layer.provideMerge(Layer.succeed(BotGatewayService, {} as never)),
-			Layer.provideMerge(Layer.succeed(CurrentUser.Authorization, {} as never)),
-		)
-		const app = HttpApiBuilder.layer(
-			HttpApi.make("HazelApp").add(MessagesApiGroup).add(BotsApiGroup).add(BotCommandsApiGroup),
-		).pipe(
-			Layer.provideMerge(routes),
-			Layer.provideMerge(HttpRouter.layer),
-			Layer.provideMerge(Etag.layer),
-			Layer.provideMerge(NodeServices.layer),
-			Layer.provideMerge(NodeHttpPlatform.layer),
-		)
-		const { handler, dispose } = HttpRouter.toWebHandler(app as never, { disableLogger: true })
-		yield* Effect.addFinalizer(() => Effect.promise(() => dispose()))
-		const request = (path: string, init: RequestInit = {}) =>
-			Effect.promise(() =>
-				handler(
-					new Request(`http://localhost${path}`, {
-						...init,
-						headers: {
-							authorization: `Bearer ${token}`,
-							"content-type": "application/json",
-						},
-					}),
-					Context.empty() as Context.Context<any>,
-				),
-			)
-		const json = (response: Response) =>
-			Effect.promise(async () => {
-				if (response.status !== 200) {
-					throw new Error(`${response.status} ${response.url}: ${await response.text()}`)
-				}
-				return (await response.json()) as any
-			})
-		return { request, json }
-	})
 
 /** A directory bot row for `botId`, authenticated by `token`. */
 const insertDirectoryBot = (
@@ -225,7 +176,7 @@ describe("public API (v1) messages", () => {
 			Effect.gen(function* () {
 				const world = yield* makeWorld([botUserId], [{ botId, botUserId }])
 				yield* insertDirectoryBot(world, { botId, botUserId, token })
-				const { request, json } = yield* botHttp(world, token)
+				const { request, json } = yield* botHttp(world.objects, token)
 
 				const body = yield* json(
 					yield* request("/api/v1/messages", {
@@ -278,7 +229,7 @@ describe("public API (v1) for bots outside Hazel", () => {
 				const token = `hzl_bot_${uuid()}`
 				const world = yield* makeWorld([botUserId], [{ botId, botUserId }])
 				yield* insertDirectoryBot(world, { botId, botUserId, token, scopes: ["messages:read"] })
-				const { request } = yield* botHttp(world, token)
+				const { request } = yield* botHttp(world.objects, token)
 				const refused = yield* request("/api/v1/messages", {
 					method: "POST",
 					body: JSON.stringify({
@@ -339,7 +290,7 @@ describe("public API (v1) for bots outside Hazel", () => {
 						}),
 					)
 					.pipe(Effect.orDie)
-				const { request, json } = yield* botHttp(world, token)
+				const { request, json } = yield* botHttp(world.objects, token)
 
 				const posted = yield* json(
 					yield* request("/api/v1/messages", {
@@ -533,11 +484,11 @@ describe("public API (v1) bot channels", () => {
 				yield* insertDirectoryBot(world, { ...writer, scopes: ["messages:write", "channels:write"] })
 				const path = `/api/v1/organizations/${world.orgId}/bot-channels`
 
-				const allowed = yield* botHttp(world, reader.token)
+				const allowed = yield* botHttp(world.objects, reader.token)
 				expect(yield* allowed.json(yield* allowed.request(path))).toEqual({
 					data: [{ id: world.channelId, name: "general", private: false }],
 				})
-				const refused = yield* botHttp(world, writer.token)
+				const refused = yield* botHttp(world.objects, writer.token)
 				expect((yield* refused.request(path)).status).toBe(401)
 			}),
 		))
@@ -580,10 +531,7 @@ describe("bot integration tokens", () => {
 			)
 		const tokenOver = (stubs: TestObjects["stubs"]) =>
 			Effect.gen(function* () {
-				const { request, json } = yield* botHttp(
-					{ ...world, objects: { ...world.objects, stubs } },
-					bot.token,
-				)
+				const { request, json } = yield* botHttp({ ...world.objects, stubs }, bot.token)
 				return yield* json(yield* request(`/bot-commands/integrations/${world.orgId}/linear/token`))
 			})
 		return { world, connect, tokenOver }

@@ -10,7 +10,7 @@
  * Each delivery therefore carries its depth (`ApplyEffectRequest.depth`), and an object's drain
  * pauses at `MAX_DELIVERY_DEPTH`: its alarm, an event nobody called, goes on from depth 0.
  */
-import { Effect } from "effect"
+import { Context, Effect } from "effect"
 
 /**
  * No outbox delivery is made from this depth on. Well under 16: a delivery makes calls of its own
@@ -22,6 +22,14 @@ export const MAX_DELIVERY_DEPTH = 8
 export const EVENT_DEPTH = 0
 /** A call from the api Worker, or from a sender that does not say. */
 export const WORKER_CALL_DEPTH = 1
+
+/**
+ * The depth a call made while delivering an outbox row arrives with (`CallRequest.depth`), set by the
+ * delivery (`./effects/deliver.ts`); `undefined` elsewhere.
+ */
+export const DeliveryCallDepth = Context.Reference<number | undefined>("@hazel/backend/DeliveryCallDepth", {
+	defaultValue: () => undefined,
+})
 
 export interface CallDepth {
 	/** Run an entry point's work as a request that arrived at `depth`. */
