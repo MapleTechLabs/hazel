@@ -32,8 +32,9 @@ import {
 	stageOf,
 	ZONE_RE,
 } from "../customer/install.ts"
-import { onlineChecks } from "../customer/cloudflare.ts"
+import { deployedStoreVersion, onlineChecks } from "../customer/cloudflare.ts"
 import { isReleaseTag, latestRelease, RELEASE_TAG_GLOB } from "../customer/releases.ts"
+import { alchemyVersionOf, storeSupport, storeVersionOf } from "../customer/state-store.ts"
 import { TOKEN_PERMISSIONS } from "../customer/token.ts"
 import { SecretGenerator } from "../services/secrets.ts"
 
@@ -148,6 +149,46 @@ const deployedVersion = (zone: string) =>
 		const body = (await response.json()) as { version?: unknown; stage?: unknown }
 		return typeof body.version === "string" && body.version !== "unknown" ? body.version : undefined
 	}).pipe(Effect.orElseSucceed(() => undefined))
+
+/** The Alchemy `commit` deploys with; undefined when its `package.json` does not say. */
+const alchemyOf = (commit: string) =>
+	git(["show", `${commit}:package.json`]).pipe(
+		Effect.map((result) => (result.code === 0 ? alchemyVersionOf(result.stdout) : undefined)),
+	)
+
+/**
+ * Stops before a release whose Alchemy cannot use the account's state store: its deploy would fail
+ * with the checkout already switched. The store says its version, else the running release implies it.
+ */
+const requireStoreSupport = (options: {
+	readonly env: Record<string, string>
+	readonly ref: string
+	readonly targetSha: string
+	readonly deployed: string | undefined
+}) =>
+	Effect.gen(function* () {
+		const alchemy = yield* alchemyOf(options.targetSha)
+		const running = options.deployed === undefined ? undefined : yield* alchemyOf(options.deployed)
+		const store =
+			(yield* deployedStoreVersion(options.env)) ??
+			(running === undefined ? undefined : storeVersionOf(running))
+		const support = storeSupport(store, alchemy)
+		if (support._tag === "Unknown") {
+			yield* Console.log(
+				pc.yellow(
+					`⚠ Cannot check that ${options.ref} can use the account's alchemy state store. A release whose ` +
+						`Alchemy is older than the store cannot deploy.`,
+				),
+			)
+		}
+		if (support._tag !== "TooOld") return
+		return yield* failWith(
+			`${options.ref} cannot deploy to this account: its Alchemy (${alchemy}) is too old for the account's ` +
+				`state store (v${store}${support.needs === undefined ? "" : `, which needs ${support.needs} or newer`}). ` +
+				`The store does not go back, and --allow-downgrade does not change that. Nothing was switched or ` +
+				`deployed; move to a newer release instead.`,
+		)
+	})
 
 // ─── Shared checks ──────────────────────────────────────────────────────────
 
@@ -692,7 +733,7 @@ export const customerUpgradeCommand = Command.make(
 		to: flag("to", "Release tag (or any git ref) to deploy (default: the newest server-v* release)"),
 		allowDowngrade: Flag.Boolean("allow-downgrade").pipe(
 			Flag.withDescription(
-				"Deploy without proving the target is newer than what runs (older, or the running commit unknown). Migrations only go forward",
+				"Deploy without proving the target is newer than what runs (older, or the running commit unknown). Migrations only go forward. Never overrides the state store check",
 			),
 			Flag.withDefault(false),
 		),
@@ -738,6 +779,7 @@ export const customerUpgradeCommand = Command.make(
 				`  Running:  ${deployed === undefined ? pc.dim("unknown (not deployed, or unreachable)") : deployed.slice(0, 12)}`,
 			)
 			yield* Console.log(`  Target:   ${ref} (${targetSha.slice(0, 12)})`)
+			yield* requireStoreSupport({ env, ref, targetSha, deployed })
 			// `/version` is the api Worker's alone, deployed before the web app and link previews: a
 			// match can be an earlier upgrade that failed after it, so deploy again (it is idempotent).
 			// Anything that is not a proven step forward needs --allow-downgrade.

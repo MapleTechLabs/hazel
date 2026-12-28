@@ -7,21 +7,25 @@ import {
 	ErrorUtils,
 	InternalServerError,
 	InvalidChannelRequestError,
+	UnauthorizedError,
 	withRemapDbErrors,
 } from "@hazel/domain"
-import { type ChannelId, OrganizationId, type UserId } from "@hazel/schema"
+import { type ChannelId, type MessageId, OrganizationId, type UserId } from "@hazel/schema"
 import { ChannelNotFoundError, ChannelResponse, ChannelRpcs } from "@hazel/domain/rpc"
 import { Effect, Option } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { ChannelPolicy } from "../../policies/channel-policy"
 import { UserPolicy } from "../../policies/user-policy"
+import { callObject } from "../../worker/objects/calls"
+import { MessageThreadCall } from "../../worker/objects/channel/api-messages"
 import { BotGatewayEffects } from "../../worker/objects/effects/bot-gateway-effects"
 import { ChannelEffects } from "../../worker/objects/effects/channel-effects"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
 import { channelTarget } from "../../worker/objects/kinds"
-import { syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
+import { readsChannel, syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { forgetChannelCustomer } from "../../worker/objects/org/channel-customers"
-import { publishHostChannel } from "../../worker/objects/org/connect"
+import { hostChannelOf, publishHostChannel } from "../../worker/objects/org/connect"
+import { withoutLastMessage } from "../../worker/objects/org/dm-last-message"
 import { ChannelViewers } from "../../services/channel-viewers"
 import { Directory } from "../../services/directory"
 import { requestThreadName } from "../../worker/objects/channel/message-events"
@@ -58,6 +62,38 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 			if (Option.isSome(indexed)) {
 				return yield* new InvalidChannelRequestError({ message: "The channel id is already taken" })
 			}
+		})
+
+		/** The caller reads the channel (its `channel_access`, as the client's channel list). */
+		const requireChannelReader = Effect.fn("ChannelRpc.requireChannelReader")(function* (
+			channelId: ChannelId,
+			userId: UserId,
+		) {
+			if (yield* readsChannel(channelId, userId)) return
+			return yield* new UnauthorizedError({
+				message: "You can't read this channel",
+				detail: `channelId=${channelId}`,
+			})
+		})
+
+		/** The message is in the channel: asked of the `ChannelObject` holding it, the host's for a mount. */
+		const requireMessage = Effect.fn("ChannelRpc.requireMessage")(function* (
+			channelId: ChannelId,
+			messageId: MessageId,
+			userId: UserId,
+		) {
+			const holder = (yield* hostChannelOf(channelId)) ?? channelId
+			yield* callObject(MessageThreadCall, channelTarget(holder), { userId, messageId }).pipe(
+				Effect.catchTag("ObjectCallError", (cause) =>
+					Effect.fail(
+						InternalServerError.withCause({
+							message: "Could not read the message",
+							detail: cause.message,
+							cause,
+						}),
+					),
+				),
+			)
 		})
 
 		/** The installed bots hear about it after the commit (outbox). */
@@ -128,6 +164,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 				db
 					.transaction(
 						Effect.gen(function* () {
+							const user = yield* CurrentUser.Context
 							yield* channelPolicy.canUpdate(id)
 							const updatedChannel = yield* channelRepo.update({
 								id,
@@ -143,7 +180,9 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 							const txid = yield* generateTransactionId()
 
 							return new ChannelResponse({
-								data: updatedChannel,
+								data: (yield* readsChannel(id, user.id))
+									? updatedChannel
+									: withoutLastMessage(updatedChannel),
 								transactionId: txid,
 							})
 						}),
@@ -257,64 +296,77 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 				channelId: parentChannelId,
 				name,
 			}) =>
-				db
-					.transaction(
+				Effect.gen(function* () {
+					const user = yield* CurrentUser.Context
+
+					// The message lives in the parent's ChannelObject; the client names its
+					// channel. The parent's link is set there, through the outbox.
+					if (parentChannelId === undefined) {
+						return yield* new InvalidChannelRequestError({
+							message: "channel.createThread needs the message's `channelId`",
+						})
+					}
+					// A retried create (same id) returns the thread it made. Without an id from the
+					// caller the id follows from the message, so retries and racing bots agree too.
+					const threadId = id ?? (yield* derivedThreadChannelId(messageId))
+
+					/** The thread replies go to when there is one, for a caller who reads the parent. */
+					const existingThread = Effect.gen(function* () {
+						const parentChannel = yield* channelRepo.findById(parentChannelId)
+						if (Option.isNone(parentChannel) || parentChannel.value.deletedAt !== null) {
+							return yield* new InternalServerError({
+								message: "Parent channel for message was not found",
+								detail: `messageId=${messageId} parentChannelId=${parentChannelId}`,
+							})
+						}
+						const parent = parentChannel.value
+						yield* channelPolicy.canCreate(parent.organizationId)
+						yield* requireChannelReader(parentChannelId, user.id)
+
+						// A message inside a thread replies in that thread.
+						if (parent.type === "thread") return { parent, thread: Option.some(parent) }
+
+						if (requestedOrganizationId && requestedOrganizationId !== parent.organizationId) {
+							return yield* new InvalidChannelRequestError({
+								message: "The thread's organization does not match the message's",
+							})
+						}
+						const thread = yield* channelRepo.findById(threadId)
+						if (
+							Option.isSome(thread) &&
+							(thread.value.type !== "thread" ||
+								thread.value.parentChannelId !== parentChannelId)
+						) {
+							return yield* new InvalidChannelRequestError({
+								message: "The thread id is taken by another channel",
+							})
+						}
+						return { parent, thread }
+					})
+
+					// Asked of the other stores before the transaction, which then looks again.
+					const found = yield* existingThread
+					if (Option.isNone(found.thread)) {
+						yield* requireMessage(parentChannelId, messageId, user.id)
+						// Last, so little time passes between this answer and the transaction.
+						yield* requireUnusedChannelId(threadId).pipe(
+							// Taken by this very thread, when another request opened it meanwhile.
+							Effect.catchTag("InvalidChannelRequestError", (taken) =>
+								Effect.flatMap(existingThread, ({ thread }) =>
+									Option.isSome(thread) ? Effect.void : Effect.fail(taken),
+								),
+							),
+						)
+					}
+
+					return yield* db.transaction(
 						Effect.gen(function* () {
-							const user = yield* CurrentUser.Context
-
-							// The message lives in the parent's ChannelObject; the client names its
-							// channel. The parent's link is set there, through the outbox.
-							if (parentChannelId === undefined) {
-								return yield* new InvalidChannelRequestError({
-									message: "channel.createThread needs the message's `channelId`",
-								})
-							}
-							const parentChannel = yield* channelRepo.findById(parentChannelId)
-							if (Option.isNone(parentChannel) || parentChannel.value.deletedAt !== null) {
-								return yield* new InternalServerError({
-									message: "Parent channel for message was not found",
-									detail: `messageId=${messageId} parentChannelId=${parentChannelId}`,
-								})
-							}
-
-							// A message inside a thread replies in that thread.
-							if (parentChannel.value.type === "thread") {
-								yield* channelPolicy.canCreate(parentChannel.value.organizationId)
+							const { parent, thread } = yield* existingThread
+							if (Option.isSome(thread)) {
 								return new ChannelResponse({
-									data: parentChannel.value,
+									data: thread.value,
 									transactionId: yield* generateTransactionId(),
 								})
-							}
-
-							const organizationId = parentChannel.value.organizationId
-							if (requestedOrganizationId && requestedOrganizationId !== organizationId) {
-								return yield* new InvalidChannelRequestError({
-									message: "The thread's organization does not match the message's",
-								})
-							}
-
-							yield* channelPolicy.canCreate(organizationId)
-
-							// A retried create (same id) returns the thread it made. Without an id from the
-							// caller the id follows from the message, so retries and racing bots agree too.
-							const threadId = id ?? (yield* derivedThreadChannelId(messageId))
-							{
-								const existing = yield* channelRepo.findById(threadId)
-								if (Option.isSome(existing)) {
-									if (
-										existing.value.type !== "thread" ||
-										existing.value.parentChannelId !== parentChannelId
-									) {
-										return yield* new InvalidChannelRequestError({
-											message: "The thread id is taken by another channel",
-										})
-									}
-									return new ChannelResponse({
-										data: existing.value,
-										transactionId: yield* generateTransactionId(),
-									})
-								}
-								yield* requireUnusedChannelId(threadId)
 							}
 
 							const createdChannel = yield* channelRepo
@@ -323,7 +375,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 									name: name ?? DEFAULT_THREAD_NAME,
 									icon: null,
 									type: "thread" as const,
-									organizationId,
+									organizationId: parent.organizationId,
 									parentChannelId,
 									sectionId: null,
 									deletedAt: null,
@@ -350,7 +402,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 							})
 						}),
 					)
-					.pipe(withRemapDbErrors("Channel", "create")),
+				}).pipe(withRemapDbErrors("Channel", "create")),
 
 			"channel.generateName": ({ channelId }) =>
 				Effect.gen(function* () {

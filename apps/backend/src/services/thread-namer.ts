@@ -29,26 +29,22 @@ export interface ThreadNamingContext {
 	readonly replies: ReadonlyArray<ThreadLine>
 }
 
-const NAMING_PROMPT = `You are a helpful assistant that generates concise, descriptive thread names.
+export const threadNamingPrompt = (context: ThreadNamingContext): string => {
+	const replies = context.replies.map((line) => `${line.author}: ${line.content}`).join("\n")
+	return `You are a helpful assistant that generates concise, descriptive thread names.
 Based on the conversation below, generate a short thread name (3-6 words max) that captures the main topic.
 The name should be descriptive but brief, like a subject line.
 
 Do not use quotes, colons, or special formatting. Just return the plain thread name.
 
 Original message that started the thread:
-Author: {originalAuthor}
-Content: {originalContent}
+Author: ${context.original?.author ?? "(unknown)"}
+Content: ${context.original?.content ?? "(not available)"}
 
 Thread replies:
-{threadMessages}
+${replies || "(no replies yet)"}
 
 Generate a concise thread name:`
-
-export const threadNamingPrompt = (context: ThreadNamingContext): string => {
-	const replies = context.replies.map((line) => `${line.author}: ${line.content}`).join("\n")
-	return NAMING_PROMPT.replace("{originalAuthor}", context.original?.author ?? "(unknown)")
-		.replace("{originalContent}", context.original?.content ?? "(not available)")
-		.replace("{threadMessages}", replies || "(no replies yet)")
 }
 
 /** The model's answer as a channel name: unquoted, at most 50 characters, never empty. */
@@ -123,31 +119,20 @@ export class ThreadNamer extends Context.Service<
 				if (response.status < 200 || response.status >= 300) {
 					// A refused key, request or model (one OpenRouter retired) answers the same next time,
 					// and the outbox retries a failure for good: the thread keeps its name.
-					const body = yield* response.text.pipe(
-						Effect.catchTag("HttpClientError", () => Effect.succeed("")),
-					)
+					// The answer can quote the messages: it is not read.
 					yield* Effect.logWarning("Thread naming was refused", {
 						status: response.status,
 						model: MODEL,
-						body: body.slice(0, 300),
 					})
 					return Option.none<string>()
 				}
+				// Neither error is kept as the cause: both can quote the answer.
+				const unexpected = () =>
+					Effect.fail(new ThreadNamingError({ message: "Unexpected OpenRouter answer" }))
 				const completion = yield* HttpClientResponse.schemaBodyJson(Completion)(response).pipe(
-					Effect.catchTags({
-						HttpClientError: (cause) =>
-							Effect.fail(
-								new ThreadNamingError({ message: "OpenRouter request failed", cause }),
-							),
-						SchemaError: (cause) =>
-							Effect.fail(
-								new ThreadNamingError({ message: "Unexpected OpenRouter answer", cause }),
-							),
-					}),
+					Effect.catchTags({ HttpClientError: unexpected, SchemaError: unexpected }),
 				)
-				const generated = cleanThreadName(completion.choices[0]?.message.content ?? "")
-				yield* Effect.annotateCurrentSpan({ "thread.generated_name": generated })
-				return Option.some(generated)
+				return Option.some(cleanThreadName(completion.choices[0]?.message.content ?? ""))
 			})
 
 			return { name }

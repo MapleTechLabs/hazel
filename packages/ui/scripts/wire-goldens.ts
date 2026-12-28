@@ -218,6 +218,39 @@ const utf8: Stream = {
 	inbound: [["fire", 3, "press", { note: "日本語 ✓" }, 2]],
 }
 
+const styles: Stream = {
+	about: "Styles (v3): each sent once, worn by number, with values set while rendering, whole, then taken off.",
+	batches: [
+		[
+			[
+				"style",
+				1,
+				{
+					e: [
+						{ c: {}, d: { padding: 8 } },
+						{ c: { hover: true }, d: { opacity: 0.5 } },
+					],
+				},
+			],
+			["create", 1, "ts:box"],
+			["props", 1, { style: 1 }],
+			["create", 2, "ts:box"],
+			["props", 2, { label: "bar", style: { s: 1, d: { width: 10 } } }],
+			["insert", 1, 2, null],
+			["insert", 0, 1, null],
+		],
+		[
+			["style", 2, { e: [{ c: {}, d: { gap: 4 } }] }],
+			["props", 1, { style: 2 }],
+			["props", 2, { style: 1 }],
+		],
+		[
+			["props", 1, { style: { e: [{ c: {}, d: { gap: 2 } }] } }],
+			["props", 2, { style: null }],
+		],
+	],
+}
+
 const streams = {
 	"host-session": hostSession,
 	"detach-reattach": detach,
@@ -225,6 +258,7 @@ const streams = {
 	"text-revision": revisions,
 	commands,
 	utf8,
+	styles,
 } as const satisfies Readonly<Record<string, Stream>>
 
 const steps = (stream: Stream) =>
@@ -256,11 +290,13 @@ interface Golden {
 const rejects = {
 	about: "Batches both decoders refuse, by error kind.",
 	rejects: [
-		{ batch: { v: 3, seq: 1, ops: [] }, error: "unsupportedVersion" },
-		{ batch: { v: 2, seq: 1, ops: [["element", 1, "div"]] }, error: "unknownOp" },
-		{ batch: { v: 2, ops: [] }, error: "malformed" },
-		{ batch: { v: 2, seq: 1, ops: [["create", "1", "ts:text"]] }, error: "malformed" },
-		{ batch: { v: 2, seq: 1, ops: [["command", 1, 2, "explode", null]] }, error: "malformed" },
+		{ batch: { v: WIRE_VERSION - 1, seq: 1, ops: [] }, error: "unsupportedVersion" },
+		{ batch: { v: WIRE_VERSION + 1, seq: 1, ops: [] }, error: "unsupportedVersion" },
+		{ batch: { v: WIRE_VERSION, seq: 1, ops: [["element", 1, "div"]] }, error: "unknownOp" },
+		{ batch: { v: WIRE_VERSION, ops: [] }, error: "malformed" },
+		{ batch: { v: WIRE_VERSION, seq: 1, ops: [["create", "1", "ts:text"]] }, error: "malformed" },
+		{ batch: { v: WIRE_VERSION, seq: 1, ops: [["command", 1, 2, "explode", null]] }, error: "malformed" },
+		{ batch: { v: WIRE_VERSION, seq: 1, ops: [["style", 1, 2]] }, error: "malformed" },
 	],
 }
 

@@ -4,7 +4,7 @@ import type { CurrentUser } from "@hazel/domain"
 import type { AgentScope } from "@hazel/domain/http"
 import { ChannelId, MessageId, OrganizationId, type UserId } from "@hazel/schema"
 import { DateTime, Effect, Option, Schema } from "effect"
-import { ID_BATCH } from "../../lib/sql-limits"
+import { byIdBatch } from "../../lib/sql-limits"
 import type { AgentPrincipal } from "../../services/agent-access"
 import { Directory } from "../../services/directory"
 import type { ObjectStorage } from "../../services/object-storage"
@@ -107,13 +107,13 @@ export const channelInfo = Effect.fn("Mcp.channelInfo")(function* (channelId: Ch
 
 /** Display names for user ids, from the directory. */
 export const namesOf = Effect.fn("Mcp.namesOf")(function* (ids: Iterable<string>) {
-	// One statement binds at most 100 parameters (`lib/sql-limits.ts`).
-	const unique = [...new Set(ids)].slice(0, ID_BATCH)
-	if (unique.length === 0) return new Map<string, string>()
-	const rows = yield* (yield* Directory).db.run(
-		SQLite.from(schema.usersTable)
-			.select("id", "firstName", "lastName")
-			.where(($) => [$.id.in_(...(unique as Array<UserId>))]),
+	const { db } = yield* Directory
+	const rows = yield* byIdBatch([...new Set(ids)] as Array<UserId>, (batch) =>
+		db.run(
+			SQLite.from(schema.usersTable)
+				.select("id", "firstName", "lastName")
+				.where(($) => [$.id.in_(...batch)]),
+		),
 	)
 
 	return new Map(rows.map((row) => [row.id as string, `${row.firstName} ${row.lastName}`.trim()]))

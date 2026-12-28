@@ -54,24 +54,30 @@ export const ChatSyncList = Schema.Struct({
 })
 export type ChatSyncList = typeof ChatSyncList.Type
 
-/** Why a provider resource list failed: not connected, the provider refused, or a common reason. */
+/**
+ * Why a provider resource list failed: not connected, a workspace the connected account does not
+ * manage, the provider did not answer or refused, or a common reason.
+ */
 export const ResourceFailure = Schema.Union([
-	Schema.Literals(["NotConnected", "ProviderError"]),
+	Schema.Literals(["NotConnected", "NotManaged", "ProviderUnavailable", "ProviderError"]),
 	CommonReason,
 ])
 export type ResourceFailure = typeof ResourceFailure.Type
 
 export const CreateConnectionFailure = Schema.Union([
-	Schema.Literals(["AlreadyExists", "NotConnected"]),
+	Schema.Literals(["AlreadyExists", "NotConnected", "NotManaged", "ProviderUnavailable", "NotPermitted"]),
 	CommonReason,
 ])
 export type CreateConnectionFailure = typeof CreateConnectionFailure.Type
 
-export const DeleteConnectionFailure = Schema.Union([Schema.Literal("NotFound"), CommonReason])
+export const DeleteConnectionFailure = Schema.Union([
+	Schema.Literals(["NotFound", "NotPermitted"]),
+	CommonReason,
+])
 export type DeleteConnectionFailure = typeof DeleteConnectionFailure.Type
 
 export const EmailInboxFailure = Schema.Union([
-	Schema.Literals(["ChannelNotFound", "ChannelLinked", "NotFound"]),
+	Schema.Literals(["ChannelNotFound", "ChannelLinked", "NotFound", "NotPermitted"]),
 	CommonReason,
 ])
 export type EmailInboxFailure = typeof EmailInboxFailure.Type
@@ -159,7 +165,33 @@ export const isChatSyncProvider = Schema.is(ChatSyncProvider)
 
 /** Whether a failure is transient, so the page offers "Try again". */
 export const isRetryable = (reason: string): boolean =>
-	reason === "Offline" || reason === "Timeout" || reason === "Unavailable" || reason === "Unexpected"
+	reason === "Offline" ||
+	reason === "Timeout" ||
+	reason === "Unavailable" ||
+	reason === "ProviderUnavailable" ||
+	reason === "Unexpected"
+
+/** The copy for someone who may not change what syncs here. */
+export const NOT_PERMITTED = {
+	title: "You can't change this",
+	description: "Only admins and owners can manage this workspace's integrations.",
+} satisfies FailureMessage
+
+/** The copy for a workspace the org cannot sync now, and for a provider that did not answer. */
+export const providerFailureCopy = (provider: ChatSyncProvider) => {
+	const { name, workspaceKind, copy } = PROVIDERS[provider]
+	return {
+		NotConnected: { title: `${name} not connected`, description: copy.createNotConnected },
+		NotManaged: {
+			title: `${name} account can't manage this ${workspaceKind}`,
+			description: `Reconnect ${name} in Integrations with an account that manages it.`,
+		},
+		ProviderUnavailable: {
+			title: `${name} isn't responding`,
+			description: "Please try again in a moment.",
+		},
+	}
+}
 
 /** The copy for a provider list (`resource`: "guilds", "channels") that failed to load. */
 export const resourceFailureCopy = (
@@ -169,6 +201,7 @@ export const resourceFailureCopy = (
 ): FailureMessage => {
 	const { name, copy } = PROVIDERS[provider]
 	return toFailureMessage(reason, {
+		...providerFailureCopy(provider),
 		NotConnected: { title: `Connect ${name} first`, description: copy.notConnected(resource) },
 		ProviderError: { title: `Could not load ${name} ${resource}`, description: copy.providerError },
 	})
@@ -223,6 +256,7 @@ export const emailFailureCopy = (reason: EmailInboxFailure): FailureMessage =>
 			description: "This channel already has an inbox. Pick another channel.",
 		},
 		NotFound: { title: "Inbox not found", description: "This inbox may have been removed." },
+		NotPermitted: NOT_PERMITTED,
 	})
 
 // A CONNECTION'S CHANNEL LINKS (`/settings/chat-sync/:connectionId`)
@@ -257,11 +291,18 @@ export const ListLinksFailure = Schema.Union([Schema.Literal("ConnectionNotFound
 export type ListLinksFailure = typeof ListLinksFailure.Type
 
 /** Removing, pausing, resuming or redirecting a link. */
-export const LinkFailure = Schema.Union([Schema.Literal("LinkNotFound"), CommonReason])
+export const LinkFailure = Schema.Union([Schema.Literals(["LinkNotFound", "NotPermitted"]), CommonReason])
 export type LinkFailure = typeof LinkFailure.Type
 
 export const CreateLinkFailure = Schema.Union([
-	Schema.Literals(["ConnectionNotFound", "AlreadyLinked"]),
+	Schema.Literals([
+		"ConnectionNotFound",
+		"AlreadyLinked",
+		"NotPermitted",
+		"NotConnected",
+		"NotManaged",
+		"ProviderUnavailable",
+	]),
 	CommonReason,
 ])
 export type CreateLinkFailure = typeof CreateLinkFailure.Type
@@ -280,16 +321,25 @@ export const linkFailureCopy = (reason: LinkFailure): FailureMessage =>
 			title: "Link not found",
 			description: "This channel link may have already been removed.",
 		},
+		NotPermitted: NOT_PERMITTED,
 	})
 
-export const createLinkFailureCopy = (reason: CreateLinkFailure): FailureMessage =>
+export const createLinkFailureCopy = (
+	provider: ChatSyncProvider,
+	reason: CreateLinkFailure,
+): FailureMessage =>
 	toFailureMessage(reason, {
+		...providerFailureCopy(provider),
 		ConnectionNotFound: {
 			title: "Connection not found",
 			description: "This sync connection may have been deleted.",
 		},
 		// This pair, or the external channel synced by another organization.
 		AlreadyLinked: { title: "Link already exists", description: "This channel is already synced." },
+		NotPermitted: {
+			title: "You can't link this channel",
+			description: "Only admins and owners can link channels.",
+		},
 	})
 
 /** "Both", "Hazel to Slack", "Slack to Hazel". */

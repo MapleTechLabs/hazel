@@ -12,6 +12,7 @@ import type { AudioProcessorOptions } from "livekit-client"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import plainUrl from "@sapphi-red/web-noise-suppressor/rnnoise.wasm?url"
 import simdUrl from "@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url"
+import { audioAtFullSpeed } from "./audio-clock.testing"
 import { FRAME_SIZE, MODEL_DELAY, MODEL_RATE } from "./denoise"
 import { meterGraph } from "./devices"
 import { levelOf } from "./gate"
@@ -33,7 +34,8 @@ beforeAll(async () => {
 	await userEvent.click(document.body)
 	context = new AudioContext()
 	await context.resume()
-})
+	await audioAtFullSpeed(context)
+}, 30_000)
 
 afterEach(async () => {
 	vi.restoreAllMocks()

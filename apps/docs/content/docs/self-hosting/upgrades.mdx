@@ -27,7 +27,9 @@ From the clone you installed with, it:
    release is newer: an **older** release, or a running commit it cannot check (the install
    does not answer, or runs a commit the clone lacks), needs `--allow-downgrade`. If the install
    already runs that release, it deploys it again, which finishes an upgrade that failed midway.
-4. Asks you to confirm, checks the release out, runs `bun install`, and deploys with
+4. Stops if the release is too old for the account's [state store](#the-state-store), before it
+   switches anything.
+5. Asks you to confirm, checks the release out, runs `bun install`, and deploys with
    `customer:deploy`, so the release's own installer and checks do the deploy.
 
 For scripts, `--yes` skips the question.
@@ -60,6 +62,27 @@ curl https://api.chat.acme.com/version
 Migrations only go forward, so `customer:upgrade` refuses a release older than the one running.
 `--allow-downgrade` overrides that; use it only for a release with no new migrations in
 between, and when in doubt, fix forward with a newer release instead.
+
+### The state store
+
+Migrations are not the only thing that goes one way. The deploy keeps its records in a state store,
+one Worker (`alchemy-state-store`) per Cloudflare account, and a release with a newer deploy tool
+(Alchemy) can raise the store's version. A release from before that step **cannot deploy any more**,
+even with no migrations in between.
+
+| State store | First Alchemy that can use it |
+| ----------- | ----------------------------- |
+| v9          | `2.0.0-beta.88`               |
+| v8          | `2.0.0-beta.85`               |
+
+A release's Alchemy is `@alchemy.run/cloudflare` in its root `package.json`. `customer:upgrade`
+compares the two before it switches releases and refuses one that is too old; `--allow-downgrade`
+does not override that. If it cannot read either version, it warns and goes on. `customer:deploy` on a
+release you checked out by hand does not check: such a deploy stops with "newer than this Alchemy's".
+
+The store is shared by everything Alchemy deploys in that account, so another project there can
+raise it too. The way out is always a newer Hazel release, never deleting the store: it holds the
+record of what the install consists of.
 
 ## Deploying something other than a release
 

@@ -1,7 +1,9 @@
 /**
  * Bot gateway publishes, delivered by the sending `ChannelObject` itself after its commit: one
- * envelope per bot in the channel's `channel_bots` (projected by the `OrgObject`), appended to the
- * bot's `BotGateway` object (`bindBotGateways`). Replaces the global message outbox for these.
+ * envelope per bot the message goes to, appended to the bot's `BotGateway` object
+ * (`bindBotGateways`). Replaces the global message outbox for these. Which bots is the `OrgObject`'s
+ * answer at delivery (`../org/message-bots.ts`); a channel whose `channel_bots` is empty (its
+ * organization has no bots) does not ask.
  *
  * One outbox row reaches several bots, and a retry (some appends failed) appends to all of them
  * again: each append's `deliveryId` is derived from the row and the bot (`withRowDeliveryIds`), and
@@ -11,7 +13,7 @@ import { Crypto } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { BotGatewayInteractionCreatePayload, createBotGatewayPartitionKey } from "@hazel/domain"
 import { Message } from "@hazel/domain/models"
-import { BotId, OrganizationId } from "@hazel/schema"
+import { BotId, ChannelId, OrganizationId } from "@hazel/schema"
 import { Effect, Layer, Option, Schema } from "effect"
 import { messageEventEnvelope } from "../../../services/bot-gateway-service"
 import { BotGatewayTransport } from "../../../services/bot-gateway-transport"
@@ -22,7 +24,11 @@ import {
 	publishChannelEvent,
 	publishChannelMemberEvent,
 } from "../org/bot-events"
-import { defineEffect, type EffectReceivers } from "./registry"
+import { MessageBotsCall } from "../org/message-bots"
+import { callObject } from "../calls"
+import { orgTarget } from "../kinds"
+import type { ObjectStubs } from "../protocol"
+import { CurrentEffectSender, defineEffect, type EffectReceivers } from "./registry"
 
 export const MessageEventPayload = Schema.Struct({
 	organizationId: OrganizationId,
@@ -90,12 +96,28 @@ export const withRowDeliveryIds = (rowId: string) =>
 		),
 	)
 
+/**
+ * The channel whose object sends the event, whoever wrote the message: a shared channel's messages are
+ * in its host's, those of a thread in the thread's, which is of the organization that opened it.
+ */
+const sendingChannel = Effect.flatMap(CurrentEffectSender, (sender) =>
+	sender.kind === "channel"
+		? Effect.succeed(ChannelId.make(sender.id))
+		: Effect.die(`A message event sent by ${sender.kind}`),
+)
+
 export const botGatewayReceivers = {
 	"botGateway.messageEvent": (payload) =>
 		Effect.gen(function* () {
 			const db = yield* Database.Database
 			const transport = yield* BotGatewayTransport
-			const bots = yield* db.run(SQLite.from(schema.channelBotsTable).select("botId", "region"))
+			const installed = yield* db.first(SQLite.from(schema.channelBotsTable).select("botId").limit(1))
+			if (Option.isNone(installed)) return
+			const channel = yield* sendingChannel
+			const bots = yield* callObject(MessageBotsCall, orgTarget(payload.organizationId), {
+				channelId: channel,
+			})
+			yield* Effect.annotateCurrentSpan({ "bot_gateway.bots": bots.length })
 			if (bots.length === 0) return
 			const author = Option.getOrUndefined(yield* authorOf(payload.message.authorId))
 			yield* Effect.forEach(
@@ -113,7 +135,6 @@ export const botGatewayReceivers = {
 					),
 				{ concurrency: 8, discard: true },
 			)
-			yield* Effect.annotateCurrentSpan({ "bot_gateway.bots": bots.length })
 		}),
 	"botGateway.interaction": ({ botId, interaction, region }) =>
 		Effect.flatMap(BotGatewayTransport, (transport) =>
@@ -136,4 +157,7 @@ export const botGatewayReceivers = {
 		),
 	"botGateway.channelEvent": publishChannelEvent,
 	"botGateway.channelMemberEvent": publishChannelMemberEvent,
-} satisfies EffectReceivers<typeof BotGatewayEffects, Database.Database | BotGatewayTransport | Directory>
+} satisfies EffectReceivers<
+	typeof BotGatewayEffects,
+	Database.Database | BotGatewayTransport | Directory | ObjectStubs | CurrentEffectSender
+>

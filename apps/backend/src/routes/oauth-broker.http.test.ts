@@ -10,6 +10,7 @@ import { HttpClient, HttpClientResponse, HttpServerRequest, HttpServerResponse }
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatSyncInstallations } from "../services/chat-sync/chat-sync-installations"
 import { Directory } from "../services/directory"
+import { HazelSession } from "../services/hazel-session"
 import { OAuthProviderRegistry } from "../services/oauth"
 import { createLinearOAuthProvider } from "../services/oauth/providers/linear-oauth-provider"
 import {
@@ -30,10 +31,20 @@ import {
 	sign,
 } from "../services/oauth-broker/crypto"
 import { BROKER_HEADERS } from "../services/oauth-broker/protocol"
-import { exitCodec } from "../worker/objects/calls"
+import { exitCodec, payloadCodec } from "../worker/objects/calls"
+import {
+	ConnectFlowRefusedError,
+	FinishConnectFlowCall,
+	HoldHandBackCall,
+} from "../worker/objects/org/connect-flows"
 import { ConnectIntegrationCall } from "../worker/objects/org/integrations"
 import { ObjectStubs } from "../worker/objects/protocol"
-import { handleBrokerCallbackRoute, handleBrokeredWebhookRoute, handleStartRoute } from "./oauth-broker.http"
+import {
+	handleBrokerCallbackRoute,
+	handleBrokeredWebhookRoute,
+	handleBrokerFinishRoute,
+	handleStartRoute,
+} from "./oauth-broker.http"
 
 const brokerKey = await Effect.runPromise(generateBrokerSigningKey)
 const acme = await Effect.runPromise(generateInstanceKeys)
@@ -124,6 +135,12 @@ const registry = Layer.succeed(OAuthProviderRegistry, {
 		),
 } as never)
 
+/** The browser on the instance, signed in as `USER`. */
+const sessions = Layer.succeed(HazelSession, {
+	sessionFromCookie: () =>
+		Effect.succeedSome({ user: { id: USER }, sessionId: "session", expiresAt: Date.now() + 60_000 }),
+} as never)
+
 const makeDirectory = (routes: Map<string, string> = new Map()) =>
 	Layer.succeed(Directory, {
 		brokerRoute: (provider: string, externalId: string) =>
@@ -135,6 +152,8 @@ const makeDirectory = (routes: Map<string, string> = new Map()) =>
 		upsertBrokerRoute: (row: { provider: string; externalId: string; instanceId: string }) =>
 			Effect.sync(() => void routes.set(`${row.provider}:${row.externalId}`, row.instanceId)),
 		integration: () => Effect.succeed(Option.none()),
+		membership: (userId: UserId, organizationId: OrganizationId) =>
+			Effect.succeedSome({ userId, organizationId, deletedAt: null }),
 	} as never)
 
 const github = Layer.succeed(GitHub.GitHubAppJWTService, {
@@ -145,24 +164,46 @@ const github = Layer.succeed(GitHub.GitHubAppJWTService, {
 	buildInstallationUrl: () => Effect.die("unused"),
 } as never)
 
-/** The org object: records what `ConnectIntegrationCall` carried. */
+const FLOW = "flow-1"
+const HELD = "flow-1-held"
+
+/** The org object: one flow in flight, and what `ConnectIntegrationCall` carried. */
 const makeOrgObject = () => {
 	const calls: Array<unknown> = []
-	const encode = Schema.encodeSync(exitCodec(ConnectIntegrationCall) as never)
-	const decodePayload = Schema.decodeUnknownSync(
-		Schema.toCodecJson(ConnectIntegrationCall.payload) as never,
-	)
+	const flows = new Map<string, string | null>([[FLOW, null]])
+	const encode = Schema.encodeSync(exitCodec(ConnectIntegrationCall))
+	const decodePayload = Schema.decodeUnknownSync(payloadCodec(ConnectIntegrationCall))
+	const refused = Exit.fail(new ConnectFlowRefusedError({ reason: "unknown" }))
+	const hold = (payload: unknown) => {
+		const { id, handBack } = Schema.decodeUnknownSync(payloadCodec(HoldHandBackCall))(payload)
+		if (!flows.delete(id)) return Schema.encodeSync(exitCodec(HoldHandBackCall))(refused)
+		flows.set(HELD, handBack)
+		return Schema.encodeSync(exitCodec(HoldHandBackCall))(Exit.succeed({ id: HELD }))
+	}
+	const finish = (payload: unknown) => {
+		const { id } = Schema.decodeUnknownSync(payloadCodec(FinishConnectFlowCall))(payload)
+		const handBack = flows.get(id)
+		return Schema.encodeSync(exitCodec(FinishConnectFlowCall))(
+			handBack !== undefined && flows.delete(id)
+				? Exit.succeed({ level: "organization", startedAt: Date.now(), handBack })
+				: refused,
+		)
+	}
 	const layer = Layer.succeed(ObjectStubs, {
 		get: () =>
 			({
-				call: (request: { payload: unknown }) => {
+				call: (request: { name: string; payload: unknown }) => {
+					if (request.name === HoldHandBackCall.name)
+						return Effect.succeed({ exit: hold(request.payload) })
+					if (request.name === FinishConnectFlowCall.name)
+						return Effect.succeed({ exit: finish(request.payload) })
 					calls.push(decodePayload(request.payload))
 					return Effect.succeed({
 						exit: encode(
 							Exit.succeed({
 								connectionId: "7d1f3a52-0d6e-4b8e-9f4c-2a6b8c0d1e2f",
 								botInstalled: false,
-							}) as never,
+							}),
 						),
 					})
 				},
@@ -205,6 +246,7 @@ const signedState = async () => {
 				userId: USER,
 				level: "organization",
 				returnTo: `${FRONTEND}/acme/settings/integrations/linear`,
+				flow: FLOW,
 			}),
 		),
 	)
@@ -271,21 +313,35 @@ describe("broker callback → instance", () => {
 		return { handBack, brokerState }
 	}
 
-	const postToInstance = async (fields: Record<string, string>) => {
-		const org = makeOrgObject()
-		const response = await run(
-			handleBrokerCallbackRoute.pipe(
-				asRequest(
-					new Request(`${ACME_API}/integrations/linear/broker-callback`, {
-						method: "POST",
-						headers: { "content-type": "application/x-www-form-urlencoded" },
-						body: new URLSearchParams(fields).toString(),
-					}),
-				),
-			),
-			Layer.mergeAll(registry, org.layer, chatSync, config(instanceEnv)),
+	/** The broker's page posts to the instance, and the browser follows with its session. */
+	const postToInstance = async (fields: Record<string, string>, org = makeOrgObject()) => {
+		const layer = Layer.mergeAll(
+			registry,
+			makeDirectory(),
+			sessions,
+			org.layer,
+			chatSync,
+			config(instanceEnv),
 		)
-		return { web: toWeb(response), calls: org.calls }
+		const url = `${ACME_API}/integrations/linear/broker-callback`
+		const posted = toWeb(
+			await run(
+				handleBrokerCallbackRoute.pipe(
+					asRequest(
+						new Request(url, {
+							method: "POST",
+							headers: { "content-type": "application/x-www-form-urlencoded" },
+							body: new URLSearchParams(fields).toString(),
+						}),
+					),
+				),
+				layer,
+			),
+		)
+		const next = new URL(posted.headers.get("location") ?? "", ACME_API)
+		if (next.origin !== ACME_API) return { web: posted, calls: org.calls }
+		const web = toWeb(await run(handleBrokerFinishRoute.pipe(asRequest(new Request(next))), layer))
+		return { web, calls: org.calls }
 	}
 
 	it("exchanges the code with Hazel's credentials and hands sealed tokens to the instance, which saves them", async () => {
@@ -313,6 +369,18 @@ describe("broker callback → instance", () => {
 			metadata: { brokered: true },
 			tokens: { accessToken: "lin-access", refreshToken: "lin-refresh", scope: "read,write" },
 		})
+	})
+
+	it("saves a hand-back once", async () => {
+		const { handBack } = await startAndCallback("good-code")
+		const { fields } = await fieldsOf(handBack)
+		const org = makeOrgObject()
+		await postToInstance({ payload: fields.payload ?? "" }, org)
+		const { web } = await postToInstance({ payload: fields.payload ?? "" }, org)
+		const location = new URL(web.headers.get("location") ?? "")
+		expect(location.href.startsWith(`${FRONTEND}/acme/settings/integrations/linear`)).toBe(true)
+		expect(location.searchParams.get("error_code")).toBe("invalid_state")
+		expect(org.calls).toHaveLength(1)
 	})
 
 	it("hands a failed exchange back as an error the instance shows where the user started", async () => {

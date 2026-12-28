@@ -64,11 +64,11 @@ public enum TesseraTheme {
 	public struct ThemeID: Sendable, Hashable {
 		public let rawValue: String
 		public init(_ rawValue: String) { self.rawValue = rawValue }
-		public static let root = ThemeID("18ug9tn")
-		public static let dense = ThemeID("dense-o2b8vc")
-		public static let dark = ThemeID("dark-2pp4dm")
-		public static let light = ThemeID("light-1pgsdic")
-		public static let media = ThemeID("media-r96jbm")
+		public static let root = ThemeID("huzgf8")
+		public static let dense = ThemeID("dense-1eney5a")
+		public static let dark = ThemeID("dark-i4rjq0")
+		public static let light = ThemeID("light-z2z3ka")
+		public static let media = ThemeID("media-x81sts")
 	}
 
 	public struct ThemeTable: Sendable {
@@ -86,14 +86,14 @@ public enum TesseraTheme {
 	}
 
 	public static let tables: [String: ThemeTable] = [
-		"18ug9tn": ThemeTable(
-			id: "18ug9tn",
+		"huzgf8": ThemeTable(
+			id: "huzgf8",
 			parentId: nil,
 			colorScheme: nil,
 			colors: [
 			"accent-fg": ThemedColor(light: RGBA(r: 0.34902, g: 0.145098, b: 0.862745, a: 1), dark: RGBA(r: 0.741176, g: 0.705882, b: 0.996078, a: 1)),
-			"account-card": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 0.2), dark: RGBA(r: 0.152897, g: 0.152887, b: 0.16577, a: 0.2)),
-			"account-card-hover": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 0.5), dark: RGBA(r: 0.152897, g: 0.152887, b: 0.16577, a: 0.5)),
+			"account-card": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 0.2), dark: RGBA(r: 0.179236, g: 0.179236, b: 0.179236, a: 0.2)),
+			"account-card-hover": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 0.5), dark: RGBA(r: 0.179236, g: 0.179236, b: 0.179236, a: 0.5)),
 			"bar-divider": ThemedColor(light: RGBA(r: 0.035374, g: 0.035359, b: 0.044318, a: 0.07), dark: RGBA(r: 0, g: 0, b: 0, a: 0)),
 			"bg": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.073002, g: 0.073002, b: 0.073002, a: 1)),
 			"border": ThemedColor(light: RGBA(r: 0.894477, g: 0.894477, b: 0.906151, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 0.085)),
@@ -210,7 +210,7 @@ public enum TesseraTheme {
 			"secondary-icon-hover": ThemedColor(light: RGBA(r: 0.035374, g: 0.035359, b: 0.044318, a: 0.9), dark: RGBA(r: 0.980256, g: 0.980256, b: 0.980256, a: 0.9)),
 			"secondary-soft": ThemedColor(light: RGBA(r: 0.956385, g: 0.956385, b: 0.959343, a: 0.8), dark: RGBA(r: 0.150332, g: 0.150332, b: 0.150332, a: 0.8)),
 			"secondary-track": ThemedColor(light: RGBA(r: 0.956385, g: 0.956385, b: 0.959343, a: 0.7), dark: RGBA(r: 0.150332, g: 0.150332, b: 0.150332, a: 0.7)),
-			"segment-selected": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.152897, g: 0.152887, b: 0.16577, a: 1)),
+			"segment-selected": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.179236, g: 0.179236, b: 0.179236, a: 1)),
 			"selection-bg": ThemedColor(light: RGBA(r: 0.921569, g: 0.913725, b: 0.996078, a: 1), dark: RGBA(r: 0.243137, g: 0.109804, b: 0.588235, a: 1)),
 			"selection-fg": ThemedColor(light: RGBA(r: 0.34902, g: 0.145098, b: 0.862745, a: 1), dark: RGBA(r: 0.85098, g: 0.839216, b: 0.996078, a: 1)),
 			"separator": ThemedColor(light: RGBA(r: 0.035374, g: 0.035359, b: 0.044318, a: 0.07), dark: RGBA(r: 1, g: 1, b: 1, a: 0.07)),
@@ -386,9 +386,9 @@ public enum TesseraTheme {
 			"floating": MaterialSpec(variant: .regular, fallback: ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.117618, g: 0.117618, b: 0.117618, a: 1)), tint: nil),
 		]
 		),
-		"dense-o2b8vc": ThemeTable(
-			id: "dense-o2b8vc",
-			parentId: "18ug9tn",
+		"dense-1eney5a": ThemeTable(
+			id: "dense-1eney5a",
+			parentId: "huzgf8",
 			colorScheme: nil,
 			colors: [:],
 			space: [
@@ -407,9 +407,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"dark-2pp4dm": ThemeTable(
-			id: "dark-2pp4dm",
-			parentId: "18ug9tn",
+		"dark-i4rjq0": ThemeTable(
+			id: "dark-i4rjq0",
+			parentId: "huzgf8",
 			colorScheme: .dark,
 			colors: [:],
 			space: [:],
@@ -420,9 +420,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"light-1pgsdic": ThemeTable(
-			id: "light-1pgsdic",
-			parentId: "18ug9tn",
+		"light-z2z3ka": ThemeTable(
+			id: "light-z2z3ka",
+			parentId: "huzgf8",
 			colorScheme: .light,
 			colors: [:],
 			space: [:],
@@ -433,9 +433,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"media-r96jbm": ThemeTable(
-			id: "media-r96jbm",
-			parentId: "18ug9tn",
+		"media-x81sts": ThemeTable(
+			id: "media-x81sts",
+			parentId: "huzgf8",
 			colorScheme: .dark,
 			colors: [
 			"bg": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 1), dark: RGBA(r: 0, g: 0, b: 0, a: 1)),

@@ -682,6 +682,22 @@ describe("CustomerIngest", () => {
 			}),
 		))
 
+	it("parks an op that follows its account's deletion in the same batch", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeCustomersWorld
+				const report = yield* world.ingest("clerk", [
+					clerkOrg("org_1", "Acme"),
+					member("ann", "org_1"),
+					{ ...clerkOrg("org_1", "Acme"), deleted: true },
+					member("bob", "org_1"),
+				])
+				expect(outcomeTags(report)).toEqual(["Created", "Created", "Updated", "Unmatched"])
+				expect(accounts(world)).toHaveLength(0)
+				expect(liveContacts(world)).not.toContain("bob")
+			}),
+		))
+
 	it("does not let an older billing read overwrite a newer one", () =>
 		run(
 			Effect.gen(function* () {

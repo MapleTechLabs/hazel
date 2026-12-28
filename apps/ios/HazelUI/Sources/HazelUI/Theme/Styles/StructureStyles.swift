@@ -337,9 +337,6 @@ extension HazelControlStyles {
             s.color = HazelColor.token(TesseraTheme.Colors.muted_fg)
             s.text = "snug"
         }
-        if part == "title" && opts["leadingSize"] == "conversation" && activeStates.contains(.emphasized) {
-            s.weight = 600
-        }
         if part == "subtitle" && opts["leadingSize"] == "conversation" && activeStates.contains(.emphasized) {
             s.color = HazelColor.token(TesseraTheme.Colors.fg)
         }
@@ -487,6 +484,10 @@ extension HazelControlStyles {
         if part == "title" && activeStates.contains(.emphasized) {
             s.color = HazelColor.token(TesseraTheme.Colors.fg)
             s.weight = 500
+        }
+        // After the rule above: the last write wins, and an unread conversation's name is semibold.
+        if part == "title" && opts["leadingSize"] == "conversation" && activeStates.contains(.emphasized) {
+            s.weight = 600
         }
         if part == "control" && activeStates.contains(.disabled) {
             s.opacity = 0.5

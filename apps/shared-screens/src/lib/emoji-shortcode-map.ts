@@ -46,7 +46,6 @@ export const EMOJI_DATA: Array<[string, string, ...string[]]> = [
 	["🙄", "roll_eyes", "whatever"],
 	["😬", "grimacing"],
 	["🤥", "lying_face"],
-	["😌", "relieved"],
 	["😔", "pensive", "sad"],
 	["😪", "sleepy"],
 	["🤤", "drooling_face"],
@@ -179,7 +178,6 @@ export const EMOJI_DATA: Array<[string, string, ...string[]]> = [
 	["💯", "100", "perfect"],
 	["💢", "anger"],
 	["💥", "boom", "explosion"],
-	["💫", "dizzy"],
 	["💦", "sweat_drops"],
 	["💨", "dash", "wind"],
 	["🕳️", "hole"],
@@ -243,7 +241,6 @@ export const EMOJI_DATA: Array<[string, string, ...string[]]> = [
 	["☃️", "snowman"],
 	["⛄", "snowman_without_snow"],
 	["🌬️", "wind_face"],
-	["💨", "dash", "wind"],
 	["🌪️", "tornado"],
 	["🌈", "rainbow"],
 
@@ -269,8 +266,6 @@ export const EMOJI_DATA: Array<[string, string, ...string[]]> = [
 	["🍭", "lollipop"],
 	["🍦", "icecream"],
 	["🍨", "ice_cream"],
-	["🎂", "birthday", "cake"],
-	["🍰", "cake"],
 
 	// Animals
 	["🐶", "dog"],

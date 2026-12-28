@@ -9,6 +9,7 @@
  * from the route.
  */
 import { Effect, Exit, Schema } from "effect"
+import { DeliveryCallDepth } from "./call-depth"
 import { formatTarget, type ObjectKind, type ObjectTarget } from "./kinds"
 import { ObjectStubs } from "./protocol"
 
@@ -49,6 +50,8 @@ export interface CallRequest {
 	readonly name: string
 	/** The payload, JSON-encoded with the call's schema. */
 	readonly payload: unknown
+	/** How deep in a chain of calls it arrives (`./call-depth.ts`); absent: not from a delivery. */
+	readonly depth?: number
 }
 
 export interface CallResponse {
@@ -95,9 +98,11 @@ export const callObject = <
 			Effect.mapError((error) => fail(`payload did not encode: ${error.message}`)),
 		)
 		const stubs = yield* ObjectStubs
+		const depth = yield* DeliveryCallDepth
+		const request: CallRequest = { objectId: target.id, name: call.name, payload: encoded }
 		const response = yield* stubs
 			.get(target)
-			.call({ objectId: target.id, name: call.name, payload: encoded })
+			.call(depth === undefined ? request : { ...request, depth })
 			.pipe(Effect.mapError((cause) => fail(`unreachable: ${String(cause)}`)))
 		const exit = yield* Schema.decodeUnknownEffect(exitCodec(call))(response.exit).pipe(
 			Effect.mapError((error) => fail(`undecodable answer: ${error.message}`)),

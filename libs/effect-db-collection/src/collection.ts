@@ -96,6 +96,8 @@ interface MirrorRow<T> {
 	readonly sources: Set<SourceKey>
 	/** The row's place in a paged table's history (from its wire `createdAt` and `id`). */
 	cursor: SyncPageCursor | undefined
+	/** `value` is from a source's kept state: what storage or a stream says of the row is newer. */
+	isKept: boolean
 }
 
 /** The row metadata a persisted collection stores: the sources that held the row. */
@@ -112,6 +114,9 @@ const sourcesOfMetadata = (metadata: unknown): ReadonlyArray<SourceKey> => {
 
 /** A persisted collection's metadata key for the seq its rows of `source` reflect. */
 const SEQ_PREFIX = "seq:"
+
+/** How long a persisted collection's restore may go on once its sources answered. */
+const RESTORE_GRACE_MS = 5000
 
 /** How long a persisted collection batches the seqs it stores (rows always land before them). */
 const SEQ_FLUSH_MS = 1000
@@ -136,6 +141,8 @@ interface SourceState {
 	seqRestored: boolean
 	/** The stored seq is behind `seq`: the next flush writes (or deletes) it. */
 	seqDirty: boolean
+	/** Its rows are its kept state from an earlier load, at this seq (until its snapshot arrives). */
+	keptSeq: SyncSeq | undefined
 }
 
 const freshSourceState = (): SourceState => ({
@@ -144,6 +151,7 @@ const freshSourceState = (): SourceState => ({
 	seq: undefined,
 	seqRestored: false,
 	seqDirty: false,
+	keptSeq: undefined,
 })
 
 const isFresh = (state: SourceState): boolean =>
@@ -151,7 +159,8 @@ const isFresh = (state: SourceState): boolean =>
 	!state.lossy &&
 	state.seq === undefined &&
 	!state.seqRestored &&
-	!state.seqDirty
+	!state.seqDirty &&
+	state.keptSeq === undefined
 
 /** @internal Exported for tests. */
 export class SourceMirror<T extends object, TKey extends string | number> implements SyncTableSink {
@@ -167,6 +176,10 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 	private persistent = false
 	/** Bumped on detach, so a restore that finishes after it does nothing. */
 	private attachment = 0
+	/** The stored rows: being read, handed over, or given up on (the read failed). */
+	storage: "restoring" | "restored" | "failed" = "restoring"
+	/** Called when `storage` settles. */
+	onStorage: (() => void) | undefined
 	private pendingReceipt: Promise<void> | undefined
 	private seqFlush: Fiber.Fiber<void> | undefined
 	/** Done once the first attach restored the stored rows (persisted collections). */
@@ -191,8 +204,29 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		log(this.hub.runtime, level, message, annotations)
 	}
 
-	private settleRestored(): void {
+	private settleRestored(storage: "restored" | "failed"): void {
+		this.storage = storage
 		Deferred.doneUnsafe(this.restored, Effect.void)
+		this.onStorage?.()
+	}
+
+	/**
+	 * The collection goes on without its storage: nothing of it is stored any more, no source resumes
+	 * after a stored seq, and what was restored goes (its source's snapshot, asked for since, brings it).
+	 */
+	forgetStorage(): void {
+		this.persistent = false
+		for (const source of this.restoredSources()) {
+			for (const [key, row] of this.rows) {
+				if (row.sources.delete(source) && row.sources.size === 0) this.rows.delete(key)
+			}
+		}
+		for (const [source, state] of this.sources) {
+			Object.assign(state, freshSourceState(), {
+				origin: state.origin === "delivered" ? "delivered" : "none",
+			})
+			this.prune(source)
+		}
 	}
 
 	private stateOf(source: SourceKey): SourceState {
@@ -313,13 +347,17 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 	}
 
 	applyRun(source: SourceKey, reset: boolean, rows: SyncRunTable | undefined, info?: SyncRunInfo): void {
-		if (reset && info?.kept === true) {
+		if (reset && info?.kept !== undefined) {
+			// Storage has all of the source up to its seq already, and those rows show.
+			if (this.isRestoredWhole(source)) return
 			// Older than the stream: a persisted collection must not resume past what replaced its rows.
 			this.markLossy([source])
+			this.stateOf(source).keptSeq = info.kept
 		} else if (reset) {
 			const state = this.stateOf(source)
 			state.origin = "delivered"
 			state.lossy = false
+			state.keptSeq = undefined
 		}
 		this.applyRows(source, reset, rows, info)
 		this.onRun?.(source, reset)
@@ -354,6 +392,7 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		// A live change to a row past the window (an edit of an old message) is not held: it
 		// would sit next to the window with the rows between them missing.
 		const window = reset || info?.page === true ? undefined : this.windows.get(source)
+		const isKept = info?.kept !== undefined
 		for (const raw of rows?.upserts ?? []) {
 			const cursor = cursorOfWire(raw)
 			const decoded = this.decode(raw)
@@ -382,10 +421,14 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 			if (row?.sources.has(source) !== true && isBelowWindow(window, cursor)) continue
 			touch(key)
 			changed.add(key)
-			if (row === undefined) this.rows.set(key, { value, sources: new Set([source]), cursor })
+			if (row === undefined) this.rows.set(key, { value, sources: new Set([source]), cursor, isKept })
 			else {
-				row.value = value
-				row.cursor = cursor
+				// Another source's stream (or storage) gave the row: an earlier load's value is no news.
+				if (!isKept || row.isKept || row.sources.size === 0) {
+					row.value = value
+					row.cursor = cursor
+					row.isKept = isKept
+				}
 				row.sources.add(source)
 			}
 		}
@@ -440,32 +483,31 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 				: null
 		if (persistence === null) {
 			this.target = params
-			this.emit([...this.rows.values()].map((row) => this.upsert("insert", row)))
-			this.settleRestored()
+			// A snapshot where storage was given up on: it may have put rows in the collection by then.
+			this.emit(
+				[...this.rows.values()].map((row) => this.upsert("insert", row)),
+				[],
+				this.expectsRestore,
+			)
+			this.settleRestored("restored")
 			return undefined
 		}
 		this.persistent = true
+		this.storage = "restoring"
 		const attachment = this.attachment
 		const storedSeqs = params.metadata?.collection.list(SEQ_PREFIX) ?? []
-		const heldLive = this.rows.size > 0
 		// TanStack hydrated the stored values itself; the scan reads only each row's sources.
 		const hydrated = params.collection.base
+		// Settled at the end in any case: a detached restore does nothing else, and no source waits for it.
 		return persistence
 			.hydrateBaseline()
 			.then(() => persistence.scanPersistedRows({ metadataOnly: true }))
-			.then(
-				(rows) => rows,
-				(cause: unknown) => {
-					this.log("warning", "Could not restore a persisted collection's rows", {
-						collectionId: this.collectionId,
-						table: this.table,
-						cause,
-					})
-					return []
-				},
-			)
 			.then((rows) => {
 				if (attachment !== this.attachment) return false
+				// Read now, not before the restore: rows a source delivered while it ran are held here, and
+				// only this hands them to the collection.
+				const heldLive = this.rows.size > 0
+				this.dropOutdatedKept(storedSeqs)
 				const keptAll = this.restore(rows, (key) => hydrated.get(key))
 				for (const { key, value } of storedSeqs) {
 					const source = key.slice(SEQ_PREFIX.length) as SourceKey
@@ -497,31 +539,72 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 				}
 				for (const [source, state] of this.sources)
 					if (state.seq !== undefined) this.markSeqDirty(state)
-				this.settleRestored()
+				this.settleRestored("restored")
 				return this.rows.size > 0
 			})
-			.finally(() => this.settleRestored())
+			.catch((cause: unknown) => {
+				if (attachment !== this.attachment) return false
+				this.log("error", "Could not restore a persisted collection's rows", {
+					collectionId: this.collectionId,
+					table: this.table,
+					cause,
+				})
+				// Before the sources read where to resume: a stored seq would skip the rows lost here.
+				this.target = null
+				this.forgetStorage()
+				this.settleRestored("failed")
+				return false
+			})
+			.finally(() => Deferred.doneUnsafe(this.restored, Effect.void))
 	}
 
-	/** Restores the stored rows' sources (values from `valueOf`); whether it kept every row as stored. */
+	/**
+	 * Drops the kept rows of each source storage holds up to a later seq: one that storage lacks was
+	 * deleted since, and stored again under that seq it would stay (the source resumes past the delete).
+	 */
+	private dropOutdatedKept(
+		storedSeqs: ReadonlyArray<{ readonly key: string; readonly value: unknown }>,
+	): void {
+		for (const { key: seqKey, value: storedSeq } of storedSeqs) {
+			const source = seqKey.slice(SEQ_PREFIX.length) as SourceKey
+			const keptSeq = this.sources.get(source)?.keptSeq
+			if (keptSeq === undefined || typeof storedSeq !== "number" || keptSeq >= storedSeq) continue
+			for (const [key, row] of this.rows) {
+				if (row.sources.delete(source) && row.sources.size === 0) this.rows.delete(key)
+			}
+		}
+	}
+
+	/**
+	 * Restores the stored rows' sources (values from `valueOf`); whether it kept every row as stored.
+	 * Every row is revived before the first is restored: one that throws must leave the mirror as it
+	 * was, or `forgetStorage` would drop what a source showed meanwhile along with the restored rows.
+	 */
 	private restore(
 		rows: ReadonlyArray<SyncPersistenceScannedRow<TKey>>,
 		valueOf: (key: TKey) => T | undefined,
 	): boolean {
 		let keptAll = true
-		for (const { key, metadata } of rows) {
-			const stored = sourcesOfMetadata(metadata)
-			const sources = stored.filter((source) => this.sources.get(source)?.origin !== "delivered")
+		const revived = rows.map(({ key, metadata }) => {
 			const kept = valueOf(key)
 			const value = kept === undefined ? undefined : this.reviveStored(kept)
+			return { key, stored: sourcesOfMetadata(metadata), kept, value }
+		})
+		for (const { key, stored, kept, value } of revived) {
+			const sources = stored.filter((source) => this.sources.get(source)?.origin !== "delivered")
 			// A revived row replaces the one TanStack hydrated, as a changed one would.
 			if (sources.length < stored.length || value === undefined || value !== kept) keptAll = false
 			if (sources.length === 0 || value === undefined) continue
 			const row = this.rows.get(key)
 			if (row === undefined) {
-				this.rows.set(key, { value, sources: new Set(sources), cursor: undefined })
+				this.rows.set(key, { value, sources: new Set(sources), cursor: undefined, isKept: false })
 			} else {
 				keptAll = false
+				// Its value goes back to storage under the stored seqs, so it must not be from before them.
+				if (row.isKept) {
+					row.value = value
+					row.isKept = false
+				}
 				for (const source of sources) row.sources.add(source)
 			}
 			for (const source of sources) this.stateOf(source).origin = "restored"
@@ -676,6 +759,11 @@ export interface DoCollectionConfig<T extends object, TKey extends string | numb
 	 * collection holds resume after the seq stored with its rows instead of asking for a snapshot.
 	 */
 	readonly persisted?: boolean
+	/**
+	 * How long a persisted collection's restore may go on once its sources answered: past it the
+	 * collection shows their rows and stores nothing until the next load. @default 5000
+	 */
+	readonly restoreGraceMs?: number
 }
 
 const DEFAULT_TIMEOUT = 30_000
@@ -694,10 +782,12 @@ const LOCAL_POSITION = /^local:\d+$/
  */
 export function doCollectionOptions<T extends object, TKey extends string | number = string | number>(
 	config: DoCollectionConfig<T, TKey>,
-): CollectionConfig<T, TKey, never, EffectDbCollectionUtils> & {
-	id: string
-	utils: EffectDbCollectionUtils
-} {
+): DoCollectionOptions<T, TKey> {
+	return buildOptions(config).options
+}
+
+/** {@link doCollectionOptions}, with the mirror its sync runs on. */
+function buildOptions<T extends object, TKey extends string | number>(config: DoCollectionConfig<T, TKey>) {
 	const { hub, sources, table } = config
 	const id = config.id ?? table
 	// Domain models never carry decoding services; narrow the type so `decodeUnknownResult` accepts it.
@@ -785,7 +875,7 @@ export function doCollectionOptions<T extends object, TKey extends string | numb
 		? (params) => syncPartitioned(params, sources, hub, mirror, history)
 		: (params) => syncSourced(params, sources, hub, mirror)
 
-	return {
+	const options = {
 		id,
 		getKey: config.getKey,
 		// Effect Schemas are Standard Schemas: local inserts and updates are validated with it.
@@ -798,9 +888,137 @@ export function doCollectionOptions<T extends object, TKey extends string | numb
 		...(config.startSync === undefined ? {} : { startSync: config.startSync }),
 		...(config.compare === undefined ? {} : { compare: config.compare }),
 		utils,
-	} as CollectionConfig<T, TKey, never, EffectDbCollectionUtils> & {
-		id: string
-		utils: EffectDbCollectionUtils
+	} as DoCollectionOptions<T, TKey>
+	return { options, mirror }
+}
+
+const sourceSetOf = (sources: ReadonlyArray<SourceKey> | SourceSet): SourceSet =>
+	isSourceSet(sources) ? sources : { get: () => sources, subscribe: () => () => {} }
+
+/**
+ * A persisted collection's sync: `persisted` (the persistence around {@link syncSourced}) until its
+ * storage proves unusable. The persistence holds every write back while a read of its own is
+ * running, so a read that fails or never ends would leave the collection loading, or empty, with
+ * its sources' rows at hand. Then it is stopped, and the collection syncs without storage until the
+ * next load: its rows show, and neither they nor their seq are stored.
+ *
+ * A restore still running is not given up before the sources answered themselves: rows kept from an
+ * earlier load can show for them by then, but storage may hold more. One that failed has nothing
+ * more to give, so the kept rows are enough to go on with: waiting for the sources would leave the
+ * collection loading for as long as the user is offline.
+ *
+ * That is still so for a restore that never ends while the sources show only kept rows: offline, the
+ * collection stays loading until one of the two answers. Nothing here tells such a restore from a slow
+ * one, and giving up a slow one would hide what storage holds. It takes a hub with `snapshots` and a
+ * persisted collection over the same source.
+ */
+function syncPersisted<T extends object, TKey extends string | number>(
+	params: SyncParams<T, TKey>,
+	persisted: SyncConfig<T, TKey>["sync"],
+	sources: ReadonlyArray<SourceKey> | SourceSet,
+	hub: SyncHub,
+	mirror: SourceMirror<T, TKey>,
+	graceMs: number,
+) {
+	const set = sourceSetOf(sources)
+	/** Holds the sources open where the persistence never got to starting the sync that does. */
+	let held: SyncRetention | undefined
+	let opening: Fiber.Fiber<void> | undefined
+	let grace: Fiber.Fiber<void> | undefined
+	let watching = true
+
+	const hold = () => {
+		const before = held
+		held = hub.retain(set.get() ?? [])
+		before?.release()
+	}
+	const stopWatching = () => {
+		watching = false
+		cancel(opening)
+		cancel(grace)
+		unsubscribeSet()
+		unsubscribeStatus()
+		mirror.onStorage = undefined
+		held?.release()
+	}
+	/** The sources are known, and each of them answered: its own snapshot is in, or it stopped. */
+	const haveAnswered = () => {
+		const current = set.get()
+		return current !== undefined && hub.isDelivered(current)
+	}
+	const stopGrace = () => {
+		cancel(grace)
+		grace = undefined
+	}
+	const goOnWithoutStorage = () => {
+		if (!watching) return
+		if (mirror.storage === "restoring") {
+			log(hub.runtime, "error", "A persisted collection's storage did not answer", {
+				collectionId: params.collection.id,
+				table: mirror.table,
+			})
+		}
+		// Over the change of syncs, or a source could close and drop what it delivered.
+		const over = hub.retain(set.get() ?? [])
+		stopWatching()
+		// Not waited for: it can wait on the read that never ends.
+		void Promise.resolve(cleanup?.()).catch((cause: unknown) =>
+			log(hub.runtime, "warning", "Could not stop a collection's persistence", {
+				collectionId: params.collection.id,
+				cause,
+			}),
+		)
+		isPersisted = false
+		mirror.forgetStorage()
+		cleanup = syncSourced(params, sources, hub, mirror, false).cleanup
+		over.release()
+	}
+	const check = () => {
+		if (!watching) return
+		if (mirror.storage === "restored") return stopWatching()
+		if (set.get() !== undefined) {
+			opening ??= after(hub.runtime, hub.resumeTimeoutMs, () => {
+				hold()
+				check()
+			})
+		}
+		if (mirror.storage === "failed") {
+			const current = set.get()
+			if (current !== undefined && hub.isSettled(current)) goOnWithoutStorage()
+			return
+		}
+		if (!haveAnswered()) return stopGrace()
+		grace ??= after(hub.runtime, graceMs, () => {
+			grace = undefined
+			if (haveAnswered()) goOnWithoutStorage()
+		})
+	}
+
+	mirror.storage = "restoring"
+	const unsubscribeSet = set.subscribe(() => {
+		if (held !== undefined && watching) hold()
+		// Another set (an org joined or left, a sign-out) gets the whole grace.
+		stopGrace()
+		check()
+	})
+	const unsubscribeStatus = hub.subscribeStatus(check)
+	mirror.onStorage = check
+	const result = persisted(params)
+	const running = typeof result === "function" ? { cleanup: result } : (result ?? {})
+	const { loadSubset } = running
+	let cleanup = running.cleanup
+	let isPersisted = true
+	check()
+
+	return {
+		...running,
+		...(loadSubset === undefined
+			? {}
+			: { loadSubset: (options: LoadSubsetOptions) => (isPersisted ? loadSubset(options) : true) }),
+		cleanup: () => {
+			if (watching) stopWatching()
+			return cleanup?.()
+		},
 	}
 }
 
@@ -809,8 +1027,10 @@ function syncSourced<T extends object, TKey extends string | number>(
 	sources: ReadonlyArray<SourceKey> | SourceSet,
 	hub: SyncHub,
 	mirror: SourceMirror<T, TKey>,
+	/** Off once the collection goes on without its storage (`syncPersisted`). */
+	restore = true,
 ) {
-	const set: SourceSet = isSourceSet(sources) ? sources : { get: () => sources, subscribe: () => () => {} }
+	const set = sourceSetOf(sources)
 	const leases = new Map<SourceKey, { release(): void }>()
 	let ready = false
 	let active = true
@@ -824,6 +1044,8 @@ function syncSourced<T extends object, TKey extends string | number>(
 	 */
 	const checkReady = () => {
 		if (ready || !active) return
+		// Until the restore is done, rows a source delivered wait in the mirror: ready would say none.
+		if (restored !== undefined && !isRestored) return
 		const current = set.get()
 		if (current === undefined) return
 		if (
@@ -835,13 +1057,19 @@ function syncSourced<T extends object, TKey extends string | number>(
 			params.markReady()
 		}
 	}
-	/** Restored rows of a source the set no longer has (an org left since) go without a snapshot. */
+	/**
+	 * Drops the restored rows nothing else would: those of a source the set no longer has (an org left
+	 * since) that was never opened, or that refused the user while the restore ran. A source still open
+	 * keeps its rows until the hub closes it: back in the set before that, it goes on with changes only.
+	 */
 	const dropUnwanted = () => {
 		const current = set.get()
 		if (current === undefined) return
 		const wanted = new Set(current)
 		for (const source of mirror.restoredSources()) {
-			if (!wanted.has(source)) mirror.dropSource(source)
+			const connection = hub.connectionOf(source)
+			const isGone = connection === undefined ? !wanted.has(source) : connection.error !== undefined
+			if (isGone) mirror.dropSource(source)
 		}
 	}
 	const reconcile = () => {
@@ -859,13 +1087,14 @@ function syncSourced<T extends object, TKey extends string | number>(
 		checkReady()
 	}
 
-	const restored = mirror.attach(params, true)
+	const restored = mirror.attach(params, restore)
 	const unsubscribeSet = set.subscribe(reconcile)
 	const unsubscribeStatus = hub.subscribeStatus(checkReady)
 	reconcile()
 	// Stored rows show at once; each source's snapshot replaces its rows as it arrives.
 	restored?.then((hasRows) => {
-		if (!active) return
+		// A restore that failed is `syncPersisted`'s to go on from.
+		if (!active || mirror.storage === "failed") return
 		isRestored = true
 		dropUnwanted()
 		if (hasRows && !ready) {
@@ -961,9 +1190,15 @@ export type EffectCollection<T extends object, TKey extends string | number = st
 }
 
 /** {@link doCollectionOptions}' result. */
-export type DoCollectionOptions<T extends object, TKey extends string | number> = ReturnType<
-	typeof doCollectionOptions<T, TKey>
->
+export type DoCollectionOptions<T extends object, TKey extends string | number> = CollectionConfig<
+	T,
+	TKey,
+	never,
+	EffectDbCollectionUtils
+> & {
+	id: string
+	utils: EffectDbCollectionUtils
+}
 
 /**
  * Creates a collection synced from Durable Object sources. `wrap` decorates the options, e.g.
@@ -997,7 +1232,7 @@ export function createEffectCollection<T extends object, TKey extends string | n
 ): EffectCollection<T, TKey> {
 	// A persisted collection restores before its sources open (their resume point waits for it), so
 	// it starts now and is never collected.
-	const options = doCollectionOptions(
+	const { options, mirror } = buildOptions(
 		wrap === undefined
 			? config
 			: { ...config, persisted: true, startSync: config.startSync ?? true, gcTime: config.gcTime ?? 0 },
@@ -1005,5 +1240,22 @@ export function createEffectCollection<T extends object, TKey extends string | n
 	if (wrap === undefined) return tanstackCreateCollection<T, TKey, EffectDbCollectionUtils>(options)
 	// SAFETY: `wrap` decorates these options (a persistence wrapper keeps `sync`, `getKey` and `utils`).
 	const wrapped = wrap(options) as CollectionConfig<T, TKey, never, EffectDbCollectionUtils>
+	const { sources } = config
+	if (!isChannelPartition(sources)) {
+		const persisted = wrapped.sync.sync
+		// Set in place: the persistence ties its options to the object it returned.
+		wrapped.sync = {
+			...wrapped.sync,
+			sync: (params) =>
+				syncPersisted(
+					params,
+					persisted,
+					sources,
+					config.hub,
+					mirror,
+					config.restoreGraceMs ?? RESTORE_GRACE_MS,
+				),
+		}
+	}
 	return tanstackCreateCollection<T, TKey, EffectDbCollectionUtils>(wrapped) as EffectCollection<T, TKey>
 }

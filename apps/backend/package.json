@@ -9,16 +9,16 @@
 	},
 	"scripts": {
 		"typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p tsconfig.worker.json",
-		"test": "vitest run src/**/*.test.ts",
+		"test": "vitest run",
 		"test:sync": "vitest run src/services/chat-sync",
-		"test:watch": "vitest src/**/*.test.ts",
+		"test:watch": "vitest",
 		"test:policies": "vitest run src/lib/policy-utils.test.ts src/policies/*.test.ts",
 		"dev:sign-in": "bun run src/scripts/dev-sign-in.ts"
 	},
 	"dependencies": {
 		"@alchemy.run/cloudflare": "catalog:alchemy",
 		"@clerk/backend": "^3.26.5",
-		"@distilled.cloud/aws4signer": "1.0.0-rc.20",
+		"@distilled.cloud/aws4signer": "1.0.0-rc.23",
 		"@effect/sql-sqlite-do": "catalog:effect",
 		"@hazel/auth": "workspace:*",
 		"@hazel/backend-core": "workspace:*",

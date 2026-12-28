@@ -26,7 +26,7 @@ public enum HazelAppleHost {
 }
 
 private struct AppleToggleView: View {
-    let ctx: TesseraNodeContext
+    let ctx: TesseraElement
 
     var body: some View {
         let isOn = Binding<Bool>(
@@ -35,12 +35,12 @@ private struct AppleToggleView: View {
         )
         SwiftUI.Toggle(ctx.string("label"), isOn: isOn)
             .disabled(ctx.isDisabled)
-            .modifier(ctx.styleModifier)
+            .modifier(ctx.surface)
     }
 }
 
 private struct AppleSheetView: View {
-    let ctx: TesseraNodeContext
+    let ctx: TesseraElement
 
     var body: some View {
         let presented = Binding<Bool>(
@@ -73,13 +73,13 @@ private struct AppleSheetView: View {
                 }
                 .padding(ctx.space("4") ?? 16)
                 .interactiveDismissDisabled(ctx.bool("persistent"))
-                .modifier(ctx.styleModifier)
+                .modifier(ctx.surface)
             }
     }
 }
 
 private struct AppleMenuView: View {
-    let ctx: TesseraNodeContext
+    let ctx: TesseraElement
 
     private struct Entry: Identifiable {
         let id: String
@@ -115,12 +115,12 @@ private struct AppleMenuView: View {
             }
         }
         .disabled(ctx.isDisabled)
-        .modifier(ctx.styleModifier)
+        .modifier(ctx.surface)
     }
 }
 
 private struct AppleDatePickerView: View {
-    let ctx: TesseraNodeContext
+    let ctx: TesseraElement
 
     private static let formatter: DateFormatter = {
         let f = DateFormatter()
@@ -155,6 +155,6 @@ private struct AppleDatePickerView: View {
             }
         }
         .disabled(ctx.isDisabled)
-        .modifier(ctx.styleModifier)
+        .modifier(ctx.surface)
     }
 }

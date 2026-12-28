@@ -487,6 +487,45 @@ describe("MCP server", () => {
 			}),
 		))
 
+	it("read_messages names every author of a full page, however many there are", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const directory = Context.get(world.objects.directory, Directory)
+				const names = Array.from({ length: 100 }, (_, index) => `Author ${index}`)
+				yield* Effect.forEach(names, (name, index) => {
+					const id = uuid() as UserId
+					world.channel.storage.db
+						.prepare(
+							`INSERT INTO messages (id, channelId, authorId, content) VALUES (?, ?, ?, 'hi')`,
+						)
+						.run(uuid(), world.channelId, id)
+					return directory.db.run(
+						SQLite.insertInto(schema.usersTable).values({
+							id,
+							externalId: `ext-${id}`,
+							email: `author-${index}@example.com`,
+							firstName: "Author",
+							lastName: String(index),
+						}),
+					)
+				})
+				const reader = yield* world.access.createPersonalToken({
+					userId: world.alice,
+					name: "Reader",
+					scopes: ["messages:read"],
+				})
+				const page = yield* callTool(world, reader.token, "read_messages", {
+					channel_id: world.channelId,
+					limit: 100,
+				})
+				const authors = JSON.parse(page.content[0].text).messages.map(
+					(message: { author: { name: string } }) => message.author.name,
+				)
+				expect(authors.sort()).toEqual([...names].sort())
+			}),
+		))
+
 	it("files: upload inline or through a URL, then post them; set and clear the status", () =>
 		run(
 			Effect.gen(function* () {

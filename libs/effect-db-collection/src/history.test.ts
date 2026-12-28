@@ -1,5 +1,5 @@
 import { createLiveQueryCollection, eq } from "@tanstack/db"
-import { Schema } from "effect"
+import { Clock, Context, Duration, Effect, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { channelPartition, createEffectCollection } from "./collection"
 import { SyncHub, type SyncHubConfig } from "./hub"
@@ -356,6 +356,55 @@ describe("rows by id", () => {
 		byIds.release()
 		await live.cleanup()
 	})
+
+	it.each(["LoadOlder", "LoadByIds"] as const)(
+		"a %s whose rate limit ends while it is being read is still sent again",
+		async (kind) => {
+			// Stands still, then moves on a millisecond with every read.
+			let at = 1_000_000
+			let ticking = false
+			const read = () => (ticking ? at++ : at)
+			const clock: Clock.Clock = {
+				currentTimeMillisUnsafe: read,
+				currentTimeMillis: Effect.sync(read),
+				currentTimeNanosUnsafe: () => BigInt(read()) * 1_000_000n,
+				currentTimeNanos: Effect.sync(() => BigInt(read()) * 1_000_000n),
+				monotonicTimeNanosUnsafe: () => BigInt(read()) * 1_000_000n,
+				monotonicTimeNanos: Effect.sync(() => BigInt(read()) * 1_000_000n),
+				sleep: (duration) =>
+					Effect.promise(
+						() => new Promise((resolve) => setTimeout(resolve, Duration.toMillis(duration))),
+					),
+			}
+			const { sockets, messages } = setup({
+				services: Context.add(silentServices, Clock.Clock, clock),
+			})
+			const live = channelQuery(messages)
+			const ready = live.preload()
+			const socket = await socketFor(sockets)
+			snapshot(socket, 5, range(20, 18), true)
+			await ready
+
+			const sent = () => socket.sent.filter((frame) => frame._tag === kind)
+			const demand =
+				kind === "LoadOlder"
+					? messages.utils.retainHistory("c1", 5)
+					: messages.utils.loadByIds("c1", [message(2).id])
+			socket.receive({
+				_tag: "Error",
+				code: "rate_limited",
+				message: "rate limited",
+				request: sent()[0]!.requestId,
+				retryInMs: 20,
+			})
+			// The next read finds the limit's last millisecond, the one after it finds none.
+			at += 19
+			ticking = true
+			await vi.waitFor(() => expect(sent()).toHaveLength(2))
+			demand.release()
+			await live.cleanup()
+		},
+	)
 
 	it("a request refused for good is not sent again on that socket (no hot loop), only on the next", async () => {
 		const { sockets, messages } = setup()
