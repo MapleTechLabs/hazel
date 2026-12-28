@@ -143,6 +143,7 @@ test("a preview drops markdown markers", () => {
 test("a preview names mentions and keeps what is not markdown", () => {
 	const shown = (content: string) => previewOf(withMentionNames(content, { u1: "Ada Lovelace" }))
 	expect(shown("@[userId:u1] find files matching *.ts")).toBe("@Ada Lovelace find files matching *.ts")
+	expect(shown("@[userId:constructor] hi")).toBe("@unknown hi")
 	expect(shown("@[directive:channel] `SELECT * FROM users` in ~/work")).toBe(
 		"@channel `SELECT * FROM users` in ~/work",
 	)
