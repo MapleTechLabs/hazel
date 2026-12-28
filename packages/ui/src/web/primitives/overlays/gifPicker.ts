@@ -28,11 +28,17 @@ const DEBOUNCE_MS = 300
 const CHIPS = 12
 
 // Visual styling lives in `hazelAppStyles.gif*` (`src/style/hazel.ts`). Only the WebKit search
-// cancel pseudo-element, masonry column count, and nested spinner size stay in this renderer sheet.
+// cancel pseudo-element, masonry column count, nested spinner size, and what the vocabulary has no
+// option for stay in this renderer sheet: the results are what their state (a spinner, a failure)
+// pins to, and the search field's box shows its focus, not the input.
 const css = `
+/* The panel draws in the top layer, so its placeholder takes no room under the composer. */
+[data-ts=ext][data-ext=GifPicker] { margin: 0; }
 [data-ts-part=gifPanel] { width: min(calc(100vw - var(--ts-space-4)), calc(var(--ts-space-20) * 5)); height: min(var(--ts-space-105), 60dvh); }
 [data-ts-part=gifPanel][data-open] { display: flex; flex-direction: column; }
 [data-ts-part=gifPanel]:not([data-open]) { display: none; }
+[data-ts-part=gifPanel] [data-ts-part=gifResults] { position: relative; overscroll-behavior: contain; }
+[data-ts-part=gifPanel] [data-ts-part=search]:is(:focus, :focus-visible) { outline: none; }
 [data-ts-part=gifPanel] [data-ts-part=gifs] { columns: 2; column-gap: var(--ts-space-2); list-style: none; margin: 0; padding: 0; }
 [data-ts-part=gifPanel] [data-ts-part=gif] { display: block; break-inside: avoid; }
 [data-ts-part=gifPanel] [data-ts-part=search]::-webkit-search-cancel-button { display: none; }
@@ -57,6 +63,7 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 	const box = part(document, "label", "gifSearchBox")
 	applyWebStyle(box, hazelAppStyles.gifSearchBox)
 	const icon = part(document, "span", "gifSearchIcon")
+	applyWebStyle(icon, hazelAppStyles.gifSearchIcon)
 	icon.setAttribute("aria-hidden", "true")
 	glyph(icon, "search")
 	const search = part(document, "input", "search") as HTMLInputElement
