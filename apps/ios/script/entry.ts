@@ -26,12 +26,13 @@ import { CallVideo } from "../../shared-screens/src/voice/video"
 import { HtmlRender } from "../../../packages/ui/src/extensions/HtmlRender"
 import { GifPicker } from "../../../packages/ui/src/extensions/GifPicker"
 import {
+	type Json,
 	NativeHost,
 	nativeHostLayer,
 	NativeTransport,
 	profileFrom,
+	WIRE_VERSION,
 } from "../../../packages/ui/src/native/host.ts"
-import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { signOutJsc } from "./auth"
 import { installDemo } from "./demo"
 import { forgetLastSession, type LastSession, readLastSession, saveLastSession } from "./last-session"
@@ -53,13 +54,11 @@ declare const __HAZEL_DEMO__: boolean
 // A constant at build time: the app's own bundle leaves the fixture out.
 if (__HAZEL_DEMO__) installDemo()
 
-// These are the system controls the bundled HazelUI implements. Other adaptive requests keep their skin.
 const extensions = [HtmlRender, GifPicker, CallVideo]
 const nativeLayer = nativeHostLayer({
 	profile: profileFrom(__native.features ?? []),
 	extensions,
 	installedExtensions: { platform: "ios", providers: __native.providers },
-	systemControls: ["navigation", "screen", "tabBar", "toggle", "sheet"],
 }).pipe(Layer.provide(NativeTransport.make((batch) => __native.post(JSON.stringify(batch)))))
 
 /** The install the app runs against (fixed for a run: another install restarts the script). */
