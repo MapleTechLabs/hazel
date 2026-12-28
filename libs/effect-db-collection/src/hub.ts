@@ -84,8 +84,11 @@ export interface SyncRunInfo {
 	readonly window?: SyncWindow | undefined
 	/** The run answers a `LoadOlder`. */
 	readonly page?: boolean
-	/** The rows are a source's kept state from an earlier load (`./snapshot.ts`), not its stream. */
-	readonly kept?: boolean
+	/**
+	 * The rows are a source's kept state from an earlier load (`./snapshot.ts`), not its stream: the
+	 * seq they were kept at.
+	 */
+	readonly kept?: SyncSeq
 }
 
 export interface SyncTableSink {
@@ -148,6 +151,11 @@ export class SyncHub {
 	private closed = false
 	private readonly unsubscribeOnline: () => void
 	private readonly unsubscribeActive: () => void
+
+	/** `SyncHubConfig.resumeTimeoutMs`. */
+	get resumeTimeoutMs(): number {
+		return this.config.resumeTimeoutMs ?? 3000
+	}
 
 	constructor(config: SyncHubConfig) {
 		this.config = config
@@ -239,6 +247,18 @@ export class SyncHub {
 		if (this.closed) return true
 		for (const source of sources) {
 			if (this.entries.get(source)?.connection.isSettled !== true) return false
+		}
+		return true
+	}
+
+	/**
+	 * Like {@link isSettled}, but every one of `sources` answered itself
+	 * ({@link SyncConnection.isDelivered}): rows kept from an earlier load do not count.
+	 */
+	isDelivered(sources: Iterable<SourceKey>): boolean {
+		if (this.closed) return true
+		for (const source of sources) {
+			if (this.entries.get(source)?.connection.isDelivered !== true) return false
 		}
 		return true
 	}
@@ -414,7 +434,7 @@ export class SyncHub {
 						source,
 						true,
 						upserts === undefined ? undefined : { upserts, deletes: [] },
-						{ window: windows.get(sink.table), page: false, kept: true },
+						{ window: windows.get(sink.table), page: false, kept: snapshot.seq },
 					)
 				}
 			}
@@ -512,7 +532,7 @@ export class SyncHub {
 		return Effect.tryPromise(() => Promise.all(points)).pipe(
 			Effect.map(lowest),
 			Effect.timeoutOrElse({
-				duration: this.config.resumeTimeoutMs ?? 3000,
+				duration: this.resumeTimeoutMs,
 				orElse: () => Effect.succeed(null),
 			}),
 			Effect.catchTag("UnknownError", (error) =>

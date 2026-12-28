@@ -32,20 +32,19 @@ import type { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId,
 import { Effect, Option } from "effect"
 import { currentObject } from "../../lib/current-object"
 import { generateTransactionId } from "../../lib/create-transactionId"
+import { requirePerson } from "../../lib/policy-utils"
+import { ChannelMemberPolicy } from "../../policies/channel-member-policy"
 import { Directory } from "../../services/directory"
 import { OrgResolver } from "../../services/org-resolver"
-import {
-	ConnectDirectoryEffects,
-	ConnectOrgEffects,
-	toInviteWire,
-	toMountWire,
-} from "../../worker/objects/connect-wire"
+import { ConnectDirectoryEffects, toInviteWire } from "../../worker/objects/connect-wire"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
-import { orgTarget } from "../../worker/objects/kinds"
-import { syncChannelAccess } from "../../worker/objects/org/channel-access"
+import { isBotUser } from "../../worker/objects/org/bot-installs"
+import { endFormerMemberRings } from "../../worker/objects/org/call-ring"
+import { syncChannelAccess, syncChannelTree } from "../../worker/objects/org/channel-access"
 import { dropMountedSearch } from "../../worker/objects/org/message-search"
 import {
 	activeMountOf,
+	announceMount,
 	conversationOf,
 	endConversation,
 	ensureConversation,
@@ -54,6 +53,8 @@ import {
 	participantIdFor,
 	publishConversation,
 	removeGuestOrg,
+	removeParticipant,
+	requireSettledMount,
 	upsertParticipant,
 } from "../../worker/objects/org/connect"
 
@@ -126,10 +127,7 @@ export const validateInviteAcceptanceTarget = <E, R>({
 	})
 
 export const assertGuestMemberAddsAllowed = (
-	mount: {
-		role: "host" | "guest"
-		allowGuestMemberAdds: boolean
-	} | null,
+	mount: Pick<schema.ConnectConversationChannel, "role" | "allowGuestMemberAdds"> | null,
 ) =>
 	mount?.role === "guest" && !mount.allowGuestMemberAdds
 		? Effect.fail(
@@ -226,6 +224,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 		const db = yield* Database.Database
 		const orgResolver = yield* OrgResolver
 		const channelMemberRepo = yield* ChannelMemberRepo
+		const channelMemberPolicy = yield* ChannelMemberPolicy
 
 		const requireAdminOrOwner = (organizationId: OrganizationId) =>
 			orgResolver.requireAdminOrOwner(organizationId, "organizations:write", "ConnectShare", "manage")
@@ -322,6 +321,8 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							const currentUser = yield* CurrentUser.Context
 							const channel = yield* findChannel(channelId)
 							yield* requireAdminOrOwner(channel.organizationId)
+							// A direct message is shared by an admin or owner who is in it.
+							yield* channelMemberPolicy.canCreate(channelId)
 							const existing = yield* activeMountOf(channel.id)
 							if (Option.isSome(existing) && existing.value.role === "guest") {
 								return yield* new PermissionError({
@@ -398,6 +399,8 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 					.transaction(
 						Effect.gen(function* () {
 							const currentUser = yield* CurrentUser.Context
+							// Whoever accepts is in the channel from then on.
+							yield* requirePerson("Bots can't accept a shared channel")
 							yield* requireAdminOrOwner(guestOrganizationId)
 							const invite = yield* findInvite(inviteId)
 							if (invite.status !== "pending") {
@@ -480,11 +483,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							)
 
 							// Host first: it accepts this org's participants only once mounted.
-							yield* enqueueEffect(
-								ConnectOrgEffects.mountAdded,
-								orgTarget(invite.hostOrganizationId),
-								{ mount: toMountWire(mount) },
-							)
+							yield* announceMount(invite.hostOrganizationId, mount)
 							// The mount's access: its index row names the host channel, its readers
 							// become the host's participants.
 							yield* syncChannelAccess(guestChannelId)
@@ -645,6 +644,9 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								"ConnectShare",
 								"member.add",
 							)
+							// As for any channel: a private one takes new people from an admin or owner.
+							yield* channelMemberPolicy.canCreate(channelId)
+							if (yield* isBotUser(userId)) yield* channelMemberPolicy.canAddBot(channelId)
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isNone(mount)) {
 								return yield* new ConnectConversationNotFoundError({
@@ -652,6 +654,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								})
 							}
 							yield* assertGuestMemberAddsAllowed(mount.value)
+							yield* requireSettledMount(channelId)
 							if (!(yield* isMemberOf(channel.organizationId, userId))) {
 								return yield* new ConnectWorkspaceNotFoundError({
 									message: "Only members of the current workspace can be added here",
@@ -669,12 +672,13 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 									addedBy: currentUser.id,
 								})
 							}
-							// Host: the channel's viewers; guest: its readers, reported to the host.
-							yield* syncChannelAccess(channelId)
+							// Host: the channel's viewers; guest: its readers, reported to the host. Its
+							// threads' readers follow.
+							yield* syncChannelTree(channelId)
 
 							const now = new Date()
 							const participant: schema.ConnectParticipant = {
-								id: yield* participantIdFor(conversationId, userId),
+								id: yield* participantIdFor(conversationId, userId, channel.organizationId),
 								conversationId,
 								channelId,
 								userId,
@@ -708,6 +712,16 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								"ConnectShare",
 								"member.remove",
 							)
+							// As `channelMember.delete`: oneself, or anyone as an admin or owner.
+							const actor = yield* CurrentUser.Context
+							if (actor.id !== userId) {
+								yield* orgResolver.requireAdminOrOwner(
+									channel.organizationId,
+									"channel-members:write",
+									"ConnectShare",
+									"member.remove",
+								)
+							}
 							if (!(yield* isMemberOf(channel.organizationId, userId))) {
 								return yield* new ConnectWorkspaceNotFoundError({
 									message: "Only members of the current workspace can be removed here",
@@ -719,17 +733,17 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							)
 							if (Option.isSome(membership)) {
 								yield* channelMemberRepo.deleteById(membership.value.id)
+								yield* endFormerMemberRings(userId, channel.organizationId, membership.value)
 							}
 							const mount = yield* activeMountOf(channelId)
 							if (Option.isSome(mount) && mount.value.role === "host") {
-								const id = yield* participantIdFor(mount.value.conversationId, userId)
-								yield* db.run(
-									SQLite.update(schema.connectParticipantsTable)
-										.set({ deletedAt: new Date(), updatedAt: new Date() })
-										.where(($) => [$.id.eq(id), $.deletedAt.isNull()]),
+								yield* removeParticipant(
+									mount.value.conversationId,
+									userId,
+									channel.organizationId,
 								)
 							}
-							yield* syncChannelAccess(channelId)
+							yield* syncChannelTree(channelId)
 							return { transactionId: yield* generateTransactionId() }
 						}),
 					)

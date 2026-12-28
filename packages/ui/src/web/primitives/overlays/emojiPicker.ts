@@ -98,7 +98,7 @@ export const gridStep = (key: string, at: number, count: number, columns: number
 
 // SAFETY: the host only passes `categories` that decoded as `Content.EmojiCategory` arrays (`spec.ts`).
 const categoriesOf = (value: Plain): ReadonlyArray<EmojiCategory> | undefined =>
-	Array.isArray(value) ? (value as never) : undefined
+	Array.isArray(value) ? (value as ReadonlyArray<EmojiCategory>) : undefined
 
 const image = (document: Document, name: string, src: string) => {
 	const node = part(document, "img", name) as HTMLImageElement

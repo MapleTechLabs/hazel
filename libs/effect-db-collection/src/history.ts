@@ -156,9 +156,12 @@ export class HistoryPager {
 			window === undefined || !window.hasMore
 				? 0
 				: Math.max(0, wanted - this.mirror.loadedCount(source))
+		// Read before `canPage`: a limit that ends between the two then lets it page, where the other way
+		// round it could not page and had nothing left to wait for either.
+		const retryInMs = connection?.pagingRetryInMs ?? 0
 		// A source that cannot page now (reconnecting, mid-reset) is pumped again by its next run.
 		if (missing === 0 || connection === undefined || !connection.canPage) {
-			if (missing > 0 && connection !== undefined) this.retryLater(source, connection.pagingRetryInMs)
+			if (missing > 0) this.retryLater(source, retryInMs)
 			return this.settle(source)
 		}
 		void this.loadOlder(source, Math.max(HISTORY_PAGE_SIZE, missing))
@@ -175,10 +178,11 @@ export class HistoryPager {
 			}
 		}
 		const connection = this.hub.connectionOf(source)
+		// Read before `canLoadByIds`, as in `pump`.
+		const retryInMs = connection?.pagingRetryInMs ?? 0
 		// A source that cannot answer now is pumped again by its next run.
 		if (missing.size === 0 || connection === undefined || !connection.canLoadByIds) {
-			if (missing.size > 0 && connection !== undefined)
-				this.retryLater(source, connection.pagingRetryInMs)
+			if (missing.size > 0) this.retryLater(source, retryInMs)
 			return settleAll(this.idWaiters, source)
 		}
 		const batch = [...missing].slice(0, SYNC_LOAD_BY_IDS_MAX)

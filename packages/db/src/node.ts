@@ -46,17 +46,50 @@ const migrateAll = Layer.effectDiscard(
 	}),
 )
 
+/** The client of a file (or `:memory:`), migrated on open. */
+const migrated = (filename: string) =>
+	migrateAll.pipe(Layer.provideMerge(SqliteClient.layer({ filename })), Layer.orDie)
+
 /**
  * A file (or `:memory:`) database holding every store's tables, migrated on open. Provides the
  * `SqlClient` too, for code that writes SQL itself (auth storage).
  */
 export const layerFile = (filename: string): Layer.Layer<Database | SqlClient.SqlClient> =>
-	layerSqlite.pipe(
-		Layer.provideMerge(migrateAll.pipe(Layer.provideMerge(SqliteClient.layer({ filename })))),
-		Layer.orDie,
-	)
+	layerSqlite.pipe(Layer.provideMerge(migrated(filename)))
 
-/** A fresh in-memory database with every store's tables, for tests: each build is empty. */
+const QUOTED = /'(?:[^']|'')*'/g
+/** An id or an email address. */
+const VALUE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-|[^\s'@]@[^\s'@]/i
+
+/**
+ * The client, for tests, refusing a built statement whose text holds an id or an email address: the
+ * text of every statement is exported on its span, so values are bound (`SQLite.bound` beside an
+ * expression). effect-orm runs its statements on `withoutTransforms()`; SQL a test writes itself is
+ * not checked.
+ */
+const checked = (sql: SqlClient.SqlClient): SqlClient.SqlClient => {
+	const built = sql.withoutTransforms()
+	const run = built.unsafe
+	const unsafe: typeof run = (text, params) => {
+		if (text.match(QUOTED)?.some((literal) => VALUE.test(literal))) {
+			throw new Error(`A value is not bound: ${text}`)
+		}
+		return run(text, params)
+	}
+	const refusing = Object.assign(built, { unsafe })
+	return Object.assign(sql, { withoutTransforms: () => refusing })
+}
+
+/** Puts the check of the statements' text (`checked`) over a client. */
+export const layerChecked = <E, R>(
+	client: Layer.Layer<SqlClient.SqlClient, E, R>,
+): Layer.Layer<SqlClient.SqlClient, E, R> =>
+	Layer.effect(SqlClient.SqlClient, Effect.map(SqlClient.SqlClient, checked)).pipe(Layer.provide(client))
+
+/**
+ * A fresh in-memory database with every store's tables, for tests: each build is empty, and values
+ * must be bound (`layerChecked`).
+ */
 export const layerMemory: Layer.Layer<Database | SqlClient.SqlClient> = Layer.suspend(() =>
-	layerFile(":memory:"),
+	layerSqlite.pipe(Layer.provideMerge(layerChecked(migrated(":memory:")))),
 )

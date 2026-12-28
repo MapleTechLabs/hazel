@@ -16,6 +16,7 @@
  * and each such phone gets a second VoIP push that cancels it (`push.sendCallEnded`). Both carry
  * the call's `startedAt`, which is how the phone matches a cancel to its ring.
  */
+import { Crypto } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { DM_CALL_RING_MS } from "@hazel/domain/rpc"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
@@ -103,10 +104,14 @@ export const CallPushEffects = {
 
 /**
  * The outbox target of one device's pushes about one call: the ring and its cancel share it, so
- * the cancel is delivered after the ring. Devices are listed by token, the same order both times.
+ * the cancel is delivered after the ring, whatever other devices came or went in between. The
+ * device is named by its token's hash: targets are logged, a token is not.
  */
-const callPushTarget = (channelId: ChannelId, startedAt: number, index: number) =>
-	({ kind: "push", id: `call.${channelId}.${startedAt}.${index}` }) as const
+const callPushTarget = (channelId: ChannelId, startedAt: number, token: string) =>
+	Effect.map(
+		Crypto.use((crypto) => crypto.sha256Hex(token)),
+		(device) => ({ kind: "push", id: `call.${channelId}.${startedAt}.${device}` }) as const,
+	)
 
 /** Whether a call that started at `startedAt` still rings at `nowMs`. Pure. */
 export const isRinging = (startedAt: number, nowMs: number) => nowMs < startedAt + DM_CALL_RING_MS
@@ -132,11 +137,9 @@ const ringCall = Effect.fn("UserObject.ringCall")(function* (payload: RingCallPa
 	const { organizationId: _org, callerId: _caller, ...content } = payload
 	yield* Effect.forEach(
 		devices,
-		(device, index) =>
-			enqueueEffect(
-				CallPushEffects.sendCall,
-				callPushTarget(payload.channelId, payload.startedAt, index),
-				{ ...content, token: device.token },
+		(device) =>
+			Effect.flatMap(callPushTarget(payload.channelId, payload.startedAt, device.token), (target) =>
+				enqueueEffect(CallPushEffects.sendCall, target, { ...content, token: device.token }),
 			),
 		{ discard: true },
 	)
@@ -163,21 +166,19 @@ const endCallRing = Effect.fn("UserObject.endCallRing")(function* (payload: EndC
 			.select("token", "voipToken")
 			.orderBy(($) => [[$.token, "asc"]]),
 	)
-	const voip = devices.flatMap((device, index) => (device.voipToken === null ? [] : [{ device, index }]))
+	const voip = devices.filter((device) => device.voipToken !== null)
 	yield* Effect.annotateCurrentSpan({ "push.devices": voip.length })
 	yield* Effect.forEach(
 		voip,
-		({ device, index }) =>
-			enqueueEffect(
-				CallPushEffects.sendCallEnded,
-				callPushTarget(payload.channelId, payload.startedAt, index),
-				{
+		(device) =>
+			Effect.flatMap(callPushTarget(payload.channelId, payload.startedAt, device.token), (target) =>
+				enqueueEffect(CallPushEffects.sendCallEnded, target, {
 					channelId: payload.channelId,
 					startedAt: payload.startedAt,
 					token: device.token,
 					reason: payload.reason,
 					originalStart: payload.originalStart,
-				},
+				}),
 			),
 		{ discard: true },
 	)

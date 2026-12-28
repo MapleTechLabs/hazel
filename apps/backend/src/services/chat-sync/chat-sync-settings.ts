@@ -6,6 +6,7 @@
  * `outboundIdentity.providers.<id>` (`providers/<id>/definition.ts`).
  */
 import { ChatSyncChannelLink } from "@hazel/domain/models"
+import { EmailMailboxMetadata, EmailMailboxSettings } from "@hazel/domain/rpc"
 import { Option, Schema } from "effect"
 
 type Settings = Record<string, unknown> | null | undefined
@@ -102,3 +103,38 @@ export const withOutboundIdentity = (
 		...(permission ? { webhookPermission: permission } : {}),
 	}
 }
+
+const decodeClientPermission = Schema.decodeUnknownOption(
+	Schema.Struct({
+		status: Schema.Literals(["unknown", "allowed", "denied"]),
+		checkedAt: Schema.optional(Schema.String),
+	}),
+)
+const decodeEmailSettings = Schema.decodeUnknownOption(EmailMailboxSettings)
+const decodeEmailMetadata = Schema.decodeUnknownOption(EmailMailboxMetadata)
+
+const clientLinkSettings = (stored: Settings): Record<string, unknown> | null => {
+	if (stored === null || stored === undefined) return null
+	const settings: Record<string, unknown> = {}
+	const permission = decodeClientPermission(stored.webhookPermission)
+	if (Option.isSome(permission)) settings.webhookPermission = permission.value
+	const email = decodeEmailSettings(stored.email)
+	if (Option.isSome(email)) settings.email = email.value
+	return settings
+}
+
+/**
+ * `link` as clients get it: of its settings, the permission the provider last reported and a
+ * mailbox's email settings. A field clients should read is added to `clientLinkSettings`.
+ */
+export const toClientLink = <L extends { readonly settings: Settings }>(link: L) => ({
+	...link,
+	settings: clientLinkSettings(link.settings),
+})
+
+/** `connection` as clients get it: of its settings and metadata, a mailbox's address. */
+export const toClientConnection = <C extends { readonly metadata: Settings }>(connection: C) => ({
+	...connection,
+	settings: null,
+	metadata: Option.getOrNull(decodeEmailMetadata(connection.metadata)),
+})

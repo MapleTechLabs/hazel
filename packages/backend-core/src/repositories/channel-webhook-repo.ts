@@ -16,6 +16,15 @@ export class ChannelWebhookRepo extends Context.Service<ChannelWebhookRepo>()("C
 		)
 		const db = yield* Database.Database
 
+		// Find a live webhook: a deleted one cannot be updated or given a new token
+		const findById = (id: ChannelWebhookId) =>
+			db.first(
+				SQLite.from(schema.channelWebhooksTable)
+					.select()
+					.where(($) => [$.id.eq(id), $.deletedAt.isNull()])
+					.limit(1),
+			)
+
 		// Find all webhooks for a channel
 		const findByChannel = (channelId: ChannelId) =>
 			db.run(
@@ -59,6 +68,7 @@ export class ChannelWebhookRepo extends Context.Service<ChannelWebhookRepo>()("C
 
 		return {
 			...baseRepo,
+			findById,
 			findByChannel,
 			updateToken,
 			softDelete,

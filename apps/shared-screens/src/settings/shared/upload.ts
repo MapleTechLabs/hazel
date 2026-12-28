@@ -21,6 +21,21 @@ export const UploadTarget = Schema.Union([
 ])
 export type UploadTarget = typeof UploadTarget.Type
 
+/** What the presign call needs to know about `target`. */
+export const presignPayload = (target: UploadTarget) =>
+	Match.valueTags(target, {
+		UserAvatar: () => ({ type: "user-avatar" as const }),
+		BotAvatar: ({ botId }) => ({ type: "bot-avatar" as const, botId }),
+		OrganizationAvatar: ({ organizationId }) => ({
+			type: "organization-avatar" as const,
+			organizationId,
+		}),
+		CustomEmoji: ({ organizationId }) => ({
+			type: "custom-emoji" as const,
+			organizationId,
+		}),
+	})
+
 /** Avatars and logos share one set of limits; emoji have their own. */
 export type UploadKind = "avatar" | "emoji"
 

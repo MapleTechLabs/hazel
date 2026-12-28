@@ -1,5 +1,6 @@
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Duration, Effect, Layer, Schedule, Schema } from "effect"
+import { GITHUB_USER_AGENT } from "./user-agent.ts"
 
 /**
  * GitHub PR URL patterns:
@@ -322,6 +323,7 @@ export class GitHubApiClient extends Context.Service<GitHubApiClient>()("GitHubA
 						Authorization: `Bearer ${accessToken}`,
 						Accept: "application/vnd.github+json",
 						"X-GitHub-Api-Version": "2022-11-28",
+						"User-Agent": GITHUB_USER_AGENT,
 					}),
 				),
 			)
@@ -335,6 +337,7 @@ export class GitHubApiClient extends Context.Service<GitHubApiClient>()("GitHubA
 					HttpClientRequest.setHeaders({
 						Accept: "application/vnd.github+json",
 						"X-GitHub-Api-Version": "2022-11-28",
+						"User-Agent": GITHUB_USER_AGENT,
 					}),
 				),
 			)

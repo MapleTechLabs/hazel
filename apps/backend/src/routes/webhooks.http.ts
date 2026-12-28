@@ -9,7 +9,7 @@ import {
 	SlackWebhookResponse,
 } from "@hazel/domain/http"
 import { bytesOf, Crypto, timingSafeEqual } from "@hazel/backend-core/crypto"
-import { Slack } from "@hazel/integrations"
+import { GitHub, Slack } from "@hazel/integrations"
 import { Cause, Config, Effect, Option, pipe, Redacted, Schema } from "effect"
 import { Hex } from "effect/encoding"
 import { HazelApi } from "../api"
@@ -57,7 +57,8 @@ const skipped = new GitHubWebhookResponse({ processed: false, messagesCreated: 0
 
 /**
  * A verified delivery: find the installation's org in the directory (`integration_index`) and
- * hand the event to its `OrgObject` (`worker/objects/org/github-webhooks.ts`).
+ * hand the event to its `OrgObject` (`worker/objects/org/github-webhooks.ts`). A type no
+ * subscription can ask for (`workflow_job`, most of what GitHub sends) is skipped before either.
  */
 export const dispatchGitHubEvent = Effect.fn("GitHubWebhook.dispatch")(
 	function* (input: {
@@ -103,6 +104,14 @@ export const dispatchGitHubEvent = Effect.fn("GitHubWebhook.dispatch")(
 				installationId: String(event.installation.id),
 			})
 			return new GitHubWebhookResponse({ processed: true, messagesCreated: 0 })
+		}
+
+		if (GitHub.mapEventType(eventType) === null) {
+			yield* Effect.logDebug("Skipping GitHub webhook - unsupported event type", {
+				deliveryId,
+				eventType,
+			})
+			return skipped
 		}
 
 		const repositoryEvent = decodeRepositoryEvent(payload)
@@ -221,7 +230,7 @@ const decodeInstallationRef = Schema.decodeUnknownOption(InstallationRef)
  * A verified GitHub delivery for an installation brokered to a customer instance, relayed there
  * (`services/oauth-broker/broker.ts`); `none` when the install handles it itself.
  */
-const relayGitHubDelivery = Effect.fn("GitHubWebhook.relay")(function* (input: {
+const relayGitHubDelivery = Effect.fnUntraced(function* (input: {
 	readonly eventType: string
 	readonly deliveryId: string
 	readonly payload: unknown

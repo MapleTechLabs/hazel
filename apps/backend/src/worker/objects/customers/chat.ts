@@ -47,7 +47,7 @@ const contactOf = (accountId: CustomerAccountId, email: string | null) =>
 				.where(($) => [
 					$.accountId.eq(accountId),
 					$.deletedAt.isNull(),
-					SQLite.lower($.email).eq(email.toLowerCase()),
+					SQLite.lower($.email).eq(SQLite.bound(email.toLowerCase())),
 				])
 				.limit(1),
 		)

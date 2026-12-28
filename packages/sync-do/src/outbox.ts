@@ -95,8 +95,6 @@ export interface DrainResult {
 	readonly delivered: number
 	readonly retried: number
 	readonly dead: number
-	/** The earliest target head's due time, for the alarm. */
-	readonly nextAt: number | undefined
 }
 
 /**
@@ -116,6 +114,11 @@ export interface DrainOptions {
 	readonly concurrency?: number
 	/** Rows another deliverer of the same outbox is attempting; skipped here (see `OutboxClaims`). */
 	readonly claims?: OutboxClaims
+	/**
+	 * Asked before each delivery of a drain: while true it starts none, and the rows stay as they are
+	 * (no attempt counted) for the alarm. `deliverKindsNow` does not ask.
+	 */
+	readonly paused?: () => boolean
 }
 
 /** The columns a delivery reads. */
@@ -296,7 +299,12 @@ export const drainOutbox = <R>(
 				Effect.gen(function* () {
 					let row: RawOutboxRow | undefined = head
 					// Walk this target's queue while rows are due and deliveries succeed (or go dead).
-					while (row !== undefined && row.nextAt <= now && budget > 0) {
+					while (
+						row !== undefined &&
+						row.nextAt <= now &&
+						budget > 0 &&
+						options?.paused?.() !== true
+					) {
 						budget--
 						const outcome: Option.Option<AttemptOutcome> = yield* claimed(
 							options?.claims,
@@ -312,14 +320,13 @@ export const drainOutbox = <R>(
 				}),
 			{ concurrency: options?.concurrency ?? DEFAULT_DRAIN_CONCURRENCY, discard: true },
 		)
-		const nextAt = yield* nextOutboxAlarm
 		yield* Effect.annotateCurrentSpan({
 			"outbox.heads": dueHeads.length,
 			"outbox.delivered": counts.delivered,
 			"outbox.retried": counts.retried,
 			"outbox.dead": counts.dead,
 		})
-		return { ...counts, nextAt }
+		return counts
 	}).pipe(Effect.withSpan("SyncDO.drainOutbox"))
 
 /**
@@ -372,7 +379,7 @@ export const deliverKindsNow = <R>(
 			"outbox.dead": counts.dead,
 			"outbox.claimed_elsewhere": skipped,
 		})
-		return { ...counts, nextAt: yield* nextOutboxAlarm }
+		return counts
 	}).pipe(Effect.withSpan("SyncDO.deliverKindsNow"))
 
 /** A drainer bound to one object's delivery function; concurrent drains run one after another. */
@@ -432,6 +439,12 @@ export const makeOutbox = <R>(
 export const INBOX_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
+ * How long expired keys may wait for each other: the prune's alarm comes this long after the oldest
+ * key expires, so one wake forgets a day of them instead of one wake per key.
+ */
+export const INBOX_PRUNE_BATCH_MS = 24 * 60 * 60 * 1000
+
+/**
  * Run `effect` once per `key`: inside a transaction (joining the caller's), skip if `key` was seen,
  * otherwise run it and record `key`. `None` means a duplicate.
  */
@@ -464,12 +477,16 @@ export const pruneInbox = (maxAgeMs = INBOX_RETENTION_MS): Effect.Effect<void, S
 		yield* run(SQLite.deleteFrom(inboxTable).where(($) => [$.at.lte(now - maxAgeMs)]))
 	})
 
-/** When the oldest inbox key ages out, or `undefined` when the inbox is empty. */
+/**
+ * When to prune the inbox: `batchMs` after its oldest key ages out, or `undefined` when it is empty.
+ * Any earlier alarm prunes what has expired by then too.
+ */
 export const nextInboxPruneAt = (
 	maxAgeMs = INBOX_RETENTION_MS,
+	batchMs = INBOX_PRUNE_BATCH_MS,
 ): Effect.Effect<number | undefined, StoreError, SqlClient> =>
 	Effect.gen(function* () {
 		const rows = yield* run(SQLite.from(inboxTable).select(($) => ({ at: SQLite.min($.at) })))
 		const at = rows[0]?.at
-		return at === null || at === undefined ? undefined : at + maxAgeMs
+		return at === null || at === undefined ? undefined : at + maxAgeMs + batchMs
 	})

@@ -229,6 +229,9 @@ describe("integration tokens", () => {
 		run(
 			Effect.gen(function* () {
 				const world = yield* makeWorld
+				world.org.storage.db
+					.prepare(`UPDATE organization_members SET role = 'admin' WHERE userId = ?`)
+					.run(world.alice)
 				yield* world.worker(
 					callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
 						provider: "linear",

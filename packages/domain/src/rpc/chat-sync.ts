@@ -77,6 +77,23 @@ export class ChatSyncIntegrationNotConnectedError extends Schema.TaggedError<
 	provider: Schema.String,
 }) {}
 
+/** The organization's connected account does not manage the workspace (a Discord server). */
+export class ChatSyncWorkspaceNotManagedError extends Schema.TaggedError<
+	ChatSyncWorkspaceNotManagedError,
+	{ readonly brand: unique symbol }
+>()("ChatSyncWorkspaceNotManagedError", {
+	provider: Schema.String,
+	externalWorkspaceId: Schema.String,
+}) {}
+
+/** The provider did not answer (slow, busy or down): nothing was saved, the same call can be made again. */
+export class ChatSyncProviderUnavailableError extends Schema.TaggedError<
+	ChatSyncProviderUnavailableError,
+	{ readonly brand: unique symbol }
+>()("ChatSyncProviderUnavailableError", {
+	provider: Schema.String,
+}) {}
+
 export class ChatSyncChannelLinkExistsError extends Schema.TaggedError<
 	ChatSyncChannelLinkExistsError,
 	{ readonly brand: unique symbol }
@@ -192,6 +209,8 @@ export class ChatSyncRpcs extends RpcGroup.make(
 		error: Schema.Union([
 			ChatSyncConnectionExistsError,
 			ChatSyncIntegrationNotConnectedError,
+			ChatSyncWorkspaceNotManagedError,
+			ChatSyncProviderUnavailableError,
 			UnauthorizedError,
 			InternalServerError,
 		]),
@@ -241,6 +260,9 @@ export class ChatSyncRpcs extends RpcGroup.make(
 		error: Schema.Union([
 			ChatSyncConnectionNotFoundError,
 			ChatSyncChannelLinkExistsError,
+			ChatSyncIntegrationNotConnectedError,
+			ChatSyncWorkspaceNotManagedError,
+			ChatSyncProviderUnavailableError,
 			/** `hazelChannelId` is not a live channel of the connection's organization. */
 			ChannelNotFoundError,
 			UnauthorizedError,
@@ -265,7 +287,14 @@ export class ChatSyncRpcs extends RpcGroup.make(
 			history: ChatSyncHistoryRange,
 		}),
 		success: ChatSyncMigrateResponse,
-		error: Schema.Union([ChatSyncConnectionNotFoundError, UnauthorizedError, InternalServerError]),
+		error: Schema.Union([
+			ChatSyncConnectionNotFoundError,
+			ChatSyncIntegrationNotConnectedError,
+			ChatSyncWorkspaceNotManagedError,
+			ChatSyncProviderUnavailableError,
+			UnauthorizedError,
+			InternalServerError,
+		]),
 	})
 		// Making the channels is part of setting up the sync, which only integration managers may.
 		.annotate(RequiredScopes, ["integration-connections:write"])

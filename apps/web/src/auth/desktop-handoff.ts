@@ -2,7 +2,7 @@ import { desktopLogin } from "@hazel/auth/contract"
 import { OperationHttpClient } from "@yielded/auth"
 import { type Context, Effect, Layer, Match, Redacted, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
+import { HandoffFailure } from "@hazel/shared-screens/auth/domain/AuthFailure"
 import { HazelAuthClient } from "./client"
 import { operationHttpReason } from "./flows"
 import { apiUrl } from "~/config/server"
@@ -22,18 +22,6 @@ const TransportLive = OperationHttpClient.layer({
 	Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { credentials: "include", redirect: "error" })),
 	Layer.orDie,
 )
-
-/**
- * Why the handoff failed, beyond the shared reasons. `Expired`: the attempt is gone or used, so
- * the desktop app has to start again. `NeedsSignIn`: this browser has no session. `SignInAgain`:
- * the attempt is still open but this browser's session predates it; the apps ask for a fresh
- * sign-in (`browserSession: "reauthenticate"`), so signing in again here and continuing works.
- */
-export const HandoffFailure = Schema.Union([
-	Schema.Literals(["Expired", "NeedsSignIn", "SignInAgain"]),
-	CommonReason,
-])
-export type HandoffFailure = typeof HandoffFailure.Type
 
 export class HandoffError extends Schema.TaggedError<HandoffError, { readonly brand: unique symbol }>()(
 	"HandoffError",

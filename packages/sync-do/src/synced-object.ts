@@ -23,6 +23,9 @@ import { makeSyncRuntime, type SyncObjectState, type SyncRuntimeOptions } from "
 import type { SyncSource } from "./source.ts"
 import type { SqlStorageLike } from "./sql-storage.ts"
 
+/** How soon the alarm goes on with a drain that paused (`DrainOptions.paused`). */
+const RESUME_DELAY_MS = 100
+
 export interface SyncedObjectOptions<P, E, R, RD, RX> {
 	/** `ctx.storage`: its `sql` and alarm calls. */
 	readonly storage: AlarmStorageLike & { readonly sql: SqlStorageLike }
@@ -97,11 +100,6 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 				),
 			)
 
-	/** A commit nobody flushed yet (the instance died first, or a flush failed): flush soon. */
-	const unflushedAt = Effect.map(Clock.currentTimeMillis, (now) =>
-		sync.headSeq() > sync.flushedSeq() ? now : undefined,
-	)
-
 	/**
 	 * `outboxNotBefore`: the earliest the outbox may arm the alarm for (a backstop for rows a
 	 * delivery that is about to run will most likely take care of).
@@ -117,14 +115,18 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 					: Math.max(pending, outboxNotBefore)
 			const inboxAt = yield* nextInboxPruneAt()
 			const own = yield* extra
-			const unflushed = yield* unflushedAt
-			return yield* scheduleAlarm(options.storage, [
-				...sync.deadlines(),
-				outboxAt,
-				inboxAt,
-				unflushed,
-				...own,
-			])
+			// Read last, with no yield after it: a write that lands during the reads above counts.
+			const head = sync.headSeq()
+			// A commit nobody flushed yet (the instance died first, or a flush failed): flush soon.
+			const unflushed = head > sync.flushedSeq() ? now : undefined
+			const deadlines = [...sync.deadlines(head), outboxAt, inboxAt, unflushed, ...own]
+			// The drain stopped at rows that are due: only the alarm can go on with them.
+			const paused = outboxAt !== undefined && outboxAt <= now && options.drain?.paused?.() === true
+			return yield* scheduleAlarm(
+				options.storage,
+				deadlines,
+				...(paused ? ([RESUME_DELAY_MS] as const) : []),
+			)
 		}).pipe(
 			Effect.catchTag([...STORE_ERROR_TAGS, "SyncAlarmError"], (error) =>
 				Effect.logError("Sync alarm scheduling failed", { error: error.message }),
@@ -135,9 +137,10 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 
 	const flush = sync.flush.pipe(total("flush", () => sync.headSeq()))
 	/** Flush again if a delivery wrote here (a sender-side effect's rows), so they go out now. */
-	const flushIfDirty = Effect.suspend(() =>
-		sync.headSeq() > sync.flushedSeq() ? flush : Effect.succeed(sync.flushedSeq()),
-	)
+	const flushIfDirty = Effect.suspend(() => {
+		const flushed = sync.flushedSeq()
+		return sync.headSeq() > flushed ? flush : Effect.succeed(flushed)
+	})
 
 	/**
 	 * What a caller waits for after a write: flush to sockets, deliver the urgent kinds, arm the
@@ -163,12 +166,8 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 		return seq
 	}).pipe(Effect.withSpan("SyncDO.commit"))
 
-	/**
-	 * Deliver the outbox now, then flush what the deliveries wrote and rearm. Meant to run after
-	 * the caller was answered: a write never waits on another object (a cold one costs seconds).
-	 * Total; the alarm `commit` armed retries whatever this does not get to.
-	 */
-	const deliverSoon = Effect.gen(function* () {
+	/** Deliver the outbox, then flush what the deliveries wrote and rearm. Total. */
+	const deliverAndRearm = Effect.gen(function* () {
 		yield* outbox.drainUntilQuiet.pipe(
 			logSqlError("Outbox drain failed"),
 			total("outbox drain", () => {}),
@@ -177,10 +176,25 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 		yield* schedule
 	}).pipe(Effect.withSpan("SyncDO.deliverSoon"))
 
-	/** `commit` then `deliverSoon`, in line: for callers with nobody waiting (alarms, tests). */
+	/**
+	 * After `commit`: deliver the outbox now. Meant to run after the caller was answered: a write
+	 * never waits on another object (a cold one costs seconds). Total; the alarm `commit` armed
+	 * retries whatever this does not get to. With nothing queued and nothing unflushed there is
+	 * nothing to deliver, flush or arm that `commit` did not already, so it stops at that check (a
+	 * failed check delivers).
+	 */
+	const deliverSoon = Effect.gen(function* () {
+		const queued = yield* outbox.nextAlarm.pipe(
+			Effect.map((at) => at !== undefined),
+			Effect.catchTag(STORE_ERROR_TAGS, () => Effect.succeed(true)),
+		)
+		if (queued || sync.headSeq() > sync.flushedSeq()) yield* deliverAndRearm
+	}).pipe(total("delivery check", () => {}))
+
+	/** `commit` and the deliveries, in line, rearming once: for callers with nobody waiting (alarms, tests). */
 	const afterCommit = Effect.gen(function* () {
 		const seq = yield* flushAndDeliverUrgent
-		yield* deliverSoon
+		yield* deliverAndRearm
 		return Math.max(seq, sync.flushedSeq())
 	}).pipe(Effect.withSpan("SyncDO.afterCommit"))
 

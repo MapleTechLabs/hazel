@@ -1,7 +1,7 @@
-import { CurrentUser, ErrorUtils, policy } from "@hazel/domain"
+import { CurrentUser, ErrorUtils, policy, UnauthorizedError } from "@hazel/domain"
 import type { ApiScope } from "@hazel/domain/scopes"
-import { CurrentRpcScopes } from "@hazel/domain/scopes"
-import { Effect } from "effect"
+import { CurrentBotScopes, CurrentRpcScopes } from "@hazel/domain/scopes"
+import { Effect, Option } from "effect"
 
 export type OrganizationRole = "admin" | "member" | "owner"
 
@@ -59,3 +59,11 @@ export const withAnnotatedScope = <A, E, R>(
 		}
 		return yield* fn(scopes[0]!)
 	})
+
+/** The caller is a person: a bot is refused with `message`. */
+export const requirePerson = (message: string) =>
+	Effect.flatMap(Effect.serviceOption(CurrentBotScopes), (scopes) =>
+		Option.isSome(Option.flatten(scopes))
+			? Effect.fail(new UnauthorizedError({ message, detail: "The caller is a bot" }))
+			: Effect.void,
+	)

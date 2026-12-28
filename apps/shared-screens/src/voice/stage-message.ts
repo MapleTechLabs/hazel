@@ -38,6 +38,8 @@ export const VoiceStageMessage = UiSchema.TaggedEnum({
 		peerId: Schema.String,
 		id: Schema.String,
 	},
+	/** The page under the view changed. */
+	LeftPage: {},
 	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
 	ChangedSetting: { setting: AudioSetting },

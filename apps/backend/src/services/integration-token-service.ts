@@ -23,7 +23,13 @@ export class TokenRefreshError extends Schema.TaggedError<
 >()("TokenRefreshError", {
 	provider: IntegrationConnection.IntegrationProvider,
 	cause: Schema.Unknown,
+	/** The provider did not answer, so a later refresh can succeed; otherwise the refresh was refused. */
+	transient: Schema.optional(Schema.Boolean),
 }) {}
+
+/** No answer at all, a rate limit, or a service that is down. */
+const isTransientStatus = (status: number | undefined) =>
+	status === undefined || status === 429 || status >= 500
 
 export class ConnectionNotFoundError extends Schema.TaggedError<
 	ConnectionNotFoundError,
@@ -68,7 +74,14 @@ const refreshOAuthToken = (
 		}
 	}).pipe(
 		Effect.provide(OAuthHttpClient.layer),
-		Effect.mapError((cause) => new TokenRefreshError({ provider, cause })),
+		Effect.mapError(
+			(cause) =>
+				new TokenRefreshError({
+					provider,
+					cause,
+					transient: isTransientStatus(cause.status),
+				}),
+		),
 	)
 
 /** Made through Hazel's OAuth broker (`services/oauth-broker`): `metadata.brokered`. */
@@ -91,7 +104,15 @@ const refreshThroughBroker = (
 			})
 		}
 		const tokens = yield* refreshViaBroker(client.value, provider, request).pipe(
-			Effect.mapError((cause) => new TokenRefreshError({ provider, cause: cause.message })),
+			Effect.mapError(
+				(cause) =>
+					// The broker answers 502 for any refresh its provider did not grant, refusals included.
+					new TokenRefreshError({
+						provider,
+						cause: cause.message,
+						transient: cause.status !== 502 && isTransientStatus(cause.status),
+					}),
+			),
 		)
 		return {
 			accessToken: tokens.accessToken,
@@ -241,6 +262,16 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 					iv: token.iv,
 					keyVersion: token.encryptionKeyVersion,
 				})
+			})
+
+			/** `getValidAccessToken`, with when that token expires (null when its provider gave no expiry). */
+			const getValidToken = Effect.fn("IntegrationTokenService.getValidToken")(function* (
+				connectionId: IntegrationConnectionId,
+			) {
+				const accessToken = yield* getValidAccessToken(connectionId)
+				// Read after a refresh, which stores the new token's expiry.
+				const stored = yield* tokenRepo.findByConnectionId(connectionId)
+				return { accessToken, expiresAt: Option.isSome(stored) ? stored.value.expiresAt : null }
 			})
 
 			const refreshAndGetToken = Effect.fn("IntegrationTokenService.refreshAndGetToken")(function* (
@@ -508,6 +539,7 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 
 			return {
 				getValidAccessToken,
+				getValidToken,
 				storeTokens,
 				deleteTokens,
 			}

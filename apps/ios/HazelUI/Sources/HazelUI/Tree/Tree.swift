@@ -31,8 +31,11 @@ public enum TreeError: Error, Equatable {
     case unknownNode(NodeId)
     case duplicateNode(NodeId)
     case invalidStructure(NodeId)
-    /// A `reset` batch holds the tree as it is: creates, props, text, events, inserts, detaches, commands.
+    /// A `reset` batch holds the tree as it is: styles, creates, props, text, events, inserts, detaches, commands.
     case removeInReset(NodeId)
+    case duplicateStyle(Int)
+    /// A `style` prop names a style no `style` op declared.
+    case unknownStyle(JSONValue)
 }
 
 /// What a command handler throws to answer `ok: false`; the message is the reply's result.
@@ -56,6 +59,8 @@ public final class Tree {
     /// Kept-alive subtrees outside the tree (`detach`), until reinserted or removed.
     public private(set) var detached: Set<NodeId> = []
     public private(set) var lastSeq = 0
+    /// The styles by the numbers the script gave them (`style` ops); a `reset` batch declares them again.
+    private var styles: [Int: JSONValue] = [:]
     /// Nodes whose props, text or children the last batch changed (a removed node's parent counts).
     public private(set) var touched: Set<NodeId> = []
 
@@ -98,7 +103,9 @@ public final class Tree {
 
     /// Shadow only the changed edges. Reads walk through the shadow into the committed graph.
     /// No Observation writes, command dispatch, hold release or responder changes during validation.
-    private func validate(_ batch: Batch) throws {
+    /// Returns the style table after the batch: numbers are never reused, so its ops can all read it.
+    private func validate(_ batch: Batch) throws -> [Int: JSONValue] {
+        var styles = batch.reset ? [:] : self.styles
         var created = Set<NodeId>(), removed = Set<NodeId>(), unlinked = Set<NodeId>()
         var parents: [NodeId: NodeId] = [:]
         var requests = Set(waiting.values.flatMap { $0.map(\.request) })
@@ -144,8 +151,34 @@ public final class Tree {
             case let .command(request, id, _, _):
                 try check(id)
                 guard requests.insert(request).inserted, running[request] == nil else { throw TreeError.invalidStructure(id) }
-            case let .text(id, _), let .props(id, _), let .events(id, _): try check(id)
+            case let .props(id, changed):
+                try check(id)
+                if let style = changed["style"], style != .null { _ = try Self.resolve(style: style, in: styles) }
+            case let .style(number, declared):
+                guard number > 0, styles[number] == nil else { throw TreeError.duplicateStyle(number) }
+                styles[number] = declared
+            case let .text(id, _), let .events(id, _): try check(id)
             }
+        }
+        return styles
+    }
+
+    /// The style a prop names (a number, or `{s, d}`) in the number's place, as `tree.ts` `styleOf` reads
+    /// it. One written out whole (`{e}`) stays as it is.
+    private static func resolve(style: JSONValue, in styles: [Int: JSONValue]) throws -> JSONValue {
+        if style.object?["e"] != nil { return style }
+        let name = style.object.map { $0["s"] ?? .null } ?? style
+        guard let number = name.number.flatMap({ Int(exactly: $0) }), var known = styles[number]?.object else {
+            throw TreeError.unknownStyle(name)
+        }
+        if let set = style.object?["d"] { known["d"] = set }
+        return .object(known)
+    }
+
+    private static func merge(_ changed: [String: JSONValue], into props: inout [String: JSONValue], styles: [Int: JSONValue]) throws {
+        for (key, value) in changed {
+            if value == .null { props.removeValue(forKey: key) }
+            else { props[key] = key == "style" ? try resolve(style: value, in: styles) : value }
         }
     }
 
@@ -155,9 +188,10 @@ public final class Tree {
     /// request reports our last accepted sequence, and the sender increments its own.
     public func apply(_ batch: Batch) throws {
         guard batch.seq > lastSeq else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
-        try validate(batch)
-        if batch.reset { return try applyReset(batch) }
+        let declared = try validate(batch)
+        if batch.reset { return try applyReset(batch, styles: declared) }
         guard batch.seq == lastSeq + 1 else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
+        styles = declared
         touched.removeAll(keepingCapacity: true)
         var commands: [(NodeId, PendingCommand)] = []
         for op in batch.ops {
@@ -180,9 +214,7 @@ public final class Tree {
         case let .props(id, changed):
             let node = try lookup(id)
             var next = node.props
-            for (key, value) in changed {
-                if value == .null { next.removeValue(forKey: key) } else { next[key] = value }
-            }
+            try Self.merge(changed, into: &next, styles: styles)
             // One write per op, and none when nothing differs, so observers fire once or not at all.
             if next != node.props {
                 node.props = next
@@ -214,7 +246,7 @@ public final class Tree {
             let node = try lookup(id)
             unlink(node)
             detached.insert(id)
-        case .command:
+        case .command, .style:
             break
         }
     }
@@ -223,7 +255,7 @@ public final class Tree {
     /// read in full before anything changes, so a bad one leaves the tree as it was. A node that is
     /// still there with the same tag is the same `Node`, its fields set to the batch's: its view, its
     /// command handler, a toast or sheet showing it and the scroll around it all stay. The rest are freed.
-    private func applyReset(_ batch: Batch) throws {
+    private func applyReset(_ batch: Batch, styles declared: [Int: JSONValue]) throws {
         var kept: [NodeId: Node] = [Tree.rootId: root]
         var props: [NodeId: [String: JSONValue]] = [:]
         var texts: [NodeId: String] = [:]
@@ -247,9 +279,7 @@ public final class Tree {
             case let .props(id, changed):
                 try known(id)
                 var next = props[id] ?? [:]
-                for (key, value) in changed {
-                    if value == .null { next.removeValue(forKey: key) } else { next[key] = value }
-                }
+                try Self.merge(changed, into: &next, styles: declared)
                 props[id] = next
             case let .text(id, text):
                 try known(id)
@@ -274,9 +304,12 @@ public final class Tree {
             case let .command(request, id, name, args):
                 try known(id)
                 commands.append((id, PendingCommand(request: request, name: name, args: args)))
+            case .style:
+                break
             }
         }
 
+        styles = declared
         touched.removeAll(keepingCapacity: true)
         // A held node the batch drops (an exiting toast) stays readable with its subtree until its
         // holder lets go, as after a `remove`. A node the batch keeps is no longer in that subtree at

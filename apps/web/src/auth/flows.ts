@@ -1,6 +1,6 @@
 import * as PasskeyBrowser from "@yielded/auth-simplewebauthn/Browser"
 import { type Context, Effect, Match, Redacted, Schema } from "effect"
-import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
+import { AuthFailure } from "@hazel/shared-screens/auth/domain/AuthFailure"
 import { HazelAuthClient, type Provider } from "./client"
 import { rememberReturnTo, takeReturnTo } from "./return-to"
 import { operationReasons } from "@hazel/shared-screens/auth/domain/classify"
@@ -14,24 +14,6 @@ export { operationHttpReason } from "@hazel/shared-screens/auth/domain/classify"
  * The sign-in flows the auth pages run: OAuth (leaves for the provider), passkeys and
  * registration (both end with a session cookie, then a full load so the app starts signed in).
  */
-
-/**
- * Why a flow did not finish, beyond the shared reasons. `Cancelled` is the visitor closing the
- * passkey prompt themselves, so it shows nothing.
- */
-export const AuthFailure = Schema.Union([
-	Schema.Literals([
-		"Cancelled",
-		"PasskeyUnsupported",
-		"Rejected",
-		"Expired",
-		"Denied",
-		"AccountConflict",
-		"AccountCreated",
-	]),
-	CommonReason,
-])
-export type AuthFailure = typeof AuthFailure.Type
 
 export class AuthFlowError extends Schema.TaggedError<AuthFlowError, { readonly brand: unique symbol }>()(
 	"AuthFlowError",

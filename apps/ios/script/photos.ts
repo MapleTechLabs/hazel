@@ -21,13 +21,14 @@ import {
 	ImageUploads,
 	kindOf,
 	type PickedImage,
+	presignPayload,
 	UploadFailedError,
 	type UploadKind,
 	type UploadProblem,
 	type UploadTarget,
 	validateUploadFile,
 } from "@hazel/shared-screens/settings/shared/upload"
-import { Duration, Effect, Layer, Match, Schema } from "effect"
+import { Duration, Effect, Layer, Schema } from "effect"
 import { appShell } from "./shell"
 
 /** An image Swift holds: its handle, what it is, and where it shows. */
@@ -160,17 +161,6 @@ const releaseNative = (handle: string) =>
 	})
 
 const fail = (failure: UploadFailedError["failure"]) => Effect.fail(new UploadFailedError({ failure }))
-
-const presignPayload = (target: UploadTarget) =>
-	Match.valueTags(target, {
-		UserAvatar: () => ({ type: "user-avatar" as const }),
-		BotAvatar: ({ botId }) => ({ type: "bot-avatar" as const, botId }),
-		OrganizationAvatar: ({ organizationId }) => ({
-			type: "organization-avatar" as const,
-			organizationId,
-		}),
-		CustomEmoji: ({ organizationId }) => ({ type: "custom-emoji" as const, organizationId }),
-	})
 
 /** The PUT of a held file from disk; interrupting it cancels the transfer. */
 const put = (files: NativeImageFiles, image: NativeImage, uploadUrl: string) =>

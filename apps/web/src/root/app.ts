@@ -183,6 +183,9 @@ const sectionPage = (h: H, model: AppModel, data: ShellData) => {
 const hasSidebarPanel = (model: AppModel) =>
 	!model.isMobile && !model.isSidebarCollapsed && dockSidebarOf(model.route) !== null
 
+/** Where the app is, for the call's full view: going anywhere else steps it aside. */
+const routeKeyOf = (model: AppModel) => JSON.stringify(model.route)
+
 /**
  * The call in full (`voice/stage.ts`), over the page and beside the sidebar: the main column's
  * whole box on a wide screen, the whole screen on a phone (its tab bar and the call's own bar
@@ -206,7 +209,7 @@ const voiceStage = (h: H, model: AppModel) =>
 			VoiceStage(h, {
 				key: "voice-stage",
 				props: {
-					routeKey: JSON.stringify(model.route),
+					routeKey: routeKeyOf(model),
 					nowMs: model.nowMs,
 					cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
 					linkPreviewUrl: LINK_PREVIEW_URL,
@@ -339,6 +342,7 @@ const orgShell = (h: H, model: AppModel, data: ShellData) =>
 			orgSlug: data.orgSlug,
 			soundEnabled: model.soundSettings.enabled,
 			soundVolume: model.soundSettings.volume,
+			routeKey: routeKeyOf(model),
 		},
 		view: () => {
 			const rail = railInputsOf(model, data)

@@ -20,6 +20,13 @@ export interface VerifiedUser {
 	readonly expiresAt: number
 }
 
+/** A session credential's user, and which of their sessions it is. */
+export interface VerifiedSession extends VerifiedUser {
+	readonly sessionId: Effect.Success<
+		ReturnType<(typeof HazelAuth)["Service"]["verifySession"]>
+	>["sessionId"]
+}
+
 /**
  * Resolves Hazel sessions (`@hazel/auth/server`) to the current user for the RPC and
  * HttpApi auth middleware. Browsers send the session as an HttpOnly cookie on the API
@@ -86,7 +93,7 @@ export class HazelSession extends Context.Service<HazelSession>()("@hazel/backen
 		/** A session credential with its expiry (epoch ms); `None` when it is not a valid one. */
 		const verifyWithExpiry = (
 			credential: string,
-		): Effect.Effect<Option.Option<VerifiedUser>, InvalidBearerTokenError | SessionLoadError> =>
+		): Effect.Effect<Option.Option<VerifiedSession>, InvalidBearerTokenError | SessionLoadError> =>
 			Effect.gen(function* () {
 				if (Option.isNone(auth)) return Option.none()
 				const session = yield* auth.value.verifySession(Redacted.make(credential)).pipe(
@@ -104,6 +111,7 @@ export class HazelSession extends Context.Service<HazelSession>()("@hazel/backen
 				if (Option.isNone(session)) return Option.none()
 				return Option.some({
 					user: yield* loadUser(session.value.subjectId),
+					sessionId: session.value.sessionId,
 					expiresAt: DateTime.toEpochMillis(session.value.expiresAt),
 				})
 			})
@@ -162,16 +170,16 @@ export class HazelSession extends Context.Service<HazelSession>()("@hazel/backen
 		 * come from a trusted origin: mutations are POSTs, which browsers always send with an
 		 * Origin, so a missing or foreign Origin means a cross-site request.
 		 */
-		const fromCookie = (
+		const sessionFromCookie = (
 			headers: Headers.Headers,
 			method: string,
-		): Effect.Effect<Option.Option<CurrentUser.Schema>, InvalidBearerTokenError | SessionLoadError> =>
+		): Effect.Effect<Option.Option<VerifiedSession>, InvalidBearerTokenError | SessionLoadError> =>
 			Effect.gen(function* () {
-				if (!enabled || cookieName === undefined) return Option.none<CurrentUser.Schema>()
+				if (!enabled || cookieName === undefined) return Option.none()
 				const cookie = Option.flatMap(Headers.get(headers, "cookie"), (header) =>
 					Option.fromNullishOr(Cookies.parseHeader(header)[cookieName]),
 				)
-				if (Option.isNone(cookie)) return Option.none<CurrentUser.Schema>()
+				if (Option.isNone(cookie)) return Option.none()
 
 				const origin = Headers.get(headers, "origin")
 				const safe = method === "GET" || method === "HEAD"
@@ -179,10 +187,14 @@ export class HazelSession extends Context.Service<HazelSession>()("@hazel/backen
 					return yield* invalid("Untrusted origin for a cookie session")
 				}
 
-				const user = yield* verify(cookie.value)
-				if (Option.isNone(user)) return yield* invalid("Session expired or revoked")
-				return user
+				const session = yield* verifyWithExpiry(cookie.value)
+				if (Option.isNone(session)) return yield* invalid("Session expired or revoked")
+				return session
 			})
+
+		/** `sessionFromCookie`'s user alone. */
+		const fromCookie = (headers: Headers.Headers, method: string) =>
+			sessionFromCookie(headers, method).pipe(Effect.map(Option.map(({ user }) => user)))
 
 		return {
 			enabled,
@@ -196,6 +208,7 @@ export class HazelSession extends Context.Service<HazelSession>()("@hazel/backen
 			verifyAccessToken,
 			verifyAccessTokenWithExpiry,
 			fromCookie,
+			sessionFromCookie,
 		} as const
 	}),
 }) {

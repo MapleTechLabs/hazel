@@ -1,11 +1,11 @@
 /**
  * The object side of `./calls.ts`: each kind's receivers, and `ObjectCalls`, which runs one call
  * over the services captured when the object's handlers were built (its `Database`, the app
- * services). The runtime provides `CurrentObject` and flushes after it.
+ * services). The runtime provides `CallInstance` and flushes after it.
  */
 import type { MessageRepo, IntegrationConnectionRepo } from "@hazel/backend-core"
 import type { Database } from "@hazel/db"
-import type { GitHub } from "@hazel/integrations"
+import type { Discord, GitHub } from "@hazel/integrations"
 import { Cause, Context, Effect, Exit, Layer, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import type { CurrentObject } from "../../lib/current-object"
@@ -32,6 +32,7 @@ import { assistantTick, AssistantTickCall } from "./org/assistant"
 import { agentNotifications, AgentNotificationsCall } from "./user/agent"
 import { exportPage, ChannelExportPageCall } from "./channel/export-page"
 import { liveAccess, LiveAccessCall } from "./channel/live-access"
+import { checkDiscordServers, DiscordServerCheckCall } from "./org/discord-servers"
 import { exportTick, OrgExportTickCall } from "./org/exports"
 import {
 	supportContext,
@@ -58,6 +59,7 @@ import {
 	botInstallRegion,
 	BotInstallRegionCall,
 } from "./org/bot-install-grants"
+import { messageBots, MessageBotsCall } from "./org/message-bots"
 import {
 	isOrgAdmin,
 	IsOrgAdminCall,
@@ -72,6 +74,14 @@ import {
 	githubInstallation,
 	GitHubInstallationCall,
 } from "./org/github-webhooks"
+import {
+	finishConnectFlow,
+	FinishConnectFlowCall,
+	holdHandBack,
+	HoldHandBackCall,
+	startConnectFlow,
+	StartConnectFlowCall,
+} from "./org/connect-flows"
 import { customerChannel, CustomerChannelCall } from "./org/channel-customers"
 import {
 	channelEvidence,
@@ -105,6 +115,7 @@ import {
 	updateT3CodeSharing,
 	UpdateT3CodeSharingCall,
 } from "./org/t3code"
+import type { InstallationTurn } from "./org/installation-index"
 import type { ObjectStubs } from "./protocol"
 
 /** What a receiver may use: the object's storage and platform, and the app services. */
@@ -122,11 +133,15 @@ export type CallServices =
 	| ChatSyncAttributionReconciler
 	| ChannelAccessSyncService
 	| GitHub.GitHubAppJWTService
+	| Discord.DiscordApiClient
 	| OrgExports
+
+/** What the runtime provides with each call: which object it is, and its own turns. */
+export type CallInstance = CurrentObject | InstallationTurn
 
 interface Receiver {
 	readonly call: AnyObjectCall
-	readonly receive: (payload: any) => Effect.Effect<unknown, unknown, CallServices | CurrentObject>
+	readonly receive: (payload: any) => Effect.Effect<unknown, unknown, CallServices | CallInstance>
 }
 
 /**
@@ -138,7 +153,7 @@ const receiver = <C extends AnyObjectCall>(
 	call: C,
 	receive: (
 		payload: C["payload"]["Type"],
-	) => Effect.Effect<C["success"]["Type"], C["error"]["Type"] | InfraError, CallServices | CurrentObject>,
+	) => Effect.Effect<C["success"]["Type"], C["error"]["Type"] | InfraError, CallServices | CallInstance>,
 ): Receiver => ({ call, receive: (payload) => infraAsDefect(receive(payload)) })
 
 const byName = (receivers: ReadonlyArray<Receiver>) =>
@@ -152,6 +167,9 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 		receiver(ActiveIntegrationsCall, () => activeIntegrations()),
 		receiver(ConnectIntegrationCall, connectIntegration),
 		receiver(DisconnectIntegrationCall, disconnectIntegration),
+		receiver(StartConnectFlowCall, startConnectFlow),
+		receiver(FinishConnectFlowCall, finishConnectFlow),
+		receiver(HoldHandBackCall, holdHandBack),
 		receiver(T3CodeLinkCall, t3CodeLink),
 		receiver(UpdateT3CodeSharingCall, updateT3CodeSharing),
 		receiver(T3CodeAccessCall, t3CodeAccess),
@@ -164,6 +182,7 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 		receiver(IsOrgAdminCall, isOrgAdmin),
 		receiver(RedeemBotInstallGrantCall, redeemBotInstallGrant),
 		receiver(BotInstallRegionCall, botInstallRegion),
+		receiver(MessageBotsCall, messageBots),
 		receiver(OrganizationUsersCall, organizationUsers),
 		receiver(OrganizationChannelsCall, organizationChannels),
 		receiver(CustomerMembersCall, customerMembers),
@@ -175,6 +194,8 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 		receiver(AssistantTickCall, () => assistantTick()),
 		// Organization data exports, one step per alarm.
 		receiver(OrgExportTickCall, () => exportTick()),
+		// One count of the links to Discord servers, on the alarm.
+		receiver(DiscordServerCheckCall, checkDiscordServers),
 	]),
 	channel: byName([
 		receiver(ListMessagesCall, listMessages),
@@ -195,11 +216,8 @@ export const callReceivers: Record<ObjectKind, ReadonlyMap<string, Receiver>> = 
 }
 
 export interface ObjectCallsShape {
-	/** Run one call; never fails, the outcome is the encoded exit. Needs `CurrentObject`. */
-	readonly run: (
-		kind: ObjectKind,
-		request: CallRequest,
-	) => Effect.Effect<CallResponse, never, CurrentObject>
+	/** Run one call; never fails, the outcome is the encoded exit. */
+	readonly run: (kind: ObjectKind, request: CallRequest) => Effect.Effect<CallResponse, never, CallInstance>
 }
 
 export class ObjectCalls extends Context.Service<ObjectCalls, ObjectCallsShape>()(
