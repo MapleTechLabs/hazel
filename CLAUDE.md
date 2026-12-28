@@ -74,6 +74,13 @@ Local dev is `bun run alchemy:dev` (alias `bun run dev`): it runs every Worker i
 - `bun run typecheck` - TypeScript checking without emitting files
 - `bun run test` - Run the app's Vitest suite
 
+### Hazel UI (packages/ui, apps/ios)
+
+While working on a component, draw only its tags; run the full suites once, before the PR (they take minutes):
+
+- `bun run --cwd packages/ui test:web --tags item,button` - Web conformance shots for these tags (no flag: all)
+- `bun run --cwd apps/ios test:hazelui --tags item,button` - iOS snapshots for these tags (no flag: every iOS test). `HAZELUI_RECORD=1` records them
+
 ### Backend (apps/backend)
 
 - `bun run typecheck` - TypeScript checking (shared code, and the Worker graph under `tsconfig.worker.json`)
