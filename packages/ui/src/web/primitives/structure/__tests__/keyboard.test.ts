@@ -235,7 +235,7 @@ describe("the structure renderers' own sheets", () => {
 		const css = sheet("action")
 		// A group's title lines up with the entries' text (`menuListStyles.groupTitle`, `item`).
 		expect(css).toContain(
-			'[data-ts-menu] [data-ts-part="groupTitle"] { padding: var(--ts-space-1_5) var(--ts-space-2_5);',
+			'[data-ts-menu] [data-ts-part="groupTitle"] { padding: var(--ts-space-1-5) var(--ts-space-2-5);',
 		)
 		// The separator is inset from the panel's edges, with the same room on each side of it.
 		expect(css).toContain(

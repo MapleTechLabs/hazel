@@ -5,7 +5,7 @@
  */
 import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
-import type { Json } from "../native/wire.ts"
+import type { Json } from "@mapletechlabs/tessera/native/wire"
 import { Tessera } from "../vocabulary/index.ts"
 
 export const chatTag = {

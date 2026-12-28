@@ -1031,7 +1031,6 @@ export const ChannelPageNoDeps = Def.make({
 					}),
 				),
 				h.tabBar
-					.annotate(Tessera.Presentation, "custom")
 					.key("channel-tabs")
 					.appearance("page")
 					.tabs(TABS.map((tab) => ({ ...tab, href: tabHref(props, tab.id) })))

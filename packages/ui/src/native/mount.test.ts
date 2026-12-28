@@ -12,10 +12,10 @@ import {
 	nativeHostTestLayer,
 	type NativeNode,
 	NativeTestHarness,
-	type TesseraUiNativeHostOptions,
+	type HazelNativeHostOptions,
 } from "./host.ts"
 import type { Tree } from "./tree.ts"
-import type { Batch, Op } from "./wire.ts"
+import type { Batch, Op } from "@mapletechlabs/tessera/native/wire"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
@@ -31,7 +31,7 @@ const session = <A, E = never>(
 		native: NativeHost["Service"],
 	) => Effect.Effect<A, never, Renderer.Renderer | Tessera.Host | Scope.Scope>,
 	act: (s: Session & { readonly root: A }) => Effect.Effect<void, E>,
-	options?: TesseraUiNativeHostOptions,
+	options?: HazelNativeHostOptions,
 ) =>
 	Effect.gen(function* () {
 		const native = yield* NativeHost

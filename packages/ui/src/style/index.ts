@@ -1,24 +1,9 @@
 /**
  * `@hazel/ui/style` — Strict, token-closed Tessera Design System (`hazel`, `hazelApp`),
- * Hazel tokens, themes, layouts, styles, and host-mapped Hazel controls.
+ * Hazel tokens, themes, layouts and styles.
  */
 export * from "@mapletechlabs/tessera/style"
-export {
-	createHazelTheme,
-	hazel,
-	HazelAppleElements,
-	HazelAppleLayer,
-	HazelDatePicker,
-	HazelMenu,
-	HazelMenuEntry,
-	HazelPortableLayer,
-	HazelSheet,
-	HazelToggle,
-	hazelLayouts,
-	hazelStyles,
-	hazelThemes,
-	hazelTokens,
-} from "./base.ts"
+export { createHazelTheme, hazel, hazelLayouts, hazelStyles, hazelThemes, hazelTokens } from "./base.ts"
 export {
 	hazelApp,
 	hazelAppLayouts,

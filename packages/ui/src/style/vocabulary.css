@@ -6,81 +6,13 @@
  * generated from hazelAppTokens (src/style/hazel.ts).
  */
 
-/* Compatibility aliases for @mapletechlabs/tessera/ui built-in web renderers */
+/* Glass, and the mono face's slashed zero. */
 :root {
-	--ts-space-0_5: var(--ts-space-0-5);
-	--ts-space-1_5: var(--ts-space-1-5);
-	--ts-space-2_5: var(--ts-space-2-5);
-	--ts-space-3_5: var(--ts-space-3-5);
-	--ts-space-4_5: var(--ts-space-4-5);
-	--ts-space-5_5: var(--ts-space-5-5);
-	--ts-ease-out: var(--ts-easing-out);
-	--ts-ease-in: var(--ts-easing-in);
-	--ts-ease-inOut: var(--ts-easing-inOut);
-	--ts-ease-inOutCubic: var(--ts-easing-inOutCubic);
-	--ts-ease-linear: var(--ts-easing-linear);
-	--ts-ease-standard: var(--ts-easing-standard);
-	--ts-ease-overshoot: var(--ts-easing-overshoot);
-	--ts-ease-enter: var(--ts-easing-enter);
-	--ts-ease-morph: var(--ts-easing-morph);
-	--ts-ease-morphRoot: var(--ts-easing-morphRoot);
 	--ts-font-mono-features: "zero";
-	--ts-text-code-features: var(--ts-font-mono-features);
-	--ts-material-color-floating: var(--ts-color-overlay);
 	--ts-material-tint-floating: 68%;
-	--ts-material-color-elevated: var(--ts-color-surface);
 	--ts-material-tint-elevated: 68%;
-	--ts-text-body-size: var(--ts-text-size-body);
-	--ts-text-body-leading: var(--ts-text-lh-body);
-	--ts-text-body-tracking: var(--ts-text-ls-body);
-	--ts-text-label-size: var(--ts-text-size-label);
-	--ts-text-label-leading: var(--ts-text-lh-label);
-	--ts-text-label-tracking: var(--ts-text-ls-label);
-	--ts-text-caption-size: var(--ts-text-size-caption);
-	--ts-text-caption-leading: var(--ts-text-lh-caption);
-	--ts-text-caption-tracking: var(--ts-text-ls-caption);
-	--ts-text-title-size: var(--ts-text-size-title);
-	--ts-text-title-leading: var(--ts-text-lh-title);
-	--ts-text-title-tracking: var(--ts-text-ls-title);
-	--ts-text-display-size: var(--ts-text-size-display);
-	--ts-text-display-leading: var(--ts-text-lh-display);
-	--ts-text-display-tracking: var(--ts-text-ls-display);
-	--ts-text-code-size: var(--ts-text-size-code);
-	--ts-text-code-leading: var(--ts-text-lh-code);
-	--ts-text-code-tracking: var(--ts-text-ls-code);
-	--ts-text-overline-size: var(--ts-text-size-overline);
-	--ts-text-overline-leading: var(--ts-text-lh-overline);
-	--ts-text-overline-tracking: var(--ts-text-ls-overline);
-	--ts-text-kbd-size: var(--ts-text-size-kbd);
-	--ts-text-kbd-leading: var(--ts-text-lh-kbd);
-	--ts-text-kbd-tracking: var(--ts-text-ls-kbd);
-	--ts-text-tiny-size: var(--ts-text-size-tiny);
-	--ts-text-tiny-leading: var(--ts-text-lh-tiny);
-	--ts-text-tiny-tracking: var(--ts-text-ls-tiny);
-	--ts-text-micro-size: var(--ts-text-size-micro);
-	--ts-text-micro-leading: var(--ts-text-lh-micro);
-	--ts-text-micro-tracking: var(--ts-text-ls-micro);
-	--ts-text-snug-size: var(--ts-text-size-snug);
-	--ts-text-snug-leading: var(--ts-text-lh-snug);
-	--ts-text-snug-tracking: var(--ts-text-ls-snug);
-	--ts-text-reading-size: var(--ts-text-size-reading);
-	--ts-text-reading-leading: var(--ts-text-lh-reading);
-	--ts-text-reading-tracking: var(--ts-text-ls-reading);
-	--ts-text-stat-size: var(--ts-text-size-stat);
-	--ts-text-stat-leading: var(--ts-text-lh-stat);
-	--ts-text-stat-tracking: var(--ts-text-ls-stat);
-	--ts-text-hero-size: var(--ts-text-size-hero);
-	--ts-text-hero-leading: var(--ts-text-lh-hero);
-	--ts-text-hero-tracking: var(--ts-text-ls-hero);
-	--ts-text-headline-size: var(--ts-text-size-headline);
-	--ts-text-headline-leading: var(--ts-text-lh-headline);
-	--ts-text-headline-tracking: var(--ts-text-ls-headline);
-	--ts-text-modalTitle-size: var(--ts-text-size-modalTitle);
-	--ts-text-modalTitle-leading: var(--ts-text-lh-modalTitle);
-	--ts-text-modalTitle-tracking: var(--ts-text-ls-modalTitle);
-	--ts-text-modalText-size: var(--ts-text-size-modalText);
-	--ts-text-modalText-leading: var(--ts-text-lh-modalText);
-	--ts-text-modalText-tracking: var(--ts-text-ls-modalText);
+	--ts-material-color-floating: var(--ts-color-overlay);
+	--ts-material-color-elevated: var(--ts-color-surface);
 }
 
 :where([data-ts], [data-ts-part], [data-ts-slot], [data-ts-role]) {
@@ -4773,7 +4705,7 @@
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-code);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
-	--ts-role-font-feature-settings: var(--ts-text-code-features);
+	--ts-role-font-feature-settings: var(--ts-font-mono-features);
 	font-feature-settings: var(
 		--ts-explicit-font-feature-settings,
 		var(--ts-role-font-feature-settings, inherit)
@@ -5428,7 +5360,7 @@
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-code);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
-	--ts-role-font-feature-settings: var(--ts-text-code-features);
+	--ts-role-font-feature-settings: var(--ts-font-mono-features);
 	font-feature-settings: var(
 		--ts-explicit-font-feature-settings,
 		var(--ts-role-font-feature-settings, inherit)
@@ -11987,7 +11919,7 @@
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-code);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
-	--ts-role-font-feature-settings: var(--ts-text-code-features);
+	--ts-role-font-feature-settings: var(--ts-font-mono-features);
 	font-feature-settings: var(
 		--ts-explicit-font-feature-settings,
 		var(--ts-role-font-feature-settings, inherit)
@@ -12104,7 +12036,7 @@
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-code);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
-	--ts-role-font-feature-settings: var(--ts-text-code-features);
+	--ts-role-font-feature-settings: var(--ts-font-mono-features);
 	font-feature-settings: var(
 		--ts-explicit-font-feature-settings,
 		var(--ts-role-font-feature-settings, inherit)
@@ -14932,7 +14864,7 @@
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-code);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
-	--ts-role-font-feature-settings: var(--ts-text-code-features);
+	--ts-role-font-feature-settings: var(--ts-font-mono-features);
 	font-feature-settings: var(
 		--ts-explicit-font-feature-settings,
 		var(--ts-role-font-feature-settings, inherit)
@@ -15615,7 +15547,7 @@
 	font-weight: var(--ts-explicit-font-weight, var(--ts-role-font-weight, inherit));
 	--ts-role-font-family: var(--ts-text-font-code);
 	font-family: var(--ts-explicit-font-family, var(--ts-role-font-family, inherit));
-	--ts-role-font-feature-settings: var(--ts-text-code-features);
+	--ts-role-font-feature-settings: var(--ts-font-mono-features);
 	font-feature-settings: var(
 		--ts-explicit-font-feature-settings,
 		var(--ts-role-font-feature-settings, inherit)

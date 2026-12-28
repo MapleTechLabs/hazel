@@ -3,8 +3,8 @@ import { Effect, Layer, Scheduler } from "effect"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { NativeHost, nativeHostLayer, NativeTransport } from "./host.ts"
-import { NativeScheduler } from "./scheduler.ts"
-import type { Batch } from "./wire.ts"
+import { NativeScheduler } from "@mapletechlabs/tessera/native/scheduler"
+import type { Batch } from "@mapletechlabs/tessera/native/wire"
 
 describe("NativeScheduler", () => {
 	it("runs yields on microtasks, never on the host", async () => {

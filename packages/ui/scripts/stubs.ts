@@ -1,4 +1,3 @@
-import { primitives } from "@mapletechlabs/tessera/ui/web/defaults"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { type Group, type TagKey, tagKeys, tags } from "../src/vocabulary/spec.ts"
@@ -7,7 +6,6 @@ import { hazelUI, swiftStub, viewPath } from "./swift-vocabulary.ts"
 /**
  * `bun scripts/stubs.ts` (integrator, when a tag joins `spec.ts`): writes each missing per-tag file once,
  * a web stub renderer, a Swift stub view and a default conformance fixture, which their lanes then own.
- * Shared renderers and recipes are maintained in Tessera.
  */
 
 const root = resolve(import.meta.dirname, "..")
@@ -55,7 +53,7 @@ const write = (path: string, content: string) => {
 const internal = new Set<TagKey>(["slot", "action", "ext"])
 
 for (const key of tagKeys) {
-	if (!primitives.some((primitive) => primitive.key === key))
+	if (key !== "slot" && key !== "ext")
 		write(resolve(root, "src/web/primitives", webPath(key)), webStub(key))
 	write(resolve(hazelUI, viewPath(key)), swiftStub(key))
 	// Internal tags are covered by their owners' fixtures (`ext` has its own).

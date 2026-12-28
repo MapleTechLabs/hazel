@@ -222,7 +222,6 @@ export const scopeCard = (h: H, context: EditorContext) => {
 					)
 			: null,
 		h.toggle
-			.annotate(Tessera.Presentation, "adaptive")
 			.key("paying")
 			.label("Only paying customers (MRR above zero, or trialing)")
 			.checked(scope.payingOnly)

@@ -37,9 +37,7 @@ describe("more page", () => {
 	test("requests a large navigation title on hosts that support it", () => {
 		const s = Scene.start(MorePage, { session, hrefs })
 		expect(s.get(Locator.tag("ts:screen")).props?.["annotations"]).toEqual({
-			"tessera.presentation": "adaptive",
 			"apple.navigationTitle": "large",
-			"apple.toolbarBackground": "automatic",
 		})
 	})
 

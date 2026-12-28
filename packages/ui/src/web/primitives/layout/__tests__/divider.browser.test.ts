@@ -10,14 +10,14 @@ import type { Primitive, WebPrimitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
-let Divider: typeof import("@mapletechlabs/tessera/ui/web/primitives/layout/divider")
-let Stack: typeof import("@mapletechlabs/tessera/ui/web/primitives/layout/stack")
+let Divider: typeof import("../divider.ts")
+let Stack: typeof import("../stack.ts")
 
 beforeAll(async () => {
 	if (!inBrowser) return
 	await import("../../../../style/generated/tokens.css")
-	Divider = await import("@mapletechlabs/tessera/ui/web/primitives/layout/divider")
-	Stack = await import("@mapletechlabs/tessera/ui/web/primitives/layout/stack")
+	Divider = await import("../divider.ts")
+	Stack = await import("../stack.ts")
 })
 
 afterEach(() => {

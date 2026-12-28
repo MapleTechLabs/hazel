@@ -2,7 +2,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Result } from "effect"
 import { Tree } from "./tree.ts"
-import { decodeBatch, decodeInbound, describeInbound, describeOp, WIRE_VERSION, WireError } from "./wire.ts"
+import {
+	decodeBatch,
+	decodeInbound,
+	describeInbound,
+	describeOp,
+	WIRE_VERSION,
+	WireError,
+} from "@mapletechlabs/tessera/native/wire"
 
 /** C2: every golden decodes to its canonical ops and applies to its tree. Swift checks the same files. */
 const files = import.meta.glob<unknown>("./__goldens__/*.json", { eager: true, import: "default" })

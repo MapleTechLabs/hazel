@@ -7,8 +7,6 @@
  * - `hazelTokens` — raw `TokenSystem` (for compilers like `generateCss`, `generateSwift`, `generateJson`)
  * - `hazelThemes` — scoped theme presets (`dense`, `dark`, `light`)
  * - `hazelStyles` — strict token-only styles & `hazel.variants(...)` for Hazel screens & controls
- * - `HazelToggle`, `HazelSheet`, `HazelMenu`, `HazelDatePicker` — idiomatic `@effect/ui` `HostComponent.Service` controls
- * - `HazelPortableLayer` (styled 5-primitive default) & `HazelAppleLayer` / `HazelAppleElements` (native SwiftUI mapping)
  */
 import { hazel } from "./system.ts"
 import { hazelTokens } from "./tokens.ts"
@@ -726,14 +724,4 @@ export const hazelLayouts = Object.freeze({
 	alignEnd: hazel.layout({ alignSelf: "end" }),
 })
 
-export {
-	HazelAppleElements,
-	HazelAppleLayer,
-	HazelDatePicker,
-	HazelMenu,
-	HazelMenuEntry,
-	HazelPortableLayer,
-	HazelSheet,
-	HazelToggle,
-} from "./controls.ts"
 export { createHazelTheme } from "../theme.ts"

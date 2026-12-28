@@ -523,7 +523,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-        "@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/30700c2e237016c3b2af196ce62f1b6f3460cf57",
+        "@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/ce33ab4f05400cce192aefd4bcf39c629c14bd50",
         "effect": "catalog:effect",
         "prosemirror-commands": "^1.7.2",
         "prosemirror-history": "^1.5.1",
@@ -1041,7 +1041,7 @@
 
     "@maple-dev/effect-sdk": ["@maple-dev/effect-sdk@0.12.1", "", { "dependencies": { "std-env": "^4.0.0" }, "peerDependencies": { "effect": "^4.0.0" } }, "sha512-c1rImIAWvJTPUPwEXDQ3xE3bf89ZvJ2VUaj7lS5KxB3yUUUQtYIFaTKlNSEVKnLUxL5lRUUgxmU8r6BbdILbUQ=="],
 
-    "@mapletechlabs/tessera": ["@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/30700c2e237016c3b2af196ce62f1b6f3460cf57", { "dependencies": { "core-js": "3.52.0" }, "peerDependencies": { "@effect/ui": "*", "effect": "^4.2.1" }, "optionalPeers": ["@effect/ui"] }, "sha512-PdqmUelpRn7xfqzo0f/QZorrTY0Ex7iA050gcCp6dvtoMLyiWNLsy7TV1ZMaZiMjdqAfgMvM2FIdWIMONvkgdw=="],
+    "@mapletechlabs/tessera": ["@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/ce33ab4f05400cce192aefd4bcf39c629c14bd50", { "dependencies": { "core-js": "3.52.0" }, "peerDependencies": { "@effect/ui": "*", "effect": "^4.2.1" }, "optionalPeers": ["@effect/ui"] }, "sha512-4kTKqnezz5ne8YG1BD8452Ee4Bxx9QsN0782eHrVkIB67SGJM8MDsLyrInEF8GHRNMU4z8lWpEtfLJp4HAWvDQ=="],
 
     "@mdx-js/mdx": ["@mdx-js/mdx@3.1.1", "", { "dependencies": { "@types/estree": "^1.0.0", "@types/estree-jsx": "^1.0.0", "@types/hast": "^3.0.0", "@types/mdx": "^2.0.0", "acorn": "^8.0.0", "collapse-white-space": "^2.0.0", "devlop": "^1.0.0", "estree-util-is-identifier-name": "^3.0.0", "estree-util-scope": "^1.0.0", "estree-walker": "^3.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "markdown-extensions": "^2.0.0", "recma-build-jsx": "^1.0.0", "recma-jsx": "^1.0.0", "recma-stringify": "^1.0.0", "rehype-recma": "^1.0.0", "remark-mdx": "^3.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "source-map": "^0.7.0", "unified": "^11.0.0", "unist-util-position-from-estree": "^2.0.0", "unist-util-stringify-position": "^4.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ=="],
 

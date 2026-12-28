@@ -9,7 +9,7 @@ import { Rows, RowsMessage } from "../demo/Rows.ts"
 import { Tessera } from "../vocabulary/index.ts"
 import { NativeHost, nativeHostTestLayer, NativeTestHarness } from "./host.ts"
 import { Tree } from "./tree.ts"
-import { type Batch, WIRE_VERSION } from "./wire.ts"
+import { type Batch, WIRE_VERSION } from "@mapletechlabs/tessera/native/wire"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 
@@ -51,7 +51,7 @@ describe("native host wire", () => {
 			await step(RowsMessage.Reversed())
 			await step(RowsMessage.Removed({ id: "a" }))
 		})
-		const [mount = [], press = [], reorder = [], removal = []] = steps
+		const [, press = [], reorder = [], removal = []] = steps
 		for (const step of steps) {
 			// One batch per flush, versioned and numbered.
 			expect(step).toHaveLength(1)

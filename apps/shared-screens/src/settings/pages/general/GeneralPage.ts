@@ -214,7 +214,6 @@ const publicInviteCard = (h: H, model: GeneralModel) => {
 			h,
 			// HAZEL-GAP(p4-toggle-label): today's switch label is regular weight; the toggle's is medium.
 			h.toggle
-				.annotate(Tessera.Presentation, "adaptive")
 				.key("public")
 				.label("Enable public invite link")
 				.checked(model.isPublic)

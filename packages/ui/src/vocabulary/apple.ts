@@ -1,16 +1,10 @@
-/** SwiftUI hints for phone composition. Shared controls use Tessera.Presentation. */
+/** What only the iPhone app draws. The web leaves it alone. */
+import { annotation } from "@mapletechlabs/tessera"
 import { Schema } from "effect"
-import { annotation } from "./annotations.ts"
 
-export { NavigationTitle, Symbol, ToolbarBackground } from "@mapletechlabs/tessera/ui/apple"
-
-export const Detents = annotation(
-	"apple.detents",
-	["sheet", "dialog", "commandPalette"],
-	Schema.NonEmptyArray(Schema.Literals(["medium", "large"])),
-)
-export const DragIndicator = annotation(
-	"apple.dragIndicator",
-	["sheet", "dialog", "commandPalette"],
-	Schema.Literals(["automatic", "visible", "hidden"]),
+/** A screen's title in the system's bar: large until its content scrolls, or in the middle. */
+export const NavigationTitle = annotation(
+	"apple.navigationTitle",
+	["screen"],
+	Schema.Literals(["large", "inline"]),
 )

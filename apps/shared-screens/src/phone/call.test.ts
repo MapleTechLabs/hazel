@@ -64,11 +64,8 @@ describe("the phone's call sheet", () => {
 	it("opens while the call is shown in full, and closes with it", () => {
 		const s = Scene.start(PhoneCallSheet, props).shared(VoiceCall, voice({ call, isStageOpen: true }))
 		expect(isOpen(s)).toBe(true)
-		expect(s.get(sheet).props?.["annotations"]).toEqual({
-			"tessera.presentation": "adaptive",
-			"apple.detents": ["large"],
-			"apple.dragIndicator": "visible",
-		})
+		// A phone gives a sheet that fills the whole height.
+		expect(s.get(sheet).props?.["fill"]).toBe(true)
 		s.shared(VoiceCall, voice({ call, isStageOpen: false }))
 		expect(isOpen(s)).toBe(false)
 	})

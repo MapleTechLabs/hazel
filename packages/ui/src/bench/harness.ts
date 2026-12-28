@@ -5,7 +5,7 @@
 import { Renderer } from "@effect/ui"
 import { Effect, Layer, Schema } from "effect"
 import { NativeHost, nativeHostLayer, NativeTransport } from "../native/host.ts"
-import type { Batch, Json } from "../native/wire.ts"
+import type { Batch, Json } from "@mapletechlabs/tessera/native/wire"
 import { type ListProps, MessageList, ListMessage } from "./MessageList.ts"
 
 export interface Taken {

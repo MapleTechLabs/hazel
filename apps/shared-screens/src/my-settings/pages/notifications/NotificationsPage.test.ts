@@ -28,7 +28,6 @@ describe("notifications page", () => {
 	test("sound settings go to the app whole", () => {
 		const page = start()
 		const sounds = toggle("Enable notification sounds")
-		expect(page.get(sounds).props?.["annotations"]).toEqual({ "tessera.presentation": "adaptive" })
 		page.fire(sounds, "change", { checked: false })
 			.expectExact(SetSoundSettings.make({ settings: { ...sound, enabled: false } }))
 			.resolve(SetSoundSettings, Component.noop)
