@@ -5,7 +5,7 @@
 import { type ChannelId, type OrganizationId, UserId } from "@hazel/schema"
 import { and, eq, gt, ilike, inArray, isNull, lt, not, or } from "@tanstack/db"
 import { Option, Schema, Stream } from "effect"
-import { mentionedUserIds, plainTextOf } from "../activity/format"
+import { mentionedUserIds, withMentionNames } from "../activity/format"
 import { type Data, withData } from "../app/live"
 import { groupRows } from "../customers/data/groups"
 import { withCustomersSourceIn } from "../customers/data/queries"
@@ -261,7 +261,7 @@ const dateOf = (filter: SearchFilter | undefined) => (filter ? parseDateFilter(f
 
 const decodeUserId = Schema.decodeUnknownOption(UserId)
 
-/** A message as plain text, the people it mentions by the names the loaded rows know. */
+/** A loaded message, the people it mentions by the names the loaded rows know (the server names a hit's). */
 const textIn = (data: Data, content: string): string => {
 	const names: Record<string, string> = {}
 	for (const id of mentionedUserIds(content)) {
@@ -269,7 +269,7 @@ const textIn = (data: Data, content: string): string => {
 		if (Option.isSome(user) && user.value !== undefined)
 			names[id] = `${user.value.firstName ?? ""} ${user.value.lastName ?? ""}`.trim()
 	}
-	return plainTextOf(content, names)
+	return withMentionNames(content, names)
 }
 
 /** `has:` as today applies it: files and images by attachment, links by text, embeds by field. */
@@ -494,5 +494,4 @@ export const hitLookupOf = (data: Data): HitLookup => ({
 				}
 	},
 	channelNameOf: (channelId) => data.collections.channelCollection.get(channelId)?.name ?? null,
-	textOf: (content) => textIn(data, content),
 })

@@ -108,8 +108,6 @@ export type Hit = MessageSearchResponse["results"][number]
 export interface HitLookup {
 	readonly authorOf: (hit: Hit) => { readonly name: string; readonly avatarUrl: string | null } | null
 	readonly channelNameOf: (channelId: ChannelId) => string | null
-	/** A message as plain text, its mentions by name. */
-	readonly textOf: (content: string) => string
 }
 
 /** A server hit as a result row, with the names the loaded rows know. */
@@ -118,7 +116,7 @@ export const resultOfHit = (hit: Hit, lookup: HitLookup): SearchResult => {
 	return {
 		messageId: hit.messageId,
 		channelId: hit.channelId,
-		content: lookup.textOf(hit.snippet),
+		content: hit.snippet,
 		createdAtMs: hit.createdAt.getTime(),
 		authorName: author?.name ?? "Unknown",
 		authorAvatarUrl: author?.avatarUrl ?? null,

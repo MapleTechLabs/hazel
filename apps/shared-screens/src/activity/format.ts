@@ -116,16 +116,19 @@ export const mentionedUserIds = (content: string): ReadonlyArray<string> => [
 	...new Set(Array.from(content.matchAll(/@\[userId:([^\]]+)\]/g), (match) => match[1] ?? "")),
 ]
 
+/** The content with each mention by name (`@Ada Lovelace`, `@channel`), the rest as written. */
+export const withMentionNames = (content: string, names: Readonly<Record<string, string>>): string =>
+	content.replace(/@\[([A-Za-z]+):([^\]]+)\]/g, (_, kind: string, value: string) =>
+		kind === "userId"
+			? `@${names[value] ?? "unknown"}`
+			: kind === "directive"
+				? `@${value}`
+				: `@${names[value] ?? kind}`,
+	)
+
 /** Message markup as one line of plain text (`plainTextOf`, the push body's rules). */
 export const plainTextOf = (content: string, names: Readonly<Record<string, string>>): string =>
-	content
-		.replace(/@\[([A-Za-z]+):([^\]]+)\]/g, (_, kind: string, value: string) =>
-			kind === "userId"
-				? `@${names[value] ?? "unknown"}`
-				: kind === "directive"
-					? `@${value}`
-					: `@${names[value] ?? kind}`,
-		)
+	withMentionNames(content, names)
 		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
 		.replace(/```[a-z0-9-]*/gi, "")
 		.replace(/[`*~]|__|\|\|/g, "")

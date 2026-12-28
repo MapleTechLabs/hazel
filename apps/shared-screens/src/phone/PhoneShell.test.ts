@@ -6,6 +6,7 @@ import { SIGNED_OUT } from "../app/current-session"
 import {
 	accountMenuOf,
 	closeModal,
+	frontOf,
 	gateRouteOf,
 	initialModel,
 	openModal,
@@ -255,6 +256,14 @@ describe("the command palette", () => {
 		expect(closed.palette).toEqual({ page: "home", opened: 1, isOpen: false })
 		expect(openPalette(closed, "search").palette).toEqual({ page: "search", opened: 2, isOpen: true })
 		expect(closePalette(empty)).toBe(empty)
+	})
+
+	it("covers the channel under it, so messages that arrive meanwhile stay unread", () => {
+		const reading = open(receiveSession(empty, sessionOf("hazel")), `/hazel/chat/${C}`)
+		const searching = openPalette(reading, "search")
+		expect(frontOf(reading)).toBe(`/hazel/chat/${C}`)
+		expect(frontOf(searching)).toBe("")
+		expect(frontOf(closePalette(searching))).toBe(`/hazel/chat/${C}`)
 	})
 
 	it("goes with its workspace", () => {

@@ -1,5 +1,6 @@
 import { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
+import { withMentionNames } from "../activity/format"
 import type { SearchFilter, SearchResult } from "./model"
 import {
 	autocompleteOf,
@@ -30,17 +31,16 @@ const filter = (type: SearchFilter["type"], value: string, id = value): SearchFi
 const lookup = {
 	authorOf: () => ({ name: "Bea Last", avatarUrl: "https://a.test/b.png" }),
 	channelNameOf: () => "random",
-	textOf: (content: string) => content.replace("@[userId:u1]", "@Ada"),
 }
 
-const hit = (n: number, createdAtMs: number, snippet = `snippet ${n}`) =>
+const hit = (n: number, createdAtMs: number) =>
 	resultOfHit(
 		{
 			messageId: messageId(n),
 			channelId,
 			authorId: userId,
 			createdAt: new Date(createdAtMs),
-			snippet,
+			snippet: `snippet ${n}`,
 			highlights: [],
 		},
 		lookup,
@@ -101,10 +101,6 @@ describe("mergeSearchResults", () => {
 	})
 })
 
-test("a hit's snippet names the people it mentions", () => {
-	expect(hit(1, 1_000, "@[userId:u1] is on it").content).toBe("@Ada is on it")
-})
-
 describe("the typed filter", () => {
 	test("only from:, in: and has: at the end open suggestions", () => {
 		expect(autocompleteOf("notes from:gr")).toEqual({ filterType: "from", search: "gr", start: 6 })
@@ -142,4 +138,12 @@ describe("recent searches", () => {
 
 test("a preview drops markdown markers", () => {
 	expect(previewOf("the **bold** and `code` and _it_")).toBe("the bold and code and it")
+})
+
+test("a preview names mentions and keeps what is not markdown", () => {
+	const shown = (content: string) => previewOf(withMentionNames(content, { u1: "Ada Lovelace" }))
+	expect(shown("@[userId:u1] find files matching *.ts")).toBe("@Ada Lovelace find files matching *.ts")
+	expect(shown("@[directive:channel] `SELECT * FROM users` in ~/work")).toBe(
+		"@channel `SELECT * FROM users` in ~/work",
+	)
 })

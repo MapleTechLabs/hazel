@@ -128,10 +128,14 @@ export const PhoneShellModel = Schema.Struct({
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
-/** The screen in front: the current tab's top, or its root; null outside a workspace (one stack). */
-const frontOf = (model: PhoneShellModel): string | null => {
+/**
+ * The screen in front: the current tab's top, or its root; null outside a workspace (one stack). The
+ * open palette covers it, so no page is (""): a channel under it clears no unread.
+ */
+export const frontOf = (model: PhoneShellModel): string | null => {
 	const orgSlug = model.session?.orgSlug ?? null
 	if (orgSlug === null) return null
+	if (model.palette?.isOpen === true) return ""
 	const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 	return model.stacks[model.tab].at(-1) ?? hrefOf(tab.root(orgSlug))
 }
