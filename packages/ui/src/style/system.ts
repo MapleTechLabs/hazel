@@ -1,8 +1,8 @@
 import { bindDesignSystem } from "@mapletechlabs/tessera"
-import { createDesignSystem } from "@mapletechlabs/tessera/style"
+import { DesignSystem } from "@mapletechlabs/tessera/style"
 import { hazelTokens } from "./tokens.ts"
 
-const hazelDesignSystem = createDesignSystem(hazelTokens, {
+const hazelDesignSystem = DesignSystem.make(hazelTokens, {
 	name: "hazel",
 	scales: {
 		size: {

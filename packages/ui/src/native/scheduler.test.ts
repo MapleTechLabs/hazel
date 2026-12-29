@@ -64,7 +64,7 @@ describe("NativeScheduler", () => {
 		const batches: Array<Batch> = []
 		const hostLayer = nativeHostLayer().pipe(
 			Layer.provide(
-				NativeTransport.make((batch) => {
+				NativeTransport.layer((batch) => {
 					batches.push(batch)
 				}),
 			),

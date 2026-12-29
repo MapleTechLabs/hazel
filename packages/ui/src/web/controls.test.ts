@@ -256,7 +256,7 @@ describe("web host commands", () => {
 		const input = part<HTMLInputElement>(node, "input")
 		const commands = await Effect.gen(function* () {
 			const context = yield* Layer.build(WebHost.layer())
-			return Context.get(context, Tessera.Host)
+			return Context.get(context, Tessera.ElementCommands)
 		}).pipe(Effect.scoped, Effect.runPromise)
 		await Effect.runPromise(commands.select(node, { start: 6, end: 10 }))
 		expect(document.activeElement).toBe(input)

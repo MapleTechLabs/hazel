@@ -3,7 +3,7 @@ import { Schema } from "effect"
 import {
 	StyleContractError,
 	type Style,
-	createEngine,
+	StyleEngine,
 	createHazelTheme,
 	hazel,
 	hazelApp,
@@ -22,7 +22,7 @@ import {
 
 describe("Hazel strict design system", () => {
 	it("resolves chip interaction precedence with disabled inertness and selected over hover", () => {
-		const engine = createEngine(hazelTokens)
+		const engine = StyleEngine.make(hazelTokens)
 		const chip = hazelStyles.button({ variant: "chip" })
 		const rest = engine.resolve(chip)
 		const hovered = engine.resolve(chip, { states: ["hover"] })
@@ -37,7 +37,7 @@ describe("Hazel strict design system", () => {
 	})
 
 	it("resolves mediaTheme overrides for dark-over-media chrome in both schemes", () => {
-		const engine = createEngine(hazelAppTokens)
+		const engine = StyleEngine.make(hazelAppTokens)
 		const fg = engine.resolveColor(hazelAppTokens.color.fg, { colorScheme: "light", theme: mediaTheme })
 		const bg = engine.resolveColor(hazelAppTokens.color.bg, { colorScheme: "light", theme: mediaTheme })
 		expect(toHex(fg)).toBe("#ffffffff")
@@ -45,7 +45,7 @@ describe("Hazel strict design system", () => {
 	})
 
 	it("draws a selected segment and the account card in the dark theme's own grey", () => {
-		const engine = createEngine(hazelAppTokens)
+		const engine = StyleEngine.make(hazelAppTokens)
 		const dark = (name: "segment-selected" | "account-card" | "account-card-hover") =>
 			toHex(engine.resolveColor(hazelAppTokens.color[name], { colorScheme: "dark" }))
 		expect(dark("segment-selected")).toBe("#2e2e2eff")
@@ -61,7 +61,7 @@ describe("Hazel strict design system", () => {
 		expect(hazel.isTheme(custom)).toBe(true)
 		expect(() => hazel.assertTheme(custom)).not.toThrow()
 
-		const engine = createEngine(hazelTokens)
+		const engine = StyleEngine.make(hazelTokens)
 		const primary = engine.resolveColor(hazelTokens.color.primary, {
 			colorScheme: "light",
 			theme: custom,
@@ -72,7 +72,7 @@ describe("Hazel strict design system", () => {
 	})
 
 	it("resolves strict Hazel application styles including shortcutCap variants and gifRetry", () => {
-		const engine = createEngine(hazelAppTokens)
+		const engine = StyleEngine.make(hazelAppTokens)
 		const capDefault = engine.resolve(hazelAppStyles.shortcutCap())
 		const capEmphasized = engine.resolve(hazelAppStyles.shortcutCap({ emphasized: true }))
 		expect(toHex(capDefault.color!)).not.toBe(toHex(capEmphasized.color!))

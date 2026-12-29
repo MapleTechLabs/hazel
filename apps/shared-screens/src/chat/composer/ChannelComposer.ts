@@ -192,8 +192,8 @@ const M = ChannelComposerMessage
 export const FieldRef = Renderer.ref("ChannelComposer.field")
 
 const withField = (
-	host: Tessera.Host["Service"],
-	act: (host: Tessera.Host["Service"], node: Tessera.HostNode) => Effect.Effect<void>,
+	host: Tessera.ElementCommands["Service"],
+	act: (host: Tessera.ElementCommands["Service"], node: Tessera.HostNode) => Effect.Effect<void>,
 ) =>
 	Effect.gen(function* () {
 		const refs = yield* Renderer.Refs
@@ -210,7 +210,7 @@ export class FocusField extends Command.Service<FocusField>()("hazel/composer/Fo
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(
-			Effect.service(Tessera.Host),
+			Effect.service(Tessera.ElementCommands),
 			(host) =>
 				({ end }) =>
 					withField(host, (host, node) =>
@@ -232,7 +232,7 @@ export class BlurField extends Command.Service<BlurField>()("hazel/composer/Blur
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(
-			Effect.service(Tessera.Host),
+			Effect.service(Tessera.ElementCommands),
 			(host) => () => withField(host, (host, node) => host.setFocus(node, false).pipe(Effect.ignore)),
 		),
 	)

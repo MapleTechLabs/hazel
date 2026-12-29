@@ -42,7 +42,7 @@ it.each([true, false])(
 		let nativeRef: NativeHost["Service"] | undefined
 		const hostLayer = nativeHostLayer().pipe(
 			Layer.provide(
-				NativeTransport.make((batch) => {
+				NativeTransport.layer((batch) => {
 					Result.getOrThrow(tree.applyResult(batch))
 					for (const op of batch.ops) {
 						if (op[0] !== "command" || op[3] !== "scrollTo") continue

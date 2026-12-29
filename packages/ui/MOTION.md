@@ -11,7 +11,7 @@ The system owns native sheet presentation. For inline sheets, placement selects
 the entry motion, including a drop for `placement="top"` at regular width.
 The panel's final position stays the same.
 
-The sheet compiler, vocabulary and native bridge share one Tessera 0.4.0
+The sheet compiler, vocabulary and native bridge share one Tessera 0.5.0
 revision. Import linked style definitions and host services through
 `@mapletechlabs/tessera`. The two hosts use the same generated theme and motion tables.
 

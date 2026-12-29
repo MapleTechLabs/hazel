@@ -352,7 +352,7 @@ export class FocusComposer extends Command.Service<FocusComposer>()("hazel/assis
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			return () =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
@@ -1173,7 +1173,7 @@ const runSend = ($: { set: (model: Model) => any; readonly props: Props }, step:
 	return sent.command === null ? $.set(sent.model) : $.set(sent.model).run(sent.command)
 }
 
-/** The panel with its Commands; the host provides `ClientData`, `HazelRpc`, `Tessera.Host` and `Navigate`. */
+/** The panel with its Commands; the host provides `ClientData`, `HazelRpc`, `Tessera.ElementCommands` and `Navigate`. */
 export const AssistantPanel = AssistantPanelNoDeps.pipe(
 	Component.provide(
 		Layer.mergeAll(

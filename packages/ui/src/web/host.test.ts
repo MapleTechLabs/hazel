@@ -3,7 +3,7 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { screen } from "@mapletechlabs/tessera"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { generateCss } from "@mapletechlabs/tessera/css"
+import { compileCss } from "@mapletechlabs/tessera/css"
 import { cssOptions } from "../../scripts/generate.ts"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { ActivityChart, MeshBackground } from "../demo/extensions.ts"
@@ -11,8 +11,8 @@ import { Rows, RowsMessage } from "../demo/Rows.ts"
 import { activityChartExtension } from "../demo/web-extensions.ts"
 import {
 	StyleContractError,
-	createTheme,
-	defineTokens,
+	Theme,
+	Tokens,
 	hazel,
 	hazelAppStyles,
 	hazelLayouts,
@@ -359,10 +359,10 @@ describe("web host", () => {
 			// @ts-expect-error intentionally passing an unbranded style to verify runtime guard
 			applyWebStyle(el, style({ background: "#ff0000" })),
 		).toThrow(StyleContractError)
-		const foreignTokens = defineTokens({ color: { bg: "#000000" } })
+		const foreignTokens = Tokens.make({ color: { bg: "#000000" } })
 		expect(() =>
 			// @ts-expect-error intentionally passing a foreign theme to verify runtime guard
-			applyWebTheme(el, createTheme(foreignTokens, { name: "foreign-theme" })),
+			applyWebTheme(el, Theme.make(foreignTokens, { name: "foreign-theme" })),
 		).toThrow(StyleContractError)
 	})
 
@@ -456,7 +456,7 @@ describe("web host", () => {
 	})
 
 	it("emits only defined --ts-* CSS variables in Hazel web renderer stylesheets", async () => {
-		const css = await Effect.runPromise(generateCss(cssOptions))
+		const css = await Effect.runPromise(compileCss(cssOptions))
 		const defined = new Set(Array.from(css.matchAll(/(--ts-[a-zA-Z0-9_-]+)\s*:/g), ([, name]) => name))
 		const localVars = new Set([
 			"--ts-cutout",

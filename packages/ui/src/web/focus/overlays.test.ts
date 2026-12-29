@@ -85,7 +85,7 @@ interface App {
 }
 
 const mountOverlays = <A, E = never>(
-	test: (root: HTMLElement, app: App) => Effect.Effect<A, E, Tessera.Host>,
+	test: (root: HTMLElement, app: App) => Effect.Effect<A, E, Tessera.ElementCommands>,
 ) => {
 	const root = container()
 	return Effect.gen(function* () {
@@ -198,7 +198,7 @@ describe("overlay primitives on the web host", () => {
 	it("measure: the web host's command returns a node's viewport rect", () =>
 		mountOverlays((root) =>
 			Effect.gen(function* () {
-				const host = yield* Tessera.Host
+				const host = yield* Tessera.ElementCommands
 				const rect = yield* host.measure(root.querySelector("[data-ts=menu]")!)
 				expect(Object.keys(rect).sort()).toEqual(["height", "width", "x", "y"])
 				const detached = yield* Effect.result(host.measure(document.createElement("div")))

@@ -316,6 +316,8 @@
   --ts-shadow-palette: 0px 0px 0px 1px oklch(44.2% 0.017 285.786 / 0.15), 0px 8px 16px -8px oklch(0 0 0 / 0.08), 0px 28px 64px -12px oklch(0 0 0 / 0.22);
   --ts-shadow-sheet-card: 0px 0px 0px 1px oklch(14.1% 0.005 285.823 / 0.05), 0px 4px 8px -4px oklch(0 0 0 / 0.06), 0px 16px 36px -8px oklch(0 0 0 / 0.14);
   --ts-shadow-dialog: 0px 0px 0px 1px oklch(14.1% 0.005 285.823 / 0.08), 0px 8px 16px -8px oklch(0 0 0 / 0.08), 0px 28px 64px -12px oklch(0 0 0 / 0.22);
+}
+:root {
   --ts-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --ts-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --ts-font-features: "cv02", "cv03", "cv04", "cv11";
@@ -708,7 +710,7 @@
   100% { opacity: 0; translate: 0px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root, [data-ts-scheme="light"] {
+  :root {
     --ts-duration-micro: 0ms;
     --ts-duration-fast: 0ms;
     --ts-duration-normal: 0ms;

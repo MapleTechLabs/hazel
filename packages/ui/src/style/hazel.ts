@@ -1,14 +1,14 @@
 /**
  * Hazel application-specific tokens, themes, layouts, and styles built on the strict,
- * token-closed Tessera Design System API (`createDesignSystem`, `bindDesignSystem`,
+ * token-closed Tessera Design System API (`DesignSystem.make`, `bindDesignSystem`,
  * and Hazel's base design system in `./base.ts`).
  */
 import { bindDesignSystem } from "@mapletechlabs/tessera"
-import { alpha, createDesignSystem } from "@mapletechlabs/tessera/style"
+import { alpha, DesignSystem } from "@mapletechlabs/tessera/style"
 import { hazelAppTokens } from "./app-tokens.ts"
 import { createHazelTheme, hazel, hazelLayouts, hazelStyles, hazelThemes, hazelTokens } from "./base.ts"
 
-const hazelAppDesignSystem = createDesignSystem(hazelAppTokens, {
+const hazelAppDesignSystem = DesignSystem.make(hazelAppTokens, {
 	name: "hazel-app",
 	scales: {
 		size: {
@@ -68,7 +68,7 @@ const fr = hazelApp.focusRing
  * Remaps foreground, muted ink, borders, and washes so any primitive inside stays crisp
  * over dark photographic or video surfaces in both light and dark modes.
  */
-export const mediaTheme = hazelApp.createTheme((_tokens, p) => ({
+export const mediaTheme = hazelApp.makeTheme((_tokens, p) => ({
 	name: "media",
 	colorScheme: "dark",
 	color: {
@@ -84,16 +84,16 @@ export const mediaTheme = hazelApp.createTheme((_tokens, p) => ({
 }))
 
 export const hazelAppThemes = {
-	dense: hazelApp.createTheme({
+	dense: hazelApp.makeTheme({
 		name: "dense",
 		space: { 1: 3, 2: 5, 3: 8, 4: 12 },
 		duration: { fast: 75, normal: 120 },
 	}),
-	dark: hazelApp.createTheme({
+	dark: hazelApp.makeTheme({
 		name: "dark",
 		colorScheme: "dark",
 	}),
-	light: hazelApp.createTheme({
+	light: hazelApp.makeTheme({
 		name: "light",
 		colorScheme: "light",
 	}),

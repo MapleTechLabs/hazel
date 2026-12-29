@@ -11,7 +11,7 @@ it("links every required member, including protected fields on a host without an
 		if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain(key)
 	}
 	const send = vi.fn()
-	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.make(send)))
+	const layer = nativeHostLayer().pipe(Layer.provide(NativeTransport.layer(send)))
 	await Effect.gen(function* () {
 		const n = yield* NativeHost
 		const field = n.host.createElement("ts:textField", {})

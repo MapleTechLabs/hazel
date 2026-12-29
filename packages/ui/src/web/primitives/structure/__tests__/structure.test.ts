@@ -6,7 +6,7 @@ import * as View from "@effect/ui/View"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import type { FixtureNode } from "../../../../conformance/schema.ts"
-import { component, Host, HzBuilder, textParents } from "../../../../vocabulary/Tessera.ts"
+import { component, ElementCommands, HzBuilder, textParents } from "../../../../vocabulary/Tessera.ts"
 import { type TagKey, tagName } from "../../../../vocabulary/spec.ts"
 import * as WebHost from "../../../host.ts"
 
@@ -268,7 +268,7 @@ describe("lane A4 on the web host", () => {
 			const viewport = list.querySelector("[data-ts-part=viewport]") as HTMLElement
 			const host = await Effect.runPromise(
 				Effect.gen(function* () {
-					return yield* Host
+					return yield* ElementCommands
 				}).pipe(Effect.provide(WebHost.layer()), Effect.scoped),
 			)
 			await Effect.runPromise(host.scrollTo(list, { to: "end" }))

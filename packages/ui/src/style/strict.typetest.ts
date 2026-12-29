@@ -6,7 +6,7 @@ import { screen } from "@mapletechlabs/tessera"
 import { Schema } from "effect"
 import { UiSchema } from "@effect/ui"
 import {
-	createTheme,
+	Theme,
 	hazel,
 	hazelApp,
 	hazelAppLayouts,
@@ -115,7 +115,7 @@ export const strictChecks = () => [
 	// @ts-expect-error unbranded style forbidden in applyWebStyle
 	applyWebStyle(node, style({ background: "#000000" })),
 	// @ts-expect-error unbranded theme forbidden in applyWebTheme
-	applyWebTheme(node, createTheme(hazelAppTokens, { name: "raw-unbranded" })),
+	applyWebTheme(node, Theme.make(hazelAppTokens, { name: "raw-unbranded" })),
 
 	// Strict builders reject raw numeric primitive props and unbranded styles
 	hazel.compose((h) => {

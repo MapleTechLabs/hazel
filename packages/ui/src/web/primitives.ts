@@ -2,7 +2,7 @@
 import { primitivesWeb } from "@mapletechlabs/tessera/web/defaults"
 import { makeRegistryResult, type WebPrimitive, WebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 import { Layer, Result } from "effect"
-import { type WebExtensionBinding, webExtensionsLayer } from "./extensions.ts"
+import { type WebExtensionBinding, WebExtensions } from "./extensions.ts"
 import { iconSvgs } from "./icons.generated.ts"
 import { webIconsLayer } from "./icons.ts"
 
@@ -38,4 +38,4 @@ export const hazelIconsLayer = (options?: { readonly document?: Document }) =>
 	webIconsLayer(iconSvgs, options)
 
 export const hazelExtensionsLayer = (extra: ReadonlyArray<WebExtensionBinding> = []) =>
-	webExtensionsLayer([...hazelExtensions, ...extra])
+	WebExtensions.layer([...hazelExtensions, ...extra])

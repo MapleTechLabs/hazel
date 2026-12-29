@@ -79,7 +79,7 @@ const run = (
 		}
 	})
 	const hostLayer = nativeHostLayer().pipe(
-		Layer.provide(NativeTransport.make((batch) => toNative.send(batch))),
+		Layer.provide(NativeTransport.layer((batch) => toNative.send(batch))),
 	)
 	return Effect.gen(function* () {
 		const native = yield* NativeHost

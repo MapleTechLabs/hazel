@@ -108,7 +108,7 @@ export type ChatTags<Msg> = Omit<Tessera.TesseraTags<Msg>, keyof BenchTags<Msg>>
 
 export interface ChatElements extends View.Elements {
 	readonly Tags: ChatTags<this["Msg"]>
-	readonly Host: Tessera.Host
+	readonly Host: Tessera.ElementCommands
 }
 
 export type H<Msg> = View.WithTags<Msg, unknown, ChatElements>

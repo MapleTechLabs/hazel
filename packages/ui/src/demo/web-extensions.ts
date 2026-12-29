@@ -1,5 +1,5 @@
 /** The web's implementations of the demo's extensions: only `ActivityChart` (a canvas). */
-import { webExtension, webExtensionsLayer } from "../web/extensions.ts"
+import { webExtension, WebExtensions } from "../web/extensions.ts"
 import { ActivityChart } from "./extensions.ts"
 
 /** Token colours for the demo; the generated `tokens.css` replaces this. */
@@ -42,4 +42,4 @@ export const activityChartExtension = webExtension(ActivityChart, (container, pr
 	}
 })
 
-export const demoWebExtensionsLayer = webExtensionsLayer([activityChartExtension])
+export const demoWebExtensionsLayer = WebExtensions.layer([activityChartExtension])

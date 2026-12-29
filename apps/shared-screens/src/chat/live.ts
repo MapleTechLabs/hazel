@@ -681,7 +681,7 @@ export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/Scro
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			return ({ key, center, attempt }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
@@ -720,7 +720,7 @@ export class ScrollList extends Command.Service<ScrollList>()("hazel/chat/Scroll
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			return ({ to }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
@@ -857,7 +857,7 @@ export class SelectRowText extends Command.Service<SelectRowText>()("hazel/chat/
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			return ({ key }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs

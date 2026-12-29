@@ -29,7 +29,7 @@ interface Session {
 const session = <A, E = never>(
 	mount: (
 		native: NativeHost["Service"],
-	) => Effect.Effect<A, never, Renderer.Renderer | Tessera.Host | Scope.Scope>,
+	) => Effect.Effect<A, never, Renderer.Renderer | Tessera.ElementCommands | Scope.Scope>,
 	act: (s: Session & { readonly root: A }) => Effect.Effect<void, E>,
 	options?: HazelNativeHostOptions,
 ) =>

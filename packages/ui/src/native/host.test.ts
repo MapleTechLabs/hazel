@@ -72,7 +72,7 @@ describe("native host wire", () => {
 		const { before, reset, measured } = await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			const root = yield* Renderer.mount(Rows, {}, native.container)
 			yield* Effect.promise(settle)
 			root.send(RowsMessage.PressedRow({ id: "b" }))
