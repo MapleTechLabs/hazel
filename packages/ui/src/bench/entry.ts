@@ -4,7 +4,7 @@
  */
 import { tick } from "./jsc-globals.ts"
 import { type Bench, defaults, makeBench } from "./harness.ts"
-import type { Json } from "../native/wire.ts"
+import type { Json } from "@mapletechlabs/tessera/native/wire"
 import type { Option } from "./MessageList.ts"
 
 let bench: Bench | undefined

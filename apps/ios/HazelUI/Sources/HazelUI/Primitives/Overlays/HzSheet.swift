@@ -73,7 +73,7 @@ struct HzSheet: View {
                     .presentationDetents(detents(sizeClass))
                     .interactiveDismissDisabled(node[prop: "persistent"]?.bool == true)
                     .presentationSizing(.form)
-                    .presentationDragIndicator(node.presentation.dragIndicator ?? .visible)
+                    .presentationDragIndicator(.visible)
                     .hzPresentationBackground(panel)
                 }
         }
@@ -84,7 +84,6 @@ extension HzSheet {
     /// The detents for `detent` on compact; the regular size class's form sheet has the one.
     func detents(_ sizeClass: TesseraTheme.SizeClass) -> Set<PresentationDetent> {
         guard sizeClass == .compact else { return [.large] }
-        if let requested = node.presentation.detents { return requested }
         switch node[prop: "detent"]?.string {
         case "medium": return [.medium, .large]
         case "large": return [.large]

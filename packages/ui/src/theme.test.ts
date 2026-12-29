@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { toHex } from "./style/color.ts"
+import { toHex } from "@mapletechlabs/tessera/style/color"
 import { tokens as hazelTokens } from "./style/tokens.ts"
 import {
 	DEFAULT_THEME_CUSTOMIZATION,

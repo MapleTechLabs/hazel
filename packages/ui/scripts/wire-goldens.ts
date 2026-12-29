@@ -17,7 +17,7 @@ import {
 	type Inbound,
 	type Op,
 	WIRE_VERSION,
-} from "../src/native/wire.ts"
+} from "@mapletechlabs/tessera/native/wire"
 
 const dir = resolve(import.meta.dirname, "../src/native/__goldens__")
 mkdirSync(dir, { recursive: true })

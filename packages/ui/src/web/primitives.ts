@@ -1,15 +1,15 @@
 /// <reference types="vite/client" />
-import { primitives } from "@mapletechlabs/tessera/ui/web/defaults"
-import { webIconsLayer } from "@mapletechlabs/tessera/ui/web/icons"
+import { primitivesWeb } from "@mapletechlabs/tessera/web/defaults"
 import { makeRegistryResult, type WebPrimitive, WebPrimitives } from "@mapletechlabs/tessera/web/primitives"
 import { Layer, Result } from "effect"
 import { type WebExtensionBinding, webExtensionsLayer } from "./extensions.ts"
 import { iconSvgs } from "./icons.generated.ts"
+import { webIconsLayer } from "./icons.ts"
 
 export type { Events, Primitive } from "./primitives/define.ts"
 export { WebPrimitives }
 
-// Load Hazel's product renderers and extension bindings alongside the shared set.
+// Each tag's renderer, and the extensions' own.
 const modules = import.meta.glob<{
 	readonly primitive?: WebPrimitive
 	readonly extension?: WebExtensionBinding
@@ -17,9 +17,12 @@ const modules = import.meta.glob<{
 	eager: true,
 })
 
+const drawn = Object.values(modules).flatMap(({ primitive }) => (primitive ? [primitive] : []))
+
+/** Tessera's own primitives, but for the ones Hazel draws itself. */
 export const hazelPrimitives: ReadonlyArray<WebPrimitive> = [
-	...primitives,
-	...Object.values(modules).flatMap(({ primitive }) => (primitive ? [primitive] : [])),
+	...primitivesWeb.filter(({ key }) => !drawn.some((own) => own.key === key)),
+	...drawn,
 ]
 
 export const hazelExtensions: ReadonlyArray<WebExtensionBinding> = Object.values(modules).flatMap(

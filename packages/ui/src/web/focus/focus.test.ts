@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { resolveLeafAnchor } from "./anchors.ts"
 import { openLayer, openPanels } from "./layers.ts"
-import { measureNode } from "./measure.ts"
+import { measureNode } from "@mapletechlabs/tessera/web/focus/measure"
 import { place } from "./position.ts"
 
 const key = (target: EventTarget, name: string, init: KeyboardEventInit = {}) => {

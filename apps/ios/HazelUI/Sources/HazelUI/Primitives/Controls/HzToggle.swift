@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Lane S2. Both the system switch and the recipe use the same controlled binding.
+// Lane S2. The system's switch, or the recipe's checkbox, over the same controlled binding.
 // A user action raises change. The model sends the new checked value back.
 struct HzToggle: View {
     nonisolated static let mixedSelection: HostFeature = .mixedSelection
@@ -8,8 +8,6 @@ struct HzToggle: View {
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var selection: Binding<Bool> {
         Binding(get: { node.flag("checked") && !node.flag("indeterminate") }, set: { next in
@@ -29,13 +27,16 @@ struct HzToggle: View {
         let isOn = selection
 
         Group {
-            if node.presentation.mode == .system && !checkbox {
+            if !checkbox {
                 Toggle(isOn: isOn) {
                     // Outside a Form the switch only responds on its track. Keep the label
                     // tappable without intercepting the switch's own taps or drags.
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(label)
-                        if let description { Text(description).font(.subheadline).foregroundStyle(.secondary) }
+                        Text(label).hzMinContent(label, .body)
+                        if let description {
+                            Text(description).font(.subheadline).foregroundStyle(.secondary)
+                                .hzMinContent(description, .subheadline)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
@@ -46,65 +47,50 @@ struct HzToggle: View {
                 .accessibilityHint(description ?? "")
             } else {
                 Toggle(label, isOn: isOn)
-                    .toggleStyle(ToggleFace(
-                        label: checkbox ? title : label, description: description,
-                        checkbox: checkbox, mixed: mixed, system: node.presentation.mode == .system,
-                        sizeClass: TesseraTheme.SizeClass(horizontalSizeClass), scheme: scheme, reduceMotion: reduceMotion))
+                    .toggleStyle(CheckboxFace(
+                        label: title, description: description, mixed: mixed,
+                        sizeClass: TesseraTheme.SizeClass(horizontalSizeClass)))
             }
         }
         .disabled(disabled)
     }
 }
 
-/// The recipe's row: label and description, then the track. Track width and thumb travel are the web
-/// renderer's own (`controls/styles.ts`): `space-10`/`space-4` compact, `space-8`/`space-3` regular.
-private struct ToggleFace: ToggleStyle {
+/// The recipe's row: the box, then the label and description.
+private struct CheckboxFace: ToggleStyle {
     let label: String
     let description: String?
-    let checkbox: Bool
     let mixed: Bool
-    let system: Bool
     let sizeClass: TesseraTheme.SizeClass
-    let scheme: ColorScheme
-    let reduceMotion: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         var states: Set<HazelState> = configuration.isOn ? [.selected] : []
         if !isEnabled { states.insert(.disabled) }
         let s = HazelControlStyles.toggle.styles(
-            ["text", "label", "description", "control", "thumb", "box", "mark"],
-            options: checkbox ? ["appearance": "checkbox"] : [:], flags: mixed ? ["indeterminate"] : [],
+            ["text", "label", "description", "control", "box", "mark"],
+            options: ["appearance": "checkbox"], flags: mixed ? ["indeterminate"] : [],
             states: states, sizeClass: sizeClass)
-        let root = s[""]!, text = s["text"]!, trackStyle = s["control"]!, thumb = s["thumb"]!
-        let compact = sizeClass == .compact
-        let width = TesseraTheme.space(compact ? "10" : "8")
-        let travel = TesseraTheme.space(compact ? "4" : "3")
+        let root = s[""]!, box = s["box"]!, size = box.size ?? 18
 
         return HStack(alignment: .top, spacing: root.gap ?? 0) {
-            if checkbox {
-                let box = s["box"]!, size = box.size ?? 18
-                ZStack {
-                    box.shape.fill(box.background?.color ?? .clear)
-                    if let ring = box.ring { box.shape.strokeBorder(ring.color.color, lineWidth: ring.width) }
-                    if mixed {
-                        Capsule().fill(box.color?.color ?? .white)
-                            .frame(width: (s["mark"]!.size ?? 16) * 0.7, height: 1.5)
-                    } else if configuration.isOn {
-                        ControlIcon(name: "check", size: s["mark"]!.size ?? 16,
-                                    color: box.color?.color ?? .white)
-                    }
+            ZStack {
+                box.shape.fill(box.background?.color ?? .clear)
+                if let ring = box.ring { box.shape.strokeBorder(ring.color.color, lineWidth: ring.width) }
+                if mixed {
+                    Capsule().fill(box.color?.color ?? .white)
+                        .frame(width: (s["mark"]!.size ?? 16) * 0.7, height: 1.5)
+                } else if configuration.isOn {
+                    ControlIcon(name: "check", size: s["mark"]!.size ?? 16,
+                                color: box.color?.color ?? .white)
                 }
-                .frame(width: size, height: size)
-                .frame(minHeight: trackStyle.minHeight?.pointsValue)
-                .accessibilityHidden(true)
             }
-            words(text, s["label"]!, s["description"]!)
-            if !checkbox {
-                track(on: configuration.isOn, track: trackStyle, thumb: thumb, width: width, travel: travel)
-            }
+            .frame(width: size, height: size)
+            .frame(minHeight: s["control"]!.minHeight?.pointsValue)
+            .accessibilityHidden(true)
+            words(s["text"]!, s["label"]!, s["description"]!)
         }
-        .frame(maxWidth: root.fill == true ? .infinity : nil, minHeight: system && checkbox ? 44 : nil, alignment: .leading)
+        .frame(maxWidth: root.fill == true ? .infinity : nil, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { if isEnabled { configuration.isOn.toggle() } }
         .opacity(root.opacity ?? 1)
@@ -127,23 +113,5 @@ private struct ToggleFace: ToggleStyle {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func track(
-        on: Bool, track: HazelStyle, thumb: HazelStyle, width: CGFloat, travel: CGFloat
-    ) -> some View {
-        let knob = thumb.size ?? 18, inset = track.paddingX ?? 0
-        let face = thumb.shape.fill(thumb.background?.color ?? .white)
-            .frame(width: knob, height: knob)
-            .hzShadow(thumb.shadow, thumb.shape, scheme)
-            .offset(x: on ? travel : 0)
-        return face
-            .frame(width: width - 2 * inset, alignment: .leading)
-            .padding(.horizontal, inset)
-            .padding(.vertical, track.paddingY ?? 0)
-            .background(track.shape.fill(track.background?.color ?? .clear))
-            // The track's edge (`ring`), inside it as the web's inset ring.
-            .overlay { if let ring = track.ring { track.shape.strokeBorder(ring.color.color, lineWidth: ring.width) } }
-            .animation(controlAnimation(track, reduceMotion: reduceMotion), value: on)
     }
 }

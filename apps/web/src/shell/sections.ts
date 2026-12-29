@@ -2,6 +2,7 @@
  * The section layouts the shell draws natively (`shared-screens/src/shell/`): which layout a route
  * gets, and the rows, hrefs and tabs it shows, from this app's routes and destinations.
  */
+import { type DestinationId, destination, destinationHref } from "@hazel/shared-screens/app/destinations"
 import type { ChromeHrefs } from "@hazel/shared-screens/shell/menus"
 import type { ChannelSettingsTab } from "@hazel/shared-screens/shell/ChannelSettingsHeader"
 import type { NavGroup, NavRow } from "@hazel/shared-screens/shell/SectionSidebar"
@@ -9,7 +10,7 @@ import type { IconName } from "@hazel/ui/vocabulary/options"
 import type { UserId } from "@hazel/schema"
 import { Option } from "effect"
 import { AppRoute, channelSettingsTabOf, hrefOf, orgSectionOf, type RouteTag } from "../route"
-import { type DestinationId, destination, destinationHref, isAvailable } from "./destinations"
+import { isAvailable } from "./destinations"
 
 /** `settings` (and my settings), `activity` (notifications), `channelSettings`, `customers`, or none. */
 export type SectionLayout = "settings" | "activity" | "channelSettings" | "customers"

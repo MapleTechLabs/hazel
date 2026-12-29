@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { compileJsonResult, generateJson, readJson } from "@mapletechlabs/tessera/json"
 import { Effect, Result } from "effect"
-import { parseColor, toHex } from "../src/style/color.ts"
+import { parseColor, toHex } from "@mapletechlabs/tessera/style/color"
 import { createEngine, createTheme } from "../src/style/index.ts"
 import {
 	hazelAppStyles,
@@ -10,9 +10,9 @@ import {
 	hazelStyles,
 	hazelTokens,
 } from "../src/style/hazel.ts"
-import { compileCssResult, generateCss } from "./css.ts"
+import { compileCssResult, generateCss } from "@mapletechlabs/tessera/css"
 import { cssOptions, outputs, staleOutputs, swiftOptions } from "./generate.ts"
-import { compileSwiftResult, generateSwift } from "./swift.ts"
+import { compileSwiftResult, generateSwift } from "@mapletechlabs/tessera/swift"
 
 describe("ui:generate", () => {
 	it.effect(

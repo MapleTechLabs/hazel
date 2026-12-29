@@ -2,7 +2,7 @@
  * `ts:typingIndicator`: three bouncing dots and who is typing. A polite live region that is always
  * there, so screen readers announce who starts typing.
  */
-import { loop } from "../../motion.ts"
+import { loop } from "@mapletechlabs/tessera/web/motion"
 import { definePrimitive, part } from "../define.ts"
 import { ensureStyles, text } from "./shared.ts"
 

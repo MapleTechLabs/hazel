@@ -22,7 +22,7 @@ beforeAll(async () => {
 	await import("../../../../style/generated/tokens.css")
 	const primitives = await import("../../../primitives.ts")
 	create = primitives.create
-	const { bindWebIcons, makeWebIcons } = await import("@mapletechlabs/tessera/ui/web/icons")
+	const { bindWebIcons, makeWebIcons } = await import("../../../icons.ts")
 	const { iconSvgs } = await import("../../../icons.generated.ts")
 	iconsScope = Scope.makeUnsafe()
 	Effect.runSync(Scope.provide(iconsScope)(bindWebIcons(makeWebIcons(iconSvgs), document)))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import type { Op } from "../native/wire.ts"
+import type { Op } from "@mapletechlabs/tessera/native/wire"
 import { defaults, makeBench } from "./harness.ts"
 import type { Option } from "./MessageList.ts"
 import { BlockKind, parse, RunKind } from "./rich-text.ts"

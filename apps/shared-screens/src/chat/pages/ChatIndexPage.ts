@@ -160,7 +160,6 @@ export const ChatIndexPage = ChatIndexDef.make({
 					subtitle: "Discover communities and join the discussions that matter to you.",
 				}),
 				h.tabBar
-					.annotate(Tessera.Presentation, "custom")
 					.appearance("page")
 					.tabs(
 						ChatIndexTab.literals.map((tab) => ({

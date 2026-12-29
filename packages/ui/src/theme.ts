@@ -6,14 +6,9 @@ import {
 	type ThemeOverrides,
 	type TokenSystem,
 } from "@mapletechlabs/tessera/style"
-import {
-	resolveColors,
-	type ColorOverrides,
-	type ThemedRgba,
-	type ResolvedTheme,
-} from "@mapletechlabs/tessera/theme"
+import { resolveColorExpr, type RuntimeColorOverrides } from "@mapletechlabs/tessera/style/theme"
+import { getTokenData } from "@mapletechlabs/tessera/style/tokens"
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
-export * from "@mapletechlabs/tessera/theme"
 import { hazelTokens } from "./style/tokens.ts"
 import { generateRgbShades } from "./shades"
 
@@ -422,7 +417,7 @@ export const inkStep = (palette: GrayPalette, step: number): string => {
 	return `oklch(${(INK_LIGHTNESS[step] ?? 0) + tint.lift} ${tint.c} ${tint.h})`
 }
 
-export const themeOverrides = (customization: ThemeCustomization): ColorOverrides => {
+export const themeOverrides = (customization: ThemeCustomization): RuntimeColorOverrides => {
 	const palette: Record<string, string> = {}
 	const brand = brandScale(customization.primary)
 	if (Option.isSome(brand)) for (const key of SHADE_KEYS) palette[`brand-${key}`] = brand.value[key]
@@ -437,6 +432,36 @@ const sameRgba = (a: Rgba, b: Rgba) =>
 	Math.abs(a.g - b.g) < 1e-6 &&
 	Math.abs(a.b - b.b) < 1e-6 &&
 	Math.abs(a.a - b.a) < 1e-6
+
+interface ThemedRgba {
+	readonly light: Rgba
+	readonly dark: Rgba
+}
+
+export interface ResolvedTheme {
+	readonly colors: Readonly<Record<string, ThemedRgba>>
+	readonly radiusScale: number
+}
+
+/** Every semantic colour of the tokens in light and dark, with the overrides applied. */
+export const resolveColors = (
+	tokens: TokenSystem<any>,
+	overrides?: RuntimeColorOverrides,
+): Record<string, ThemedRgba> => {
+	const data = getTokenData(tokens)
+	return Object.fromEntries(
+		Object.keys(data.color).map((name) => {
+			const ref = { $token: "color" as const, name }
+			return [
+				name,
+				{
+					light: resolveColorExpr(ref, "light", data, overrides),
+					dark: resolveColorExpr(ref, "dark", data, overrides),
+				},
+			]
+		}),
+	)
+}
 
 export const resolveTheme = (
 	customization: ThemeCustomization,

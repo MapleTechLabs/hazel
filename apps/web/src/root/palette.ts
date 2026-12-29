@@ -1,14 +1,13 @@
 /**
- * The command palette as one of the shell's children (`shared-screens/src/palette`): the app's pages
- * it jumps to, where its recents live on the web, and its Layers. The shell opens it (keys, the tab
+ * The command palette as one of the shell's children (`shared-screens/src/palette`): its key
+ * hints, where its recents live on the web, and its Layers. The shell opens it (keys, the tab
  * bar, pages' requests) and stops drawing it when it asks to close.
  */
 import { Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { CommandPalette, PaletteStorage } from "@hazel/shared-screens/palette/CommandPalette"
-import { type PaletteDestination, RecentSearch } from "@hazel/shared-screens/palette/model"
+import { RecentSearch } from "@hazel/shared-screens/palette/model"
 import { ChannelId } from "@hazel/schema"
-import type { IconName } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { clientData } from "~/db/client"
@@ -16,26 +15,6 @@ import { localStorageLayer } from "~/lib/platform-storage/web-storage"
 import type { Platform } from "~/lib/keybindings/key-combo"
 import { readStored, writeStored } from "../data/storage"
 import { comboLabel as hotkeyLabel } from "~/lib/keybindings/key-combo"
-import {
-	availableDestinations,
-	DESTINATION_GROUPS,
-	type DestinationId,
-	destinationHref,
-} from "../shell/destinations"
-
-/** The pages of this build in `orgSlug`, by palette group; the pinned group shows before typing. */
-export const paletteDestinations = (orgSlug: string): ReadonlyArray<PaletteDestination> =>
-	DESTINATION_GROUPS.flatMap((group) =>
-		availableDestinations(group.ids).map((page) => ({
-			id: page.id,
-			label: page.label,
-			group: group.title,
-			keywords: [page.sidebarLabel ?? "", page.keywords ?? ""].join(" ").trim(),
-			icon: page.icon,
-			href: destinationHref(page.id, orgSlug),
-			pinned: group.isPinned === true,
-		})),
-	)
 
 /** Today's key hints: the actions' default keys, and the AI panel's as the user bound it. */
 export const paletteShortcuts = (aiPanelKey: string | null, platform: Platform) => ({

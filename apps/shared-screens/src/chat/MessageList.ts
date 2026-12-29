@@ -1254,7 +1254,6 @@ export const MessageList = Tessera.component({
 		}
 		const menuSheet = () =>
 			h.sheet
-				.annotate(Tessera.Presentation, "adaptive")
 				.open(menuRow !== undefined)
 				.title(menuAuthor ?? "Message")
 				.on("dismiss", MessageListMessage.DismissedMenu())

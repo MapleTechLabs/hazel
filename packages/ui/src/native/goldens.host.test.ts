@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest"
 import { Tessera } from "../vocabulary/index.ts"
 import { NativeHost, nativeHostTestLayer, type NativeNode, NativeTestHarness } from "./host.ts"
 import { Tree } from "./tree.ts"
-import type { Batch, Json, Op } from "./wire.ts"
+import type { Batch, Json, Op } from "@mapletechlabs/tessera/native/wire"
 
 interface Golden {
 	readonly steps: ReadonlyArray<{ readonly batch: Batch; readonly count: number }>

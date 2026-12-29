@@ -3,7 +3,7 @@
  * app's requests, each feature's host (`SidebarHost`, `DmsHost`, `ChannelPageHost`) and
  * the platform's ports. Everything else is shared (`shared-screens/src/*\/hosted.ts`, `phone/`).
  */
-import { MessageId } from "@hazel/schema"
+import { MessageId, type UserId } from "@hazel/schema"
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { type CurrentSession, signedOutSessionLayer } from "@hazel/shared-screens/app/current-session"
@@ -39,6 +39,7 @@ import {
 } from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { composerFilesLayer } from "./composer-files"
 import { customersLayer } from "./customers"
+import { paletteStorageLayer } from "./palette"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
 import { notificationPreviewsLayer, soundStore } from "./sounds"
@@ -91,7 +92,7 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 			? Effect.sync(() => navigation.intend(ShellIntent.OpenModal({ modal: modal._tag })))
 			: notYet(modalLabelOf(modal._tag))
 	},
-	OpenCommandPalette: () => notYet("Search"),
+	OpenCommandPalette: ({ page }) => Effect.sync(() => navigation.intend(ShellIntent.OpenPalette({ page }))),
 	SignOut: () => signOut,
 	CreateDm: ({ userId }) => Effect.sync(() => navigation.intend(ShellIntent.Compose({ userId }))),
 	SetTheme: ({ preference }) => themeStore.set(preference),
@@ -193,12 +194,15 @@ const featureHosts = Layer.mergeAll(
 
 /** The session the shell follows (`app/current-session`), and how the user is asked for again. */
 export interface PhoneSession {
+	/** Whose session it is; nobody's while signed out. */
+	readonly userId: UserId | null
 	readonly layer: Layer.Layer<CurrentSession | SwitchOrganization, never, Navigator>
 	readonly refreshUser: Effect.Effect<boolean>
 }
 
 /** Nobody signed in: the shell stands on the sign-in page (`app/gate`). */
 export const signedOutSession: PhoneSession = {
+	userId: null,
 	layer: signedOutSessionLayer,
 	refreshUser: Effect.succeed(false),
 }
@@ -237,6 +241,8 @@ export const makePhoneHost = (session: PhoneSession, signOut: Effect.Effect<void
 			avatarCropperLayer,
 			notificationPreviewsLayer,
 			preferences,
+			// Search and the command palette: the channels and searches used lately.
+			paletteStorageLayer(session.userId),
 			// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
 			customersLayer,
 			// OAuth consent (an agent asking for access): the same API layer as the web's.

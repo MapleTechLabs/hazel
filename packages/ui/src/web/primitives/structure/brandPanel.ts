@@ -9,7 +9,7 @@ import { webExtension } from "../../extensions.ts"
 import { applyWebStyle } from "../../style.ts"
 import { part } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
-import { CENTERED_ASIDE_FROM } from "@mapletechlabs/tessera/ui/web/primitives/structure/screen"
+import { CENTERED_ASIDE_FROM } from "./screen.ts"
 
 /** `getOnboardingImage`: season by month, day from 6AM to 6PM, in local time. */
 export const pictureAt = (now: Date): string => {

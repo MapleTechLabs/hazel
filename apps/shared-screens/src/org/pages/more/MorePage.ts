@@ -104,10 +104,7 @@ export const MorePage = MoreDef.make({
 	view: (h) => {
 		const { user, organization } = h.props.session
 		const { hrefs } = h.props
-		const screen = h.screen
-			.annotate(Tessera.Presentation, "adaptive")
-			.annotate(Apple.NavigationTitle, "large")
-			.annotate(Apple.ToolbarBackground, "automatic")
+		const screen = h.screen.annotate(Apple.NavigationTitle, "large")
 		if (user === null) return screen.key("more").surface("page").title("More")
 		const name = `${user.firstName} ${user.lastName}`.trim() || user.email
 		return screen

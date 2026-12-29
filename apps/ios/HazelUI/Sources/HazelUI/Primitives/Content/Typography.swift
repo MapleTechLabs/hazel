@@ -41,6 +41,11 @@ extension View {
             }
         }
     }
+
+    /// The same floor for copy in one of the system's own text styles.
+    func hzMinContent(_ string: String, _ style: UIFont.TextStyle) -> some View {
+        MinContentLayout(floor: MinContent.width(string, font: .preferredFont(forTextStyle: style), tracking: 0)) { self }
+    }
 }
 
 /// Offers its text no less than `floor`, nor more than the text's own one-line width: a text with room

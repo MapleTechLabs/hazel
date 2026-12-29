@@ -13,7 +13,7 @@ import { trackPlacement } from "../../focus/position.ts"
 import { makePopoverPanel } from "../../focus/surface.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
-import { primitive as buttonRenderer } from "@mapletechlabs/tessera/ui/web/primitives/controls/button"
+import { primitive as buttonRenderer } from "../controls/button.ts"
 import { builtInCategories, type EmojiCategory, type PickerEmoji, searchEmoji } from "./emoji-data.ts"
 import { controlledOverlay, fire } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
@@ -41,7 +41,7 @@ const css = `
 [data-ts=emojiPicker] :is([data-ts-part=header], [data-ts-part=footer]) { contain: inline-size; }
 [data-ts=emojiPicker] [data-ts-part=grid] { position: relative; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none; }
 [data-ts=emojiPicker] [data-ts-part=grid] > * {
-	width: calc(${COLUMNS} * var(--ts-emoji-cell) + 2 * var(--ts-space-1_5));
+	width: calc(${COLUMNS} * var(--ts-emoji-cell) + 2 * var(--ts-space-1-5));
 	max-width: 100%;
 }
 [data-ts=emojiPicker] [data-ts-part=categoryTitle] { position: sticky; top: 0; z-index: 1; user-select: none; }

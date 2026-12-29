@@ -15,7 +15,7 @@ import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from 
 import { CurrentSession } from "../app/current-session"
 import { ScreenInFront } from "../app/in-front"
 import { Gate, gateOf } from "../app/gate"
-import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
+import { AppToast, PalettePage, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
 import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
 import { Session } from "../app/session"
@@ -31,6 +31,7 @@ import { VoiceCall } from "../voice/VoiceCall"
 import { VoicePanel } from "../voice/VoicePanel"
 import { PhoneCallSheet } from "./call"
 import { phonePage } from "./pages"
+import { closePalette, openPalette, phonePalette } from "./palette"
 import { PhonePreferences } from "./preferences"
 
 /** What the app asks of the shell: open, replace or leave a screen, or show a toast. */
@@ -45,6 +46,8 @@ export const ShellIntent = UiSchema.TaggedEnum({
 	DeleteMessage: { messageId: MessageId },
 	CustomerRawData: { json: Schema.String },
 	Compose: { userId: Schema.optionalKey(UserId) },
+	/** The command palette, fresh on `page`: search, and every channel, person and page by name. */
+	OpenPalette: { page: PalettePage },
 })
 export type ShellIntent = typeof ShellIntent.Type
 
@@ -114,6 +117,10 @@ export const PhoneShellModel = Schema.Struct({
 	/** The modal over the screens, while one is open. */
 	modal: Schema.NullOr(ShownModal),
 	nextModalId: Schema.Finite,
+	/** The command palette; closed, it stays mounted so the Commands of its last pick still run. */
+	palette: Schema.NullOr(
+		Schema.Struct({ page: PalettePage, opened: Schema.Finite, isOpen: Schema.Boolean }),
+	),
 	/** The signed-in user's status, for the account menu; null when none is set. */
 	status: Schema.NullOr(UserStatus),
 	/** The user's voice call at a glance (`VoicePresence`): its bar rides over the tab bar; null without one. */
@@ -121,10 +128,14 @@ export const PhoneShellModel = Schema.Struct({
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
-/** The screen in front: the current tab's top, or its root; null outside a workspace (one stack). */
-const frontOf = (model: PhoneShellModel): string | null => {
+/**
+ * The screen in front: the current tab's top, or its root; null outside a workspace (one stack). The
+ * open palette covers it, so no page is (""): a channel under it clears no unread.
+ */
+export const frontOf = (model: PhoneShellModel): string | null => {
 	const orgSlug = model.session?.orgSlug ?? null
 	if (orgSlug === null) return null
+	if (model.palette?.isOpen === true) return ""
 	const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 	return model.stacks[model.tab].at(-1) ?? hrefOf(tab.root(orgSlug))
 }
@@ -146,6 +157,7 @@ export const PhoneShellMessage = UiSchema.TaggedEnum({
 	CompletedSignOut: {},
 	/** The open modal asked to close (saved, cancelled, swiped away). */
 	ClosedModal: { instance: Schema.Finite },
+	ClosedPalette: {},
 	UpdatedStatus: { status: Schema.NullOr(UserStatus) },
 	/** `ClearStatus` from the account menu finished (its toast says how). */
 	CompletedClearStatus: {},
@@ -170,6 +182,7 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	soundSettings: null,
 	modal: null,
 	nextModalId: 1,
+	palette: null,
 	status: null,
 	call: null,
 })
@@ -326,6 +339,7 @@ export const receiveSession = (model: PhoneShellModel, session: Session): PhoneS
 		session,
 		tab: "home",
 		stacks: emptyStacks,
+		palette: null,
 		pendingHref: null,
 		organizationId,
 	}
@@ -481,6 +495,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 					nextModalId: $.model.nextModalId + 1,
 				}),
 				OpenModal: ({ modal }) => (isPhoneModal(modal) ? openModal($.model, modal) : $.model),
+				OpenPalette: ({ page }) => openPalette($.model, page),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
 		ReceivedTheme: ($, { theme }) => ({ ...$.model, theme }),
@@ -513,6 +528,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		},
 		CompletedSignOut: ($) => $.model,
 		ClosedModal: ($, { instance }) => closeModal($.model, instance),
+		ClosedPalette: ($) => closePalette($.model),
 		UpdatedStatus: ($, { status }) => ({ ...$.model, status }),
 		CompletedClearStatus: ($) => $.model,
 		UpdatedCall: ($, { call }) => ({ ...$.model, call }),
@@ -644,7 +660,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 							.key(`${href}:frame`)
 							.title(frame)
 							.surface("page")
-							.annotate(Tessera.Presentation, "adaptive")
 							.annotate(Apple.NavigationTitle, "inline")
 							.children(kept)
 			}
@@ -657,7 +672,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				const root = gateRoute ?? AppRoute.SelectOrganization()
 				const page = callOf(root)
 				const navigation = h.navigation
-					.annotate(Tessera.Presentation, "adaptive")
 					.key(`gate:${root._tag}`)
 					.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 					.children(
@@ -702,6 +716,17 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 								PhoneShellMessage.ClosedModal({ instance }),
 							),
 						]
+			const palette =
+				model.palette === null
+					? null
+					: phonePalette(
+							h,
+							model.palette,
+							session,
+							theme,
+							model.nowMs,
+							PhoneShellMessage.ClosedPalette(),
+						)
 			const toasts = model.toasts.map(({ id, toast }) =>
 				h.toast
 					.key(`toast:${id}`)
@@ -712,9 +737,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 					.loading(toast.intent === "loading")
 					.on("dismiss", PhoneShellMessage.DismissedToast({ id })),
 			)
-			const bar = h.tabBar
-				.annotate(Tessera.Presentation, "adaptive")
-				.tabs(TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })))
+			const bar = h.tabBar.tabs(
+				TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })),
+			)
 			// A DM ringing: a card over the screens, where the system does not ring for the app (CallKit).
 			const ring =
 				me === null
@@ -736,7 +761,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				.children(
 					ring,
 					h.navigation
-						.annotate(Tessera.Presentation, "adaptive")
 						.key(model.tab)
 						.pushedTabBar("hidden")
 						.rootToolbar(account)
@@ -746,6 +770,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 							...model.stacks[model.tab].map(screen),
 						),
 					...modal,
+					palette,
 					callSheet,
 					...toasts,
 				)

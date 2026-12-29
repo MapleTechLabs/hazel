@@ -7,8 +7,8 @@ import { Effect, Layer } from "effect"
 import { describe, expect, it } from "vitest"
 import { tagsUpper, TextFieldDemo } from "../demo/TextFieldDemo.ts"
 import { NativeHost, nativeHostLayer, NativeTransport } from "./host.ts"
-import * as Revisions from "./revisions.ts"
-import type { Batch } from "./wire.ts"
+import * as Revisions from "@mapletechlabs/tessera/native/revisions"
+import type { Batch } from "@mapletechlabs/tessera/native/wire"
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 

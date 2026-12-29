@@ -33,11 +33,12 @@ struct HzScreen: View {
             }
             // A tab's own page names itself at the bar's start (Slack's), unless its start is taken.
             // A centred screen's heading is in its content, so its bar shows none.
-            let presentation = node.presentation
-            let large = node[prop: "largeTitle"]?.bool == true
+            // `Apple.NavigationTitle` (`packages/ui/src/vocabulary/apple.ts`).
+            let asked = node[prop: "annotations"]?.object?["apple.navigationTitle"]?.string
+            let large = node[prop: "largeTitle"]?.bool == true || asked == "large"
             let titleMode: NavigationBarItem.TitleDisplayMode = centered ? .inline
-                : (presentation.navigationTitle ?? (large ? .large : .inline))
-            let leadingTitle = presentation.navigationTitle == nil && stackRoot && !title.isEmpty
+                : (large ? .large : .inline)
+            let leadingTitle = asked == nil && stackRoot && !title.isEmpty
                 && lead == nil && !centered && !large
             let titleStyle = HazelControlStyles.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
@@ -66,7 +67,8 @@ struct HzScreen: View {
                         && sizeClass != .compact)
                 // The web's header: the screen's own fill under the bar, not glass.
                 .toolbarBackground(root.background?.color ?? .clear, for: .navigationBar)
-                .toolbarBackground(presentation.toolbarBackground ?? .visible, for: .navigationBar)
+                // Over a large title the system shows the bar's fill once the content scrolls under it.
+                .toolbarBackground(asked == "large" ? .automatic : .visible, for: .navigationBar)
                 // The start's own title (a bubble, the root's name) replaces the centred one, and a
                 // centred screen's heading is its content's.
                 .toolbar(removing: leadingTitle || lead != nil || centered ? .title : nil)

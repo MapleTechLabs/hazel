@@ -19,7 +19,8 @@ import {
 	isSettingsRoute,
 } from "../route"
 import type { IconName } from "@hazel/ui/vocabulary/options"
-import { type DestinationId, destination, destinationHref, isAvailable } from "../shell/destinations"
+import { type DestinationId, destination, destinationHref } from "@hazel/shared-screens/app/destinations"
+import { isAvailable } from "../shell/destinations"
 import { type MobileTopBar, mobileChromeOf } from "../shell/mobile"
 import {
 	BUTTON_PLAIN_SQ_LG,
