@@ -3,7 +3,8 @@ import { Base64Url } from "effect/encoding"
 import { Etag, type HttpBody, HttpClient, HttpClientResponse, HttpPlatform, HttpRouter } from "effect/http"
 import { SqlClient } from "effect/sql"
 
-import { devSignInGitHubClient, type HazelAuthConfig, makeHazelAuthLive } from "./server.ts"
+import { type HazelAuthConfig, makeHazelAuthLive } from "./server.ts"
+import { devSignInGitHubClient } from "./settings.ts"
 
 /**
  * Dev/preview sign-in without an OAuth app: runs the real GitHub sign-in (`/auth/signIn`,

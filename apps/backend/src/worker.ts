@@ -211,6 +211,13 @@ export default Api.make(
 			),
 		)
 
+		// `/sync/*` on an isolate without that graph: a small one of its own (`./worker/fetch.ts`).
+		const syncApp = yield* cachedRecoverable(
+			Effect.tryPromise(() => import("./worker/sync-http")).pipe(
+				Effect.flatMap(({ buildSyncApp }) => buildSyncApp(isolate, env)),
+			),
+		)
+
 		// Backstop: keep the Discord gateway session up across deploys and evictions.
 		yield* Cloudflare.Workers.cron("* * * * *", () =>
 			// The cron is an event too: a request after it is not the isolate's first.
@@ -239,7 +246,7 @@ export default Api.make(
 			),
 		)
 
-		return { fetch: makeFetch(app, env) }
+		return { fetch: makeFetch(app, env, syncApp) }
 	}).pipe(
 		Effect.provide(
 			Layer.mergeAll(

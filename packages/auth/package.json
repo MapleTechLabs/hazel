@@ -8,6 +8,7 @@
 		"./desktop": "./src/yielded/desktop-client.ts",
 		"./contract": "./src/yielded/contract.ts",
 		"./instance-access": "./src/yielded/instance-access.ts",
+		"./settings": "./src/yielded/settings.ts",
 		"./server": "./src/yielded/index.ts"
 	},
 	"scripts": {

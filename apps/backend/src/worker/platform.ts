@@ -36,7 +36,7 @@ const inviteMailerLive = (env: Record<string, unknown>) =>
 export { DIRECTORY_DB_BINDING }
 
 /** The directory database and the auth storage's `SqlClient` over it; suspended like the KV. */
-const directoryDatabaseLive = (env: Record<string, unknown>) =>
+export const directoryDatabaseLive = (env: Record<string, unknown>) =>
 	Layer.suspend(() => Database.layerD1(directoryBinding(env)))
 
 const cacheNamespace = (env: Record<string, unknown>): KVNamespace => {
