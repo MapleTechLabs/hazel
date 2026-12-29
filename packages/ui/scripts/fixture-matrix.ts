@@ -27,6 +27,28 @@ export const expectedCases = (lane?: string, selected?: string): readonly Fixtur
 	return cases
 }
 
+/**
+ * The cases' tags cut into pages of about `size` cases, in order. A tag stays whole (the gallery
+ * selects by tag), so one with more cases than `size` gets a page to itself.
+ */
+export const tagPages = (
+	cases: readonly { readonly tag: string }[],
+	size: number,
+): ReadonlyArray<ReadonlyArray<string>> => {
+	const counts = new Map<string, number>()
+	for (const { tag } of cases) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+	const pages: Array<{ readonly tags: Array<string>; cases: number }> = []
+	for (const [tag, count] of counts) {
+		const last = pages.at(-1)
+		if (last === undefined || last.cases + count > size) pages.push({ tags: [tag], cases: count })
+		else {
+			last.tags.push(tag)
+			last.cases += count
+		}
+	}
+	return pages.map((page) => page.tags)
+}
+
 /** Page failures are diagnostics for a whole run. They never satisfy a case or name a screenshot. */
 export function checkMatrix<Row extends { readonly id: string; readonly outcome: string }>(
 	expected: readonly FixtureCase[],
