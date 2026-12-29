@@ -4,7 +4,7 @@
  * Exports:
  * - `hazel`       — strict `DesignSystem<"hazel">` + bound `screen`, `component`, `compose` builders
  *                   (rejects raw hex colors, raw px spacing/radii/font sizes, foreign tokens, and repaint overrides)
- * - `hazelTokens` — raw `TokenSystem` (for compilers like `generateCss`, `generateSwift`, `generateJson`)
+ * - `hazelTokens` — raw `TokenSystem` (for compilers like `compileCss`, `compileSwift`, `compileJson`)
  * - `hazelThemes` — scoped theme presets (`dense`, `dark`, `light`)
  * - `hazelStyles` — strict token-only styles & `hazel.variants(...)` for Hazel screens & controls
  */
@@ -20,16 +20,16 @@ const fr = hazel.focusRing
 export { hazel, hazelTokens }
 
 export const hazelThemes = {
-	dense: hazel.createTheme({
+	dense: hazel.makeTheme({
 		name: "dense",
 		space: { 1: 3, 2: 5, 3: 8, 4: 12 },
 		duration: { fast: 75, normal: 120 },
 	}),
-	dark: hazel.createTheme({
+	dark: hazel.makeTheme({
 		name: "dark",
 		colorScheme: "dark",
 	}),
-	light: hazel.createTheme({
+	light: hazel.makeTheme({
 		name: "light",
 		colorScheme: "light",
 	}),

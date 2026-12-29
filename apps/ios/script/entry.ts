@@ -60,7 +60,7 @@ const nativeLayer = nativeHostLayer({
 	profile: profileFrom(__native.features ?? []),
 	extensions,
 	installedExtensions: { platform: "ios", providers: __native.providers },
-}).pipe(Layer.provide(NativeTransport.make((batch) => __native.post(JSON.stringify(batch)))))
+}).pipe(Layer.provide(NativeTransport.layer((batch) => __native.post(JSON.stringify(batch)))))
 
 /** The install the app runs against (fixed for a run: another install restarts the script). */
 const installOf = () => {
@@ -269,7 +269,7 @@ const program = Effect.gen(function* () {
 	Object.assign(globalThis, {
 		__hazel: {
 			version: WIRE_VERSION,
-			// Swift's inbound messages: events, and the replies to `Tessera.Host` commands (focus, scrollTo).
+			// Swift's inbound messages: events, and the replies to `Tessera.ElementCommands` commands (focus, scrollTo).
 			receive: (json: string) => {
 				Effect.runSync(
 					native

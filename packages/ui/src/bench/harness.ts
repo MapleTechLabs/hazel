@@ -46,7 +46,7 @@ export const makeBench = (props: ListProps): Bench => {
 	const viewport = Schema.Struct({ first: Schema.Finite, last: Schema.Finite })
 	const hostLayer = nativeHostLayer().pipe(
 		Layer.provide(
-			NativeTransport.make((batch) => {
+			NativeTransport.layer((batch) => {
 				pending.push(batch)
 			}),
 		),

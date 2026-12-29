@@ -10,7 +10,7 @@ import { structureTags } from "./tags/structure.ts"
 import type { TagSpec } from "./tags/shared.ts"
 
 export { tagName, type PropSpec, type ContentKind } from "@mapletechlabs/tessera/vocabulary/spec"
-/** Imperative requests a Command sends through the vocabulary's `Host` (wire op `command`). */
+/** Imperative requests a Command sends through the vocabulary's `ElementCommands` (wire op `command`). */
 export { commandNames, type CommandName } from "@mapletechlabs/tessera/native/wire"
 export { type Group, groups, type IosLane, type TagSpec, type WebLane } from "./tags/shared.ts"
 

@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { hazelAppStyles, hazelAppThemes, hazelAppTokens, hazelStyles } from "../src/style/hazel.ts"
 import { DEFAULT_THEME_CUSTOMIZATION, themeOverrides } from "../src/theme.ts"
-import { generateCss, type GenerateCssOptions } from "@mapletechlabs/tessera/css"
-import { generateSwift, type GenerateSwiftOptions } from "@mapletechlabs/tessera/swift"
+import { compileCss, type CompileCssOptions } from "@mapletechlabs/tessera/css"
+import { compileSwift, type CompileSwiftOptions } from "@mapletechlabs/tessera/swift"
 import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
 
 /**
@@ -24,13 +24,13 @@ const themes = [
 	hazelAppThemes.media,
 ] as const
 
-export const cssOptions: GenerateCssOptions = {
+export const cssOptions: CompileCssOptions = {
 	tokens: hazelAppTokens,
 	themes,
 	styles: [hazelStyles, hazelAppStyles],
 }
 
-export const swiftOptions: GenerateSwiftOptions = {
+export const swiftOptions: CompileSwiftOptions = {
 	tokens: hazelAppTokens,
 	themes,
 	overrides: themeOverrides(DEFAULT_THEME_CUSTOMIZATION),
@@ -38,10 +38,10 @@ export const swiftOptions: GenerateSwiftOptions = {
 }
 
 export const outputs = Effect.gen(function* () {
-	const generatedCss = yield* generateCss(cssOptions)
+	const generatedCss = yield* compileCss(cssOptions)
 	const vocabularyCss = readFileSync(vocabularyCssPath, "utf8")
 	const css = `${generatedCss}\n\n${vocabularyCss}`
-	const swift = yield* generateSwift(swiftOptions)
+	const swift = yield* compileSwift(swiftOptions)
 	return [
 		{ path: resolve(generatedDir, "tokens.css"), content: css },
 		// HazelUI's generated Swift outputs: the theme its primitives read, and the tag-to-view registry.

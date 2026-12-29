@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** Lane A2 (W12a): the composer's suggestions, context bar, `editLast` and `cancelContext`. */
 import { describe, expect, it } from "vitest"
-import { createEngine, hazelAppStyles, hazelTokens, toHex } from "../../../../style/index.ts"
+import { hazelAppStyles, hazelTokens, StyleEngine, toHex } from "../../../../style/index.ts"
 import type { Plain, Primitive } from "../../define.ts"
 import { primitive as composer } from "../composer.ts"
 import { editorOf } from "../composer/editor.ts"
@@ -122,7 +122,7 @@ describe("ts:composer suggestions", () => {
 
 	it("fills a hovered row with a wash, and cuts dots and marks from the panel's own fill", () => {
 		// `muted` is darker than the dark `overlay` panel: a wash reads on both themes.
-		const engine = createEngine(hazelTokens)
+		const engine = StyleEngine.make(hazelTokens)
 		const hovered = engine.resolve(hazelAppStyles.composerSuggestion, { states: ["hover"] })
 		expect(toHex(hovered.background!)).toBe(
 			toHex(engine.resolveColor(hazelTokens.color["wash-strong"], { colorScheme: "light" })),

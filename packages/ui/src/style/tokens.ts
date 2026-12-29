@@ -1,4 +1,4 @@
-import { alpha, defineTokens, mix, type ShadowLayer } from "@mapletechlabs/tessera/style"
+import { alpha, mix, Tokens, type ShadowLayer } from "@mapletechlabs/tessera/style"
 
 const sh = (
 	x: number,
@@ -15,13 +15,13 @@ const sh = (
 }
 
 /**
- * Hazel Design System tokens built with `defineTokens(...).extend((t, p) => ...)`.
+ * Hazel Design System tokens built with `Tokens.make(...).extend((t, p) => ...)`.
  *
  * Raw Tailwind 4.3 + ink palette values live in `palette` (usable only inside `.extend()`),
  * while semantic light/dark colors, spacing, radii, typography, shadows, glass materials,
  * and motion live as strongly-typed `TokenRef`s (`hazelTokens.color.primary`, `hazelTokens.space[2]`).
  */
-export const hazelTokens = defineTokens({
+export const hazelTokens = Tokens.make({
 	palette: {
 		white: "#ffffff",
 		black: "#000000",

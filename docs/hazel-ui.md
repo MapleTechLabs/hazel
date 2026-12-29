@@ -395,8 +395,8 @@ in a batch after `lastSeq`. Swift takes it at any `seq`, keeps each node that st
 same `Node`, so its view, handlers and scroll stay), takes its fields from the batch, and frees the rest.
 A refused reset, or a fourth refusal within a minute, is not asked again. Debug builds show what happened
 in a banner (`TreeDiagnostics`). Commands reach the
-host through `Renderer.Refs` and the vocabulary's `Host` service, as `OpenTui` does; the spike stubbed
-them; `Tessera.Host`'s commands return Effects that resolve on the reply. The protocol is versioned
+host through `Renderer.Refs` and the vocabulary's `ElementCommands` service, as `OpenTui` does; the spike stubbed
+them; `Tessera.ElementCommands`'s commands return Effects that resolve on the reply. The protocol is versioned
 (`WIRE_VERSION`), and Swift refuses an unknown version. Tessera's `native/wire` is the single source;
 `HazelUI/Wire/Wire.swift` mirrors it by hand, and both decode the shared goldens to the same canonical
 text (C2).

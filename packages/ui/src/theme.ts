@@ -1,11 +1,6 @@
 import { Subscription } from "@effect/ui"
 import { toHex, type Rgba } from "@mapletechlabs/tessera/style/color"
-import {
-	createTheme,
-	type BrandedTheme,
-	type ThemeOverrides,
-	type TokenSystem,
-} from "@mapletechlabs/tessera/style"
+import { Theme, type BrandedTheme, type ThemeOverrides, type TokenSystem } from "@mapletechlabs/tessera/style"
 import { resolveColorExpr, type RuntimeColorOverrides } from "@mapletechlabs/tessera/style/theme"
 import { getTokenData } from "@mapletechlabs/tessera/style/tokens"
 import { Context, Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
@@ -509,7 +504,7 @@ type HazelTokenSchema = typeof hazelTokens extends TokenSystem<infer S> ? S : ne
 /**
  * Create a first-class scoped `Theme` from a Hazel `ThemeCustomization` (`primary` brand color,
  * `grayPalette`, `radius` preset) for direct use with `.theme(...)`, `WebHost`, `NativeHost`,
- * `generateCss`, and `generateSwift`.
+ * `compileCss`, and `compileSwift`.
  */
 export const createHazelTheme = (
 	customization: Partial<ThemeCustomization> = {},
@@ -547,7 +542,7 @@ export const createHazelTheme = (
 	if (Object.keys(color).length > 0) overrides.color = color
 	if (Object.keys(radius).length > 0) overrides.radius = radius
 	// SAFETY: `overrides` holds only the keys set above, whose names come from `hazelTokens`.
-	return createTheme(hazelTokens, overrides as ThemeOverrides<HazelTokenSchema>) as BrandedTheme<
+	return Theme.make(hazelTokens, overrides as ThemeOverrides<HazelTokenSchema>) as BrandedTheme<
 		"hazel",
 		HazelTokenSchema
 	>

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 /**
  * C2 from the host's side: each golden's ops, played as the renderer's calls on the native host,
- * come out as that golden's batches; commands go through `Tessera.Host` and resolve on its replies.
+ * come out as that golden's batches; commands go through `Tessera.ElementCommands` and resolve on its replies.
  */
 import type { Renderer } from "@effect/ui"
 import { Effect, Fiber, Result } from "effect"
@@ -53,7 +53,7 @@ const play = (native: NativeHost["Service"], byId: Map<number, NativeNode>, op: 
 			host.insertBefore(host.createContainer!(), at(op[1]), undefined)
 			return
 		case "command":
-			throw new Error("commands go through Tessera.Host")
+			throw new Error("commands go through Tessera.ElementCommands")
 	}
 }
 
@@ -111,7 +111,7 @@ describe("the native host emits the goldens", () => {
 	})
 })
 
-describe("Tessera.Host commands", () => {
+describe("Tessera.ElementCommands commands", () => {
 	const tick = Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
 	it("send the commands golden and resolve on its replies", async () => {
@@ -119,7 +119,7 @@ describe("Tessera.Host commands", () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			const byId = new Map<number, NativeNode>()
 			const [mount] = commands.steps
 			for (const op of mount!.batch.ops) play(native, byId, op)
@@ -159,7 +159,7 @@ describe("Tessera.Host commands", () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
 			const harness = yield* NativeTestHarness
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			const byId = new Map<number, NativeNode>()
 			const [mount] = golden("commands.json").steps
 			for (const op of mount!.batch.ops) play(native, byId, op)
@@ -187,7 +187,7 @@ describe("Tessera.Host commands", () => {
 	it("fails with InvalidReceiptError on a measure reply that is not a rect", async () => {
 		await Effect.gen(function* () {
 			const native = yield* NativeHost
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			const byId = new Map<number, NativeNode>()
 			const [mount] = golden("commands.json").steps
 			for (const op of mount!.batch.ops) play(native, byId, op)

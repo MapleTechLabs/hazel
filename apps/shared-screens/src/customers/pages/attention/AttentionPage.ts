@@ -321,7 +321,7 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/attention
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Tessera.Host
+			const host = yield* Tessera.ElementCommands
 			return () =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs

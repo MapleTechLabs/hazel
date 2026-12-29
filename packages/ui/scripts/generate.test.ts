@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
-import { compileJsonResult, generateJson, readJson } from "@mapletechlabs/tessera/json"
+import { compileJson, compileJsonResult, readJson } from "@mapletechlabs/tessera/json"
 import { Effect, Result } from "effect"
 import { parseColor, toHex } from "@mapletechlabs/tessera/style/color"
-import { createEngine, createTheme } from "../src/style/index.ts"
+import { StyleEngine, Theme } from "../src/style/index.ts"
 import {
 	hazelAppStyles,
 	hazelAppThemes,
@@ -10,9 +10,9 @@ import {
 	hazelStyles,
 	hazelTokens,
 } from "../src/style/hazel.ts"
-import { compileCssResult, generateCss } from "@mapletechlabs/tessera/css"
+import { compileCss, compileCssResult } from "@mapletechlabs/tessera/css"
 import { cssOptions, outputs, staleOutputs, swiftOptions } from "./generate.ts"
-import { compileSwiftResult, generateSwift } from "@mapletechlabs/tessera/swift"
+import { compileSwift, compileSwiftResult } from "@mapletechlabs/tessera/swift"
 
 describe("ui:generate", () => {
 	it.effect(
@@ -30,7 +30,7 @@ describe("ui:generate", () => {
 	)
 
 	it("resolves Hazel semantic colors to the exact expected light/dark sRGB pairs", () => {
-		const engine = createEngine(hazelTokens)
+		const engine = StyleEngine.make(hazelTokens)
 		const fg3 = engine.resolvePair("fg-3")
 		expect([toHex(fg3.light), toHex(fg3.dark)]).toEqual(["#424245ff", "#b1b1b1ff"])
 		const sidebarPrimaryFg = engine.resolvePair("sidebar-primary-fg")
@@ -45,7 +45,7 @@ describe("ui:generate", () => {
 
 	it.effect("generates CSS with root tokens, scoped themes, keyframes, and atomic rules", () =>
 		Effect.gen(function* () {
-			const css = yield* generateCss({ ...cssOptions, layers: true })
+			const css = yield* compileCss({ ...cssOptions, layers: true })
 			expect(css).toContain("@layer ts.reset, ts.tokens, ts.base")
 			expect(css).toContain("--ts-text-ls-display: -0.48px;")
 			expect(css).toContain("--ts-text-ls-body: -0.084px;")
@@ -62,7 +62,7 @@ describe("ui:generate", () => {
 
 	it.effect("generates Swift 6 TesseraTheme with scoped themes, text roles, and materials", () =>
 		Effect.gen(function* () {
-			const swift = yield* generateSwift(swiftOptions)
+			const swift = yield* compileSwift(swiftOptions)
 			expect(swift).toContain("public enum TesseraTheme")
 			expect(swift).toContain("public struct ThemedColor: Sendable, Hashable, ShapeStyle")
 			expect(swift).toContain("public static let dense = ThemeID(")
@@ -75,7 +75,7 @@ describe("ui:generate", () => {
 
 	it.effect("round-trips JSON v4 with strict schema validation", () =>
 		Effect.gen(function* () {
-			const text = yield* generateJson({
+			const text = yield* compileJson({
 				tokens: hazelAppTokens,
 				themes: [hazelAppThemes.dense, hazelAppThemes.media],
 				styles: {
@@ -94,7 +94,7 @@ describe("ui:generate", () => {
 	)
 
 	it("returns Result.fail when a theme introduces a color cycle across CSS, Swift, and JSON compilers", () => {
-		const cyclic = createTheme(hazelTokens, (t) => ({
+		const cyclic = Theme.make(hazelTokens, (t) => ({
 			name: "cyclic",
 			color: {
 				bg: t.color.fg,

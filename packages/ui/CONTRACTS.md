@@ -109,7 +109,7 @@ throw; `h.el` is `never`; `hazel/no-raw-escape` closes the rest in `apps/shared-
 `h.extension(def, props)` and `h.custom(composite, props, on?)` are the only other entries.
 `.key(k)` on any element also sends the wire prop `key` (`Tessera.KEY_PROP`, `row-key`): hosts name
 rows by it (`move`, `scrollTo({key})`, `popover.anchorTo`), and the web host writes `data-ts-key`.
-Commands (`Tessera.Host`: `focus`, `blur`, `scrollTo`, `measure`, `select`) return Effects; the web host
+Commands (`Tessera.ElementCommands`: `focus`, `blur`, `scrollTo`, `measure`, `select`) return Effects; the web host
 implements `focus`/`blur`, the rest die with `NotImplemented` until lanes A2, A3, A4 and B.
 
 | Tag               | Web / iOS | Children | Props                                                                                                                                                                                                                                  | Slots                      | Events                                                                                                                                      | Commands            |
@@ -389,9 +389,9 @@ same tree outline per step.
 parts inside it; Swift `Layer.partState` and `Recipe.style(partStates:)`). Swift's `Style` carries the new fields; `Tree/Styling.swift` (S0)
 and each primitive read them. `recipeFeatures` lists what a recipe can say; `rendererFeatures` what a web renderer
 owns instead (hit areas, forced colours, foreign selectors, other breakpoints, focus rings, animations).
-Style definitions live in the strict, token-closed Tessera Design System (`@mapletechlabs/tessera/style` `createDesignSystem`, `@hazel/ui/style` `hazel`)
+Style definitions live in the strict, token-closed Tessera Design System (`@mapletechlabs/tessera/style` `DesignSystem.make`, `@hazel/ui/style` `hazel`)
 and `packages/ui/src/style/hazel.ts` (`hazelApp`, `hazelAppTokens`, `hazelAppThemes`, `hazelAppStyles`, `hazelAppLayouts`). Codegen uses
-`generateCss` (`@mapletechlabs/tessera/css`), `generateSwift` (`@mapletechlabs/tessera/swift`), and
+`compileCss` (`@mapletechlabs/tessera/css`), `compileSwift` (`@mapletechlabs/tessera/swift`), and
 `generateSwiftRegistry()`; `ui:check` fails when stale.
 
 ## Gaps

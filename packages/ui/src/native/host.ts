@@ -1,5 +1,5 @@
 import { primitives, type AnyExtension, type Platform } from "@mapletechlabs/tessera"
-import { nativeCapabilitiesLayer, NativeHost } from "@mapletechlabs/tessera/native/host"
+import { NativeCapabilities, NativeHost } from "@mapletechlabs/tessera/native/host"
 import { type Batch } from "@mapletechlabs/tessera/native/wire"
 import { Layer, Result } from "effect"
 import { tags } from "../vocabulary/spec.ts"
@@ -32,7 +32,7 @@ export interface HazelNativeHostOptions {
 }
 
 const capabilitiesOptions = (options: HazelNativeHostOptions = {}) => {
-	const result: Parameters<typeof nativeCapabilitiesLayer>[0] = {
+	const result: Parameters<typeof NativeCapabilities.layer>[0] = {
 		definitions: { ...primitives, ...tags },
 		extensions: options.extensions ?? [],
 		validateNode(node: import("@mapletechlabs/tessera/native/host").NativeNode) {
@@ -67,9 +67,9 @@ const capabilitiesOptions = (options: HazelNativeHostOptions = {}) => {
 
 /** Capabilities layer bound to Hazel UI's full vocabulary schemas and product obligations. */
 export const hazelCapabilitiesLayer = (options: HazelNativeHostOptions = {}) =>
-	nativeCapabilitiesLayer(capabilitiesOptions(options))
+	NativeCapabilities.layer(capabilitiesOptions(options))
 
-/** Composable native host layer requiring `NativeTransport` and providing `NativeHost | Renderer | Host`. */
+/** Composable native host layer requiring `NativeTransport` and providing `NativeHost | Renderer | ElementCommands`. */
 export const nativeHostLayer = (options: HazelNativeHostOptions = {}) =>
 	NativeHost.layer.pipe(Layer.provide(hazelCapabilitiesLayer(options)))
 
@@ -79,4 +79,4 @@ export const nativeHostTestLayer = (
 		readonly applyToTree?: boolean
 		readonly onBatch?: (batch: Batch) => void
 	} = {},
-) => NativeHost.testLayer({ ...capabilitiesOptions(options), ...options })
+) => NativeHost.layerTest({ ...capabilitiesOptions(options), ...options })
