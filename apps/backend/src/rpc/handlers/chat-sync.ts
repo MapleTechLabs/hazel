@@ -192,7 +192,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 			if (Option.isNone(integration) || integration.value.status !== "active") {
 				return yield* notConnected
 			}
-			// Logged by its kind and status: a refusal's message is Discord's own text.
+			// Logged by its kind and status.
 			const unavailable = (error: { readonly _tag: string; readonly status?: number | undefined }) =>
 				Effect.logWarning("Discord did not list an account's servers", {
 					error: error._tag,

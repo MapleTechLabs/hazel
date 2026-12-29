@@ -80,6 +80,24 @@ describe("SlackApiClient", () => {
 		}).pipe(Effect.provide(layer))
 	})
 
+	it.effect("keeps an error of Slack's only when it reads as a code", () => {
+		const { layer } = fakeSlack({
+			"chat.postMessage": slackError("Marker text"),
+			"reactions.add": () => Response.json({ ok: false, error: "Marker text" }, { status: 500 }),
+		})
+		return Effect.gen(function* () {
+			const slack = yield* SlackApiClient
+			const refused = failureOf(
+				yield* Effect.exit(slack.postMessage("xoxb-1", { channel: "C1", text: "hi" })),
+			)
+			expect(refused).toMatchObject({ reason: "api", message: "unknown_error" })
+			const failed = failureOf(
+				yield* Effect.exit(slack.addReaction("xoxb-1", { channel: "C1", ts: "1.1", name: "eyes" })),
+			)
+			expect(failed).toMatchObject({ reason: "http", message: "Slack answered HTTP 500" })
+		}).pipe(Effect.provide(layer))
+	})
+
 	it.effect("turns a 429 into an http error with Retry-After", () => {
 		const { layer } = fakeSlack({
 			"reactions.add": () =>

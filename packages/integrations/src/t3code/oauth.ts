@@ -124,15 +124,12 @@ export class T3CodeOAuthClient extends Context.Service<T3CodeOAuthClient>()("T3C
 					"http.response.status_code": response.status,
 				})
 				if (response.status >= 300) {
-					// The body stays in the cause (logs), never in the message a member sees.
-					const body = yield* response.text.pipe(Effect.orElseSucceed(() => ""))
 					return yield* new T3CodeOAuthError({
 						message:
 							response.status < 400
 								? `${step}: the environment redirected elsewhere`
 								: `${step} failed (${response.status})`,
 						status: response.status,
-						cause: body.slice(0, 500),
 					})
 				}
 				return yield* Schema.decodeUnknownEffect(schema)(yield* response.json)
@@ -142,17 +139,21 @@ export class T3CodeOAuthClient extends Context.Service<T3CodeOAuthClient>()("T3C
 				Effect.catchTags({
 					TimeoutError: (cause: unknown) =>
 						Effect.fail(new T3CodeOAuthError({ message: `${step} timed out`, cause })),
-					HttpClientError: (cause: unknown) =>
+					HttpClientError: (error: HttpClientError.HttpClientError) =>
 						Effect.fail(
-							new T3CodeOAuthError({
-								message: `${step}: the environment is unreachable`,
-								cause,
-							}),
+							error.response
+								? // An answer that could not be read is named by its step and status.
+									new T3CodeOAuthError({
+										message: `${step}: not a T3 Code environment`,
+										status: error.response.status,
+									})
+								: new T3CodeOAuthError({
+										message: `${step}: the environment is unreachable`,
+										cause: error,
+									}),
 						),
-					SchemaError: (cause: unknown) =>
-						Effect.fail(
-							new T3CodeOAuthError({ message: `${step}: not a T3 Code environment`, cause }),
-						),
+					SchemaError: () =>
+						Effect.fail(new T3CodeOAuthError({ message: `${step}: not a T3 Code environment` })),
 				}),
 				Effect.withSpan("T3CodeOAuthClient.request", {
 					attributes: { "t3code.oauth.step": step, "peer.service": "t3code-environment" },

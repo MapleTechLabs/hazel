@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Exit, Layer } from "effect"
+import { Cause, Effect, Exit, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { normalizeEnvironmentUrl, pkceChallenge, T3CodeOAuthClient } from "./oauth"
 
@@ -69,6 +69,32 @@ describe("T3CodeOAuthClient", () => {
 		token_endpoint: `${origin}/oauth/mcp/token`,
 		registration_endpoint: `${origin}/oauth/mcp/register`,
 	}
+
+	it.effect("keeps no text of an answer that is not JSON", () =>
+		Effect.gen(function* () {
+			const oauth = yield* T3CodeOAuthClient
+			const error = yield* Effect.flip(oauth.environmentInfo(origin))
+			expect(error).toMatchObject({
+				message: "environmentInfo: not a T3 Code environment",
+				status: 200,
+			})
+			const [printed] = Cause.prettyErrors(Cause.fail(error), { includeCauseInStack: true })
+			expect(printed?.stack).not.toContain("marker")
+		}).pipe(
+			Effect.provide(
+				T3CodeOAuthClient.layer.pipe(
+					Layer.provide(
+						Layer.succeed(
+							HttpClient.HttpClient,
+							HttpClient.make((request) =>
+								Effect.succeed(HttpClientResponse.fromWeb(request, new Response("marker"))),
+							),
+						),
+					),
+				),
+			),
+		),
+	)
 
 	it.effect("reads the environment's OAuth endpoints", () =>
 		Effect.gen(function* () {

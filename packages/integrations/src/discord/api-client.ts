@@ -1,5 +1,6 @@
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Duration, Effect, Layer, Option, Result, Schema, Stream } from "effect"
+import { transientHint } from "../common/transient-hint.ts"
 
 export const DiscordAccountInfo = Schema.Struct({
 	externalAccountId: Schema.String,
@@ -137,23 +138,12 @@ const DISCORD_API_BASE_URL = "https://discord.com/api/v10"
 const DEFAULT_TIMEOUT = Duration.seconds(30)
 const DOWNLOAD_TIMEOUT = Duration.seconds(60)
 
-const parseDiscordErrorMessage = (status: number, message: string): string => {
-	if (status === 401 || status === 403) {
-		return "Discord authentication failed"
-	}
-	if (status === 429) {
-		return "Discord rate limit exceeded"
-	}
-	if (status >= 500) {
-		return "Discord service is temporarily unavailable"
-	}
-	return message
-}
-
-/** A refusal without Discord's words. */
+/** A refusal by its status and Discord's error code. */
 const describeStatus = (status: number, body: typeof DiscordErrorApiResponse.Type): string =>
 	`Discord API request failed with status ${status}` +
-	(body.code === undefined ? "" : ` (code ${body.code})`)
+	(body.code === undefined ? "" : ` (code ${body.code})`) +
+	// Refused credentials stay refused, whatever the text.
+	(status === 401 || status === 403 ? "" : transientHint(body.message))
 
 const channelTypeIsMessageCapable = (type: number): boolean =>
 	type === 0 || type === 5 || type === 10 || type === 11 || type === 12
@@ -189,23 +179,17 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				),
 			)
 
-		const handleApiError = Effect.fn("DiscordApiClient.handleApiError")(function* (
-			response: {
-				status: number
-				json: Effect.Effect<unknown, unknown, never>
-			},
-			describe: (status: number, body: typeof DiscordErrorApiResponse.Type) => string = (
-				status,
-				body,
-			) => parseDiscordErrorMessage(status, body.message),
-		) {
+		const handleApiError = Effect.fn("DiscordApiClient.handleApiError")(function* (response: {
+			status: number
+			json: Effect.Effect<unknown, unknown, never>
+		}) {
 			const bodyResult = yield* response.json.pipe(Effect.result)
 			const decoded = Result.isSuccess(bodyResult)
 				? Schema.decodeUnknownOption(DiscordErrorApiResponse)(bodyResult.success)
 				: Option.none()
 			const message = Option.match(decoded, {
 				onNone: () => `Discord API request failed with status ${response.status}`,
-				onSome: (body) => describe(response.status, body),
+				onSome: (body) => describeStatus(response.status, body),
 			})
 			const code = Option.getOrUndefined(
 				Option.flatMap(decoded, (body) => Option.fromNullishOr(body.code)),
@@ -232,11 +216,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordUserApiResponse)),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord account info response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord account info response" }),
 				),
 			)
 
@@ -260,7 +240,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
 
 			if (response.status >= 400) {
-				return yield* handleApiError(response, describeStatus)
+				return yield* handleApiError(response)
 			}
 
 			const body = yield* response.json.pipe(
@@ -294,11 +274,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(DiscordGuildChannelApiResponse))),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord channels response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord channels response" }),
 				),
 			)
 
@@ -329,11 +305,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordChannelGuildApiResponse)),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord channel response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord channel response" }),
 				),
 			)
 			return body.guild_id ?? null
@@ -359,11 +331,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			return yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(DiscordChannelMessage))),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord messages response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord messages response" }),
 				),
 			)
 		})
@@ -391,11 +359,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordRefreshUrlsResponse)),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord refresh-urls response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord refresh-urls response" }),
 				),
 			)
 			return new Map(body.refreshed_urls.map((entry) => [entry.original, entry.refreshed] as const))
@@ -452,8 +416,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				error instanceof DiscordApiError
 					? error
 					: new DiscordApiError({
-							message: "Failed to download the Discord attachment",
-							cause: error,
+							message: `Failed to download the Discord attachment (${error._tag})`,
 						}),
 			),
 		)
@@ -496,11 +459,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordMessageCreateResponse)),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord create message response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord create message response" }),
 				),
 			)
 
@@ -532,10 +491,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordWebhookCreateResponse)),
 				Effect.mapError(
-					() =>
-						new DiscordApiError({
-							message: "Failed to parse Discord create webhook response",
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord create webhook response" }),
 				),
 			)
 
@@ -756,11 +712,7 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			const body = yield* response.json.pipe(
 				Effect.flatMap(Schema.decodeUnknownEffect(DiscordMessageCreateResponse)),
 				Effect.mapError(
-					(cause) =>
-						new DiscordApiError({
-							message: "Failed to parse Discord create thread response",
-							cause,
-						}),
+					() => new DiscordApiError({ message: "Failed to parse Discord create thread response" }),
 				),
 			)
 

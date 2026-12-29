@@ -192,6 +192,12 @@ const isRetryableError = (error: { message: string; cause?: unknown }): boolean 
 	return false
 }
 
+/** The status and code a failed provider call carries, for its log line. */
+const answerOf = (error: { readonly cause?: unknown }) => {
+	const cause = error.cause as { readonly status?: unknown; readonly code?: unknown } | undefined
+	return { status: cause?.status, code: cause?.code }
+}
+
 /**
  * Build redirect URL with connection status query params
  */
@@ -740,6 +746,7 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 			event: "integration_token_exchange_failed",
 			provider,
 			error: error.message,
+			...answerOf(error),
 			isGitHubApp: isGitHubAppCallback,
 		})
 		return redirectWithError("token_exchange_failed")
@@ -829,6 +836,7 @@ export const completeConnection = Effect.fn("integrations.completeConnection")(f
 			event: "integration_account_info_failed",
 			provider,
 			error: error.message,
+			...answerOf(error),
 		})
 		return failed("account_info_failed")
 	}
@@ -838,7 +846,6 @@ export const completeConnection = Effect.fn("integrations.completeConnection")(f
 		event: "integration_account_info_success",
 		provider,
 		externalAccountId: accountInfo.externalAccountId,
-		externalAccountName: accountInfo.externalAccountName,
 	})
 
 	const installsPerWorkspace =
@@ -911,7 +918,6 @@ export const completeConnection = Effect.fn("integrations.completeConnection")(f
 		userId,
 		level,
 		externalAccountId: accountInfo.externalAccountId,
-		externalAccountName: accountInfo.externalAccountName,
 		connectionId: connectResult.success.connectionId,
 		botInstalled: connectResult.success.botInstalled,
 		...input.audit,
@@ -1018,7 +1024,6 @@ const handleConnectApiKey = Effect.fn("integrations.connectApiKey")(function* (
 		organizationId: orgId,
 		userId: currentUser.id,
 		level: "organization",
-		externalAccountName,
 		connectionId: connected.connectionId,
 	})
 
@@ -1111,7 +1116,6 @@ const handleDisconnect = Effect.fn("integrations.disconnect")(function* (
 		userId: level === "user" ? currentUser.id : null,
 		connectionId: connection.id,
 		externalAccountId: connection.externalAccountId,
-		externalAccountName: connection.externalAccountName,
 	})
 })
 

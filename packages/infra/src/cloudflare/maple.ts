@@ -7,6 +7,9 @@
  */
 import * as Maple from "@maple-dev/alchemy"
 import { Telemetry } from "@maple-dev/alchemy/telemetry"
+import * as AlchemyTelemetry from "alchemy/Telemetry"
+import { Layer } from "effect"
+import { UrlParams } from "effect/http"
 
 /** Every Hazel service reports under this `service.namespace`. */
 export const MAPLE_SERVICE_NAMESPACE = "hazel"
@@ -21,11 +24,27 @@ export const isMapleDeploy = (): boolean =>
 /** The org's ingest keys: a read-only singleton whose private key the Workers export with. */
 export const MapleIngest = Maple.IngestKeys("ingest")
 
+/**
+ * Query parameters a span's address names without their value: Effect's own list (signatures) and
+ * the one-time values of sign-in and connect flows.
+ */
+const redactedParams = Layer.succeed(UrlParams.CurrentRedactedNames, [
+	...UrlParams.CurrentRedactedNames.defaultValue(),
+	"code",
+	"state",
+	"flow",
+	"flowId",
+	"token",
+])
+
 /** Traces, logs and metrics of an Effect Worker to Maple. Provide it on the Worker's init. */
 export const hazelTelemetry = (serviceName: string) =>
-	Telemetry({
-		serviceName,
-		serviceNamespace: MAPLE_SERVICE_NAMESPACE,
-		// `__ALCHEMY_RUNTIME__` folds to `true` in the bundle: the deployed Worker reads the bound key.
-		ingestKey: !globalThis.__ALCHEMY_RUNTIME__ && isMapleDeploy() ? MapleIngest : undefined,
-	})
+	Layer.mergeAll(
+		Telemetry({
+			serviceName,
+			serviceNamespace: MAPLE_SERVICE_NAMESPACE,
+			// `__ALCHEMY_RUNTIME__` folds to `true` in the bundle: the deployed Worker reads the bound key.
+			ingestKey: !globalThis.__ALCHEMY_RUNTIME__ && isMapleDeploy() ? MapleIngest : undefined,
+		}),
+		AlchemyTelemetry.layer(redactedParams),
+	)

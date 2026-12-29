@@ -7,6 +7,7 @@
 
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { transientHint } from "../common/transient-hint.ts"
 
 // ============================================================================
 // Configuration
@@ -346,10 +347,8 @@ const ViewerResponse = Schema.Struct({
 // Error Message Parsing
 // ============================================================================
 
-/**
- * Parse Linear API error to provide user-friendly messages
- */
-const parseLinearErrorMessage = (errorMessage: string): string => {
+/** The user-friendly message of a refusal whose kind we know. */
+const knownLinearRefusal = (errorMessage: string): string | undefined => {
 	const lowerMessage = errorMessage.toLowerCase()
 
 	if (lowerMessage.includes("entity not found") || lowerMessage.includes("not found")) {
@@ -364,8 +363,18 @@ const parseLinearErrorMessage = (errorMessage: string): string => {
 		return "Rate limit exceeded, try again later"
 	}
 
-	return errorMessage
+	return undefined
 }
+
+/**
+ * Parse Linear API error to provide user-friendly messages
+ */
+const parseLinearErrorMessage = (errorMessage: string): string =>
+	knownLinearRefusal(errorMessage) ?? errorMessage
+
+/** The kind of a refusal, for callers that show no text of Linear's. */
+const describeLinearRefusal = (errorMessage: string): string =>
+	knownLinearRefusal(errorMessage) ?? `Linear refused the request${transientHint(errorMessage)}`
 
 // ============================================================================
 // Retry Strategy
@@ -489,7 +498,8 @@ export class LinearApiClient extends Context.Service<LinearApiClient>()("LinearA
 								? `Response error: ${String(error)}`
 								: `Network error: ${String(error)}`,
 							status: error.response?.status,
-							cause: error,
+							// An answer that could not be read is named by its status and address.
+							cause: error.response ? undefined : error,
 						}),
 					),
 				),
@@ -687,11 +697,7 @@ export class LinearApiClient extends Context.Service<LinearApiClient>()("LinearA
 
 				const response = yield* Schema.decodeUnknownEffect(ViewerResponse)(rawResponse).pipe(
 					Effect.mapError(
-						(parseError) =>
-							new LinearApiError({
-								message: "Unexpected response format from Linear",
-								cause: parseError,
-							}),
+						() => new LinearApiError({ message: "Unexpected response format from Linear" }),
 					),
 				)
 
@@ -700,7 +706,7 @@ export class LinearApiClient extends Context.Service<LinearApiClient>()("LinearA
 					const firstError = response.errors.value[0]?.message ?? "Unknown error"
 					return yield* Effect.fail(
 						new LinearApiError({
-							message: parseLinearErrorMessage(firstError),
+							message: describeLinearRefusal(firstError),
 						}),
 					)
 				}

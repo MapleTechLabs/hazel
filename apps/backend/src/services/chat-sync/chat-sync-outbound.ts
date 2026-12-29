@@ -25,6 +25,7 @@ import { SqlClient } from "effect/sql/SqlClient"
 import type { MessageEventHook } from "../../worker/objects/channel/message-events"
 import { enqueueEffect, type EffectReceivers } from "../../worker/objects/effects/registry"
 import { orgTarget } from "../../worker/objects/kinds"
+import { summarizeError } from "../../lib/failure-summary"
 import { byIdBatch } from "../../lib/sql-limits"
 import { Directory } from "../directory"
 import {
@@ -527,12 +528,18 @@ export const deliverChatSyncOutbound = Effect.fn("ChatSync.deliverOutbound")(fun
 			isRetryableSyncFailure(error)
 				? settleReceipt(receipt, "release").pipe(Effect.andThen(Effect.fail(error)))
 				: Effect.gen(function* () {
-						const message = error instanceof Error ? error.message : String(error)
+						// A provider's answer already reads as its own sentence.
+						const message =
+							error._tag === "ChatSyncProviderApiError" ||
+							error._tag === "ChatSyncProviderConfigurationError"
+								? error.message
+								: summarizeError(error)
 						yield* Effect.logWarning("Chat sync delivery failed for good", {
 							provider: link.provider,
 							event: payload.event._tag,
 							channelLinkId: link.channelLinkId,
 							error: message,
+							status: "status" in error ? error.status : undefined,
 						})
 						return failed(message.slice(0, 500))
 					}),

@@ -2,6 +2,7 @@ import { createPrivateKey, type KeyObject } from "node:crypto"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { Context, Config, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
+import { transientHint } from "../common/transient-hint.ts"
 import { GITHUB_USER_AGENT } from "./user-agent.ts"
 
 // ============================================================================
@@ -262,16 +263,12 @@ export class GitHubAppJWTService extends Context.Service<GitHubAppJWTService>()(
 				if (response.status >= 400) {
 					const errorBody = yield* response.json.pipe(
 						Effect.flatMap(Schema.decodeUnknownEffect(GitHubErrorApiResponse)),
-						Effect.catch((error) =>
-							Effect.logDebug(`Failed to parse GitHub error response: ${String(error)}`).pipe(
-								Effect.as({ message: "Unknown error" }),
-							),
-						),
+						Effect.orElseSucceed(() => ({ message: "" })),
 					)
 					return yield* Effect.fail(
 						new GitHubInstallationTokenError({
 							installationId,
-							message: `GitHub API error: ${response.status} ${errorBody.message}`,
+							message: `GitHub API error: ${response.status}${transientHint(errorBody.message)}`,
 							status: response.status,
 						}),
 					)
@@ -281,11 +278,10 @@ export class GitHubAppJWTService extends Context.Service<GitHubAppJWTService>()(
 				const data = yield* response.json.pipe(
 					Effect.flatMap(Schema.decodeUnknownEffect(InstallationTokenApiResponse)),
 					Effect.mapError(
-						(error) =>
+						() =>
 							new GitHubInstallationTokenError({
 								installationId,
-								message: `Failed to parse installation token response: ${String(error)}`,
-								cause: error,
+								message: "GitHub's installation token answer could not be read",
 							}),
 					),
 				)
@@ -356,11 +352,10 @@ export class GitHubAppJWTService extends Context.Service<GitHubAppJWTService>()(
 				const data = yield* response.json.pipe(
 					Effect.flatMap(Schema.decodeUnknownEffect(InstallationApiResponse)),
 					Effect.mapError(
-						(error) =>
+						() =>
 							new GitHubInstallationTokenError({
 								installationId,
-								message: `Failed to parse installation response: ${String(error)}`,
-								cause: error,
+								message: "GitHub's installation answer could not be read",
 							}),
 					),
 				)

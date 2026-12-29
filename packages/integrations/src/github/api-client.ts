@@ -640,9 +640,9 @@ export class GitHubApiClient extends Context.Service<GitHubApiClient>()("GitHubA
 				const data = yield* reposResponse.json.pipe(
 					Effect.flatMap(Schema.decodeUnknownEffect(GitHubRepositoriesApiResponse)),
 					Effect.catch((error) =>
-						Effect.logDebug(
-							`Failed to parse GitHub repositories response: ${String(error)}`,
-						).pipe(Effect.as({ total_count: 0, repositories: [] })),
+						Effect.logDebug(`Failed to parse GitHub repositories response: ${error._tag}`).pipe(
+							Effect.as({ total_count: 0, repositories: [] }),
+						),
 					),
 				)
 
@@ -676,7 +676,7 @@ export class GitHubApiClient extends Context.Service<GitHubApiClient>()("GitHubA
 				const appData = yield* appResponse.json.pipe(
 					Effect.flatMap(Schema.decodeUnknownEffect(GitHubAppApiResponse)),
 					Effect.catch((error) =>
-						Effect.logDebug(`Failed to parse GitHub App response: ${String(error)}`).pipe(
+						Effect.logDebug(`Failed to parse GitHub App response: ${error._tag}`).pipe(
 							Effect.as({ id: 0, name: "GitHub App" }),
 						),
 					),

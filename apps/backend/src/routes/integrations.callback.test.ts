@@ -9,7 +9,18 @@ import { CurrentUser, InvalidBearerTokenError } from "@hazel/domain"
 import { IntegrationGroup } from "@hazel/domain/http"
 import { GitHub } from "@hazel/integrations"
 import type { OrganizationId, UserId } from "@hazel/schema"
-import { ConfigProvider, Context, Deferred, Effect, Fiber, Layer, Option, Redacted, type Scope } from "effect"
+import {
+	ConfigProvider,
+	Context,
+	Deferred,
+	Effect,
+	Fiber,
+	Layer,
+	Option,
+	Redacted,
+	type Scope,
+	type Schema,
+} from "effect"
 import { Etag, HttpRouter } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -23,6 +34,7 @@ import { orgTarget } from "../worker/objects/kinds"
 import { GitHubInstallationCall } from "../worker/objects/org/github-webhooks"
 import { DisconnectIntegrationCall } from "../worker/objects/org/integrations"
 import { ObjectStubs } from "../worker/objects/protocol"
+import { recordTelemetry } from "../test/recorded-telemetry"
 import { makeTestObjects } from "../worker/objects/testing"
 import { HttpIntegrationLive } from "./integrations.http"
 
@@ -75,7 +87,12 @@ const providers = new Map<string, (request: Request) => Promise<object>>([
 	],
 	[
 		"https://discord.com/api/v10/users/@me",
-		async () => ({ id: "dis-user", username: "dis", discriminator: "0", global_name: "Dis" }),
+		async () => ({
+			id: "dis-user",
+			username: "marker-handle",
+			discriminator: "0",
+			global_name: "Marker Name",
+		}),
 	],
 	[
 		"https://slack.com/api/oauth.v2.access",
@@ -105,6 +122,9 @@ const providers = new Map<string, (request: Request) => Promise<object>>([
 	["https://api.github.com/app", async () => ({ id: 7, name: "Hazel" })],
 ])
 
+/** Pages a provider answers with a refusal, and each time one was asked. */
+const refusals = new Map<string, () => Response>()
+const refused: Array<string> = []
 /** Runs whenever a provider is asked. */
 let onAsked: () => Promise<void> = async () => {}
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -112,6 +132,11 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 	await onAsked()
 	if (new URL(request.url).hostname.endsWith("github.com") && !request.headers.get("user-agent"))
 		return Response.json({ message: "Request forbidden" }, { status: 403 })
+	const refusal = refusals.get(request.url.split("?")[0] ?? "")
+	if (refusal !== undefined) {
+		refused.push(request.url)
+		return refusal()
+	}
 	const answer = providers.get(request.url.split("?")[0] ?? "")
 	if (answer !== undefined) return Response.json(await answer(request))
 	const installation = /^https:\/\/api\.github\.com\/app\/installations\/(\d+)(\/access_tokens)?$/.exec(
@@ -131,6 +156,8 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 beforeEach(() => {
 	onAsked = async () => {}
 	installations.clear()
+	refusals.clear()
+	refused.length = 0
 	exchanged.length = 0
 })
 afterAll(() => {
@@ -191,7 +218,7 @@ const sessions = Layer.succeed(HazelSession, {
 } as never)
 
 /** Two organizations with a member each, and the integration routes under `config`. */
-const makeWorld = (env: Record<string, string> = {}) =>
+const makeWorld = (env: Record<string, string> = {}, telemetry: Layer.Layer<never> = Layer.empty) =>
 	Effect.gen(function* () {
 		const objects = yield* makeTestObjects
 		const directory = Context.get(objects.directory, Directory)
@@ -250,6 +277,7 @@ const makeWorld = (env: Record<string, string> = {}) =>
 			Layer.provideMerge(Etag.layer),
 			Layer.provideMerge(NodeServices.layer),
 			Layer.provideMerge(NodeHttpPlatform.layer),
+			Layer.provideMerge(telemetry),
 		)
 		const { handler, dispose } = HttpRouter.toWebHandler(app as never, { disableLogger: true })
 		yield* Effect.addFinalizer(() => Effect.promise(() => dispose()))
@@ -1162,6 +1190,137 @@ describe("a callback for another server", () => {
 				// The broker is off here, which it answers itself.
 				expect(yield* world.comeBack("linear", { code: "code", state })).toEqual({ status: 404 })
 				expectNothing(world)
+			}),
+		))
+})
+
+describe("what spans and logs say of a connection", () => {
+	const TEXT = "marker-provider-text"
+	const LINEAR_TOKEN = "https://api.linear.app/oauth/token"
+	const LINEAR_API = "https://api.linear.app/graphql"
+	const GITHUB_TOKEN = "https://api.github.com/app/installations/42/access_tokens"
+	const json = (body: Schema.JsonObject, status: number) => () => Response.json(body, { status })
+	const discordRefusal = json({ message: TEXT, code: 50035 }, 400)
+
+	/** Connects `provider`, which refuses at `page`. */
+	const connectRefused = (provider: string, page: string, refusal: () => Response) =>
+		Effect.gen(function* () {
+			const telemetry = recordTelemetry()
+			const world = yield* makeWorld({}, telemetry.layer)
+			const person = world.acme.member
+			const { state, cookie } = yield* world.start(person, world.acme, provider, "organization")
+			installations.set("42", new Date())
+			refusals.set(page, refusal)
+			const back = yield* world.comeBack(
+				provider,
+				provider === "github" ? { installation_id: "42", state } : { code: "code", state },
+				{ session: person, cookie },
+			)
+			return { outcome: back.outcome, recorded: telemetry.text(), lines: telemetry.lines.join("\n") }
+		})
+
+	it.each([
+		[
+			"linear",
+			LINEAR_TOKEN,
+			json({ error: "invalid_grant", error_description: TEXT }, 400),
+			"token_exchange_failed",
+			["status 400", "invalid_grant"],
+		],
+		[
+			"discord",
+			"https://discord.com/api/oauth2/token",
+			json({ error: "invalid_grant", error_description: TEXT }, 400),
+			"token_exchange_failed",
+			["status 400", "invalid_grant"],
+		],
+		[
+			"discord",
+			"https://discord.com/api/v10/users/@me",
+			discordRefusal,
+			"account_info_failed",
+			["status 400", "50035"],
+		],
+		["github", GITHUB_TOKEN, json({ message: TEXT }, 422), "token_exchange_failed", ["422"]],
+		[
+			"github",
+			GITHUB_TOKEN,
+			json({ token: { value: TEXT } }, 200),
+			"token_exchange_failed",
+			["could not be read"],
+		],
+		[
+			"linear",
+			LINEAR_API,
+			json({ errors: [{ message: TEXT }] }, 200),
+			"account_info_failed",
+			["Linear refused the request"],
+		],
+		[
+			"linear",
+			LINEAR_API,
+			json({ data: { viewer: TEXT } }, 200),
+			"account_info_failed",
+			["Unexpected response format"],
+		],
+		[
+			"slack",
+			"https://slack.com/api/oauth.v2.access",
+			json({ ok: false, error: "invalid_code", detail: TEXT }, 200),
+			"token_exchange_failed",
+			["invalid_code"],
+		],
+		[
+			"slack",
+			"https://slack.com/api/oauth.v2.access",
+			() => new Response(TEXT),
+			"token_exchange_failed",
+			["not JSON"],
+		],
+	] as const)("%s refusing at %s: the status or code", (provider, page, refusal, outcome, said) =>
+		run(
+			Effect.gen(function* () {
+				const result = yield* connectRefused(provider, page, refusal)
+				expect(result.outcome).toBe(outcome)
+				for (const part of said) expect(result.lines).toContain(part)
+				expect(result.recorded).not.toContain(TEXT)
+			}),
+		),
+	)
+
+	it.each([
+		["a refusal", json({ error: "invalid_grant" }, 400), 1],
+		["a rate limit", json({ error: "slow_down" }, 429), 4],
+		["an outage", () => new Response(TEXT, { status: 503 }), 4],
+		["a refusal that names a timeout", () => new Response(`${TEXT}: Timeout`, { status: 400 }), 4],
+		["an unreadable answer", () => new Response(TEXT), 1],
+	] as const)("%s of the token is asked as often as before", (_, refusal, times) =>
+		run(
+			Effect.gen(function* () {
+				const result = yield* connectRefused("linear", LINEAR_TOKEN, refusal)
+				expect(result.outcome).toBe("token_exchange_failed")
+				expect(refused).toHaveLength(times)
+				expect(result.recorded).not.toContain(TEXT)
+			}),
+		),
+	)
+
+	it("a finished one names the account by its id", () =>
+		run(
+			Effect.gen(function* () {
+				const telemetry = recordTelemetry()
+				const world = yield* makeWorld({}, telemetry.layer)
+				const person = world.acme.member
+				const { state, cookie } = yield* world.start(person, world.acme, "discord", "user")
+				const back = yield* world.comeBack(
+					"discord",
+					{ code: "code", state },
+					{ session: person, cookie },
+				)
+				expect(back.outcome).toBe("success")
+				const line = telemetry.lines.find((entry) => entry.includes("AUDIT: Integration connected"))
+				expect(line).toContain("dis-user")
+				expect(telemetry.text()).not.toMatch(/marker-handle|Marker Name/)
 			}),
 		))
 })
