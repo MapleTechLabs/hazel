@@ -17,7 +17,7 @@
 	"dependencies": {
 		"@effect/sql-sqlite-do": "catalog:effect",
 		"@hazel/domain": "workspace:*",
-		"@maple-dev/effect-orm": "0.11.0",
+		"@maple-dev/effect-orm": "1.4.1",
 		"effect": "catalog:effect"
 	},
 	"devDependencies": {
