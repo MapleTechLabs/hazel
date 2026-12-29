@@ -19,7 +19,6 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 	// Renderer-owned: the fill's width is the value, and the slide clips at the track's ends.
 	track.style.position = "relative"
 	track.style.overflow = "hidden"
-	track.style.height = "40px"
 	fill.style.position = "absolute"
 	fill.style.insetBlock = "0"
 	fill.style.insetInlineStart = "0"
@@ -60,7 +59,7 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 		// over 200ms (`transition-[width] duration-200 ease-linear`).
 		const percent = Math.round(Math.min(1, Math.max(0, value)) * 100)
 		node.setAttribute("aria-valuenow", String(style === "meter" ? Math.round(value * 100) : percent))
-		node.setAttribute("role", style === "meter" ? "meter" : "status")
+		node.setAttribute("role", style === "meter" ? "meter" : "progressbar")
 		fill.style.background =
 			style !== "meter" || value < 1
 				? ""
