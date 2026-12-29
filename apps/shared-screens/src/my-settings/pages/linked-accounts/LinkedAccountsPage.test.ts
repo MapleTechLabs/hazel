@@ -1,13 +1,16 @@
 import { Component } from "@effect/ui"
 import { Scene } from "@effect/ui/testing"
 import { describe, test } from "vitest"
-import { Leave, Navigate, ShowToast } from "../../../app/requests"
+import { BROWSER_NOT_OPENED, CONTINUE_IN_BROWSER } from "../../../app/provider-page"
+import { Navigate, ShowToast } from "../../../app/requests"
+import { showPlainToast } from "../../../lib/toast"
 import { errorToast, successToast } from "../../../modals/feedback"
 import { button, organizationId, session } from "../../../modals/test-support"
 import {
 	DisconnectAccount,
 	GetOAuthUrl,
 	LinkedAccountsMessage as M,
+	OpenProviderPage,
 	LinkedAccountsPageNoDeps,
 	type OAuthCallback,
 } from "./LinkedAccountsPage"
@@ -81,8 +84,41 @@ describe("linked accounts page", () => {
 			.fire(button("Link Slack"), "press")
 			.expectExact(GetOAuthUrl.make({ orgId: organizationId, provider: "slack" }))
 			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ url: "https://slack.com/oauth" }))
-			.expectExact(Leave.make({ href: "https://slack.com/oauth" }))
-			.resolve(Leave, Component.noop)
+			.expectExact(OpenProviderPage.make({ href: "https://slack.com/oauth" }))
+			.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Here" }))
+			.expect(button("Redirecting..."))
+			.toExist()
+	})
+
+	test("with the OAuth page in the browser, the page stays and shows the account once linked", () => {
+		start()
+			.fire(button("Link Slack"), "press")
+			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ url: "https://slack.com/oauth" }))
+			.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Browser" }))
+			.expectExact(showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description))
+			.resolve(ShowToast, Component.noop)
+			.expectNone()
+			.expect(button("Link Slack"))
+			.toExist()
+			.subscription(
+				`accountConnections:${JSON.stringify(organizationId)},${JSON.stringify(session.user?.id)}`,
+				M.UpdatedConnections({
+					connections: { discord: null, slack: { status: "active", externalAccountName: "ada" } },
+				}),
+			)
+			.expect(button("Link Slack"))
+			.toBeAbsent()
+	})
+
+	test("a browser that did not open says so", () => {
+		start()
+			.fire(button("Link Slack"), "press")
+			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ url: "https://slack.com/oauth" }))
+			.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Failed" }))
+			.expectExact(ShowToast.make({ toast: errorToast(BROWSER_NOT_OPENED) }))
+			.resolve(ShowToast, Component.noop)
+			.expect(button("Link Slack"))
+			.toExist()
 	})
 
 	test("Unlink asks first, then disconnects", () => {

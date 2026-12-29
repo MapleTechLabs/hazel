@@ -7,7 +7,9 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
+import { BROWSER_NOT_OPENED, CONTINUE_IN_BROWSER, ProviderPageOpened } from "../../app/provider-page"
 import { ShowToast } from "../../app/requests"
+import { connectionsStream } from "../../settings/integrations/data"
 import { ChatMigrationBackend } from "./backend"
 import {
 	CHAT_SYNC_MIGRATION_MAX_CHANNELS,
@@ -75,8 +77,23 @@ export const ChatMigrationMessage = UiSchema.TaggedEnum({
 		problem: Schema.NullOr(Problem),
 	},
 	PressedAuthorize: {},
-	SucceededGetAuthorizationUrl: { organizationId: OrganizationId, url: Schema.String },
+	SucceededGetAuthorizationUrl: {
+		organizationId: OrganizationId,
+		provider: ChatSyncProvider,
+		url: Schema.String,
+	},
 	FailedGetAuthorizationUrl: { organizationId: OrganizationId, problem: Problem },
+	OpenedProvider: {
+		organizationId: OrganizationId,
+		provider: ChatSyncProvider,
+		opened: ProviderPageOpened,
+	},
+	/** The provider's connection changed while its page is in the browser. */
+	ChangedConnection: {
+		organizationId: OrganizationId,
+		provider: ChatSyncProvider,
+		isActive: Schema.Boolean,
+	},
 	ChangedWorkspaceSearch: { payload: TextField.ChangePayload },
 	PressedWorkspace: { id: Schema.String },
 	SucceededPrepare: {
@@ -100,6 +117,15 @@ export const ChatMigrationMessage = UiSchema.TaggedEnum({
 })
 export type ChatMigrationMessage = typeof ChatMigrationMessage.Type
 
+/** A provider's consent page, open in the system's browser for this organization. */
+const InBrowser = Schema.Struct({
+	organizationId: OrganizationId,
+	provider: ChatSyncProvider,
+	/** The connection changed while its workspaces were being listed: a list without any asks again. */
+	hasChanged: Schema.Boolean,
+})
+type InBrowser = typeof InBrowser.Type
+
 export const ChatMigrationModel = Schema.Struct({
 	phase: Phase,
 	workspaceSearch: TextField.State,
@@ -107,6 +133,8 @@ export const ChatMigrationModel = Schema.Struct({
 	/** Back from a provider's OAuth before the organization was known: resumed once it is. */
 	resumeProvider: Schema.NullOr(ChatSyncProvider),
 	remembered: Schema.NullOr(Remembered),
+	/** The consent pages open in the browser, each until its provider's workspaces are listed. */
+	inBrowser: Schema.Array(InBrowser),
 })
 export type ChatMigrationModel = typeof ChatMigrationModel.Type
 
@@ -219,7 +247,11 @@ export class GetAuthorizationUrl extends Command.Service<GetAuthorizationUrl>()(
 				backend.authorizationUrl(organizationId, provider, returnTo).pipe(
 					Effect.match({
 						onSuccess: (url) =>
-							ChatMigrationMessage.SucceededGetAuthorizationUrl({ organizationId, url }),
+							ChatMigrationMessage.SucceededGetAuthorizationUrl({
+								organizationId,
+								provider,
+								url,
+							}),
 						onFailure: (problem) =>
 							ChatMigrationMessage.FailedGetAuthorizationUrl({ organizationId, problem }),
 					}),
@@ -228,15 +260,21 @@ export class GetAuthorizationUrl extends Command.Service<GetAuthorizationUrl>()(
 	)
 }
 
-/** The browser leaves for the provider; the button stays pending until it has. */
+/** Opens the provider's consent page where the host shows it. */
 export class RedirectToProvider extends Command.Service<RedirectToProvider>()(
 	"hazel/chat-migration/RedirectToProvider",
-	{ args: { url: Schema.String }, success: Component.Noop },
+	{
+		args: { organizationId: OrganizationId, provider: ChatSyncProvider, url: Schema.String },
+		success: ChatMigrationMessage,
+	},
 ) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const backend = yield* ChatMigrationBackend
-			return ({ url }) => backend.redirect(url).pipe(Effect.as(Component.noop))
+			return ({ organizationId, provider, url }) =>
+				Effect.map(backend.redirect(url), (opened) =>
+					ChatMigrationMessage.OpenedProvider({ organizationId, provider, opened }),
+				)
 		}),
 	)
 }
@@ -283,6 +321,23 @@ export const chatMigrationLayer = Layer.mergeAll(
 	RedirectToProvider.layer,
 	RunMigration.layer,
 )
+
+/**
+ * The organization's connection to `provider`: as it is now, then each time its row changes. A person
+ * may be done in the browser before the first answer, so that one counts too.
+ */
+export const connectionChanges = (organizationId: OrganizationId, provider: ChatSyncProvider) =>
+	connectionsStream(
+		organizationId,
+		null,
+		(connections) =>
+			ChatMigrationMessage.ChangedConnection({
+				organizationId,
+				provider,
+				isActive: connections.some((connection) => connection.isActive),
+			}),
+		provider,
+	)
 
 // UPDATE HELPERS
 
@@ -709,14 +764,28 @@ type Do = Component.Update<ChatMigrationModel, ChatMigrationMessage, ChatMigrati
 
 const withPhase = ($: Do, phase: Phase) => $.evolve({ phase: () => phase })
 
+const isPageOf = (page: InBrowser, organizationId: OrganizationId, provider: ChatSyncProvider) =>
+	page.organizationId === organizationId && page.provider === provider
+
 const load = ($: Do, provider: ChatSyncProvider) => {
 	const organizationId = $.props.organizationId
 	return organizationId === null
 		? $.run(showPlainToast("error", "No active organization"))
-		: $.evolve({ phase: () => Phase.Loading({ provider }), resumeProvider: () => null }).run(
-				ListWorkspaces.make({ organizationId, provider }),
-			)
+		: $.evolve({
+				phase: () => Phase.Loading({ provider }),
+				resumeProvider: () => null,
+				inBrowser: (open) =>
+					open.map((page) =>
+						isPageOf(page, organizationId, provider) ? { ...page, hasChanged: false } : page,
+					),
+			}).run(ListWorkspaces.make({ organizationId, provider }))
 }
+
+/** `provider` listed no workspaces: authorize it, or list again when its connection changed meanwhile. */
+const needsAuthorization = ($: Do, organizationId: OrganizationId, provider: ChatSyncProvider) =>
+	$.model.inBrowser.some((page) => isPageOf(page, organizationId, provider) && page.hasChanged)
+		? load($, provider)
+		: withPhase($, Phase.NeedsAuthorization({ provider, isRedirecting: false }))
 
 const prepare = (
 	$: Do,
@@ -743,6 +812,7 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			channelSearch: TextField.empty,
 			resumeProvider: null,
 			remembered: null,
+			inBrowser: [],
 		}).run(ReadOAuthReturn.make({})),
 	update: {
 		CompletedReadOAuthReturn: ($, { provider }) =>
@@ -797,11 +867,15 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			)
 				return $.model
 			const [only] = workspaces
-			if (only === undefined)
-				return withPhase($, Phase.NeedsAuthorization({ provider, isRedirecting: false }))
+			if (only === undefined) return needsAuthorization($, organizationId, provider)
+			// Connected: its page in the browser is done.
+			const finish = (s: Do) =>
+				s.evolve({
+					inBrowser: (open) => open.filter((page) => !isPageOf(page, organizationId, provider)),
+				})
 			if (workspaces.length === 1 || !PROVIDERS[provider].picksWorkspace)
-				return prepare($, provider, only, workspaces)
-			return $.evolve({
+				return $.combine(finish, (s) => prepare(s, provider, only, workspaces))
+			return finish($).evolve({
 				workspaceSearch: () => TextField.empty,
 				phase: () => Phase.PickingWorkspace({ provider, workspaces }),
 			})
@@ -814,12 +888,9 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 				phase.provider !== provider
 			)
 				return $.model
-			return withPhase(
-				$,
-				problem === null
-					? Phase.NeedsAuthorization({ provider, isRedirecting: false })
-					: Phase.Failed({ provider, problem, workspace: null, workspaces: [] }),
-			)
+			return problem === null
+				? needsAuthorization($, organizationId, provider)
+				: withPhase($, Phase.Failed({ provider, problem, workspace: null, workspaces: [] }))
 		},
 		PressedAuthorize: ($) => {
 			const { phase } = $.model
@@ -835,10 +906,55 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			)
 		},
 		// Another organization's consent URL must never be followed (it would connect it there).
-		SucceededGetAuthorizationUrl: ($, { organizationId, url }) =>
+		SucceededGetAuthorizationUrl: ($, { organizationId, provider, url }) =>
 			$.model.phase._tag === "NeedsAuthorization" && isCurrent($.props, organizationId)
-				? $.run(RedirectToProvider.make({ url }))
+				? $.run(RedirectToProvider.make({ organizationId, provider, url }))
 				: $.model,
+		// Leaving, the button stays pending until it has. With the provider in the browser the wizard waits
+		// here for the connection.
+		OpenedProvider: ($, { organizationId, provider, opened }) => {
+			if (opened === "Here") return $.model
+			const settled = $.evolve({
+				phase: (phase) =>
+					phase._tag === "NeedsAuthorization"
+						? Phase.NeedsAuthorization({ ...phase, isRedirecting: false })
+						: phase,
+			})
+			// A page opened before stays open, whatever became of this one.
+			if (opened === "Failed")
+				return settled.run(
+					showPlainToast("error", BROWSER_NOT_OPENED.title, BROWSER_NOT_OPENED.description),
+				)
+			return settled
+				.evolve({
+					inBrowser: (open) =>
+						open.some((page) => isPageOf(page, organizationId, provider))
+							? open
+							: [...open, { organizationId, provider, hasChanged: false }],
+				})
+				.run(showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description))
+		},
+		// Only the platform on screen moves on; another lists its workspaces when it is picked.
+		ChangedConnection: ($, { organizationId, provider, isActive }) => {
+			const { phase, inBrowser } = $.model
+			if (
+				!isActive ||
+				!isCurrent($.props, organizationId) ||
+				!inBrowser.some((page) => isPageOf(page, organizationId, provider))
+			)
+				return $.model
+			if (phase._tag === "NeedsAuthorization" && phase.provider === provider) return load($, provider)
+			return phase._tag === "Loading" && phase.provider === provider
+				? $.evolve({
+						inBrowser: (open) =>
+							open.map((page) =>
+								isPageOf(page, organizationId, provider)
+									? { ...page, hasChanged: true }
+									: page,
+							),
+					})
+				: $.model
+		},
 		FailedGetAuthorizationUrl: ($, { organizationId, problem }) => {
 			const { phase } = $.model
 			if (!isCurrent($.props, organizationId) || phase._tag !== "NeedsAuthorization") return $.model
@@ -1006,6 +1122,15 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 							ChatMigrationMessage.ResumedProvider({ organizationId: org, provider: waiting }),
 						),
 					),
+			...model.inBrowser
+				.filter((page) => page.organizationId === organizationId)
+				.map((page) =>
+					Subscription.make(
+						"providerConnection",
+						[page.organizationId, page.provider],
+						([org, waiting]) => connectionChanges(org, waiting),
+					),
+				),
 		]
 	},
 	view: (h, model) => {

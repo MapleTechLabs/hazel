@@ -6,7 +6,8 @@ import { Effect, Layer } from "effect"
 import { BotId, UserId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
-import { Leave, Navigate } from "../../../../app/requests"
+import { BROWSER_NOT_OPENED, CONTINUE_IN_BROWSER } from "../../../../app/provider-page"
+import { Leave, Navigate, ShowToast } from "../../../../app/requests"
 import { adaId, button, byProp, orgId, session } from "../../../integrations/test-support"
 import {
 	ConnectApiKey,
@@ -15,6 +16,7 @@ import {
 	GetT3CodeLink,
 	IntegrationMessage as M,
 	IntegrationPageNoDeps,
+	OpenProviderPage,
 	restoreIntegration,
 	StartT3CodeConnect,
 	UninstallMaple,
@@ -22,6 +24,7 @@ import {
 } from "./IntegrationPage"
 import type { T3CodeLink } from "./logic"
 import { showPlainToast } from "../../../../lib/toast"
+import { errorToast } from "../../../../modals/feedback"
 
 /** An integration's page (`/:org/settings/integrations/:id`): its connection, Maple's bot, T3 Code's link. */
 
@@ -127,8 +130,67 @@ describe("integration page", () => {
 			.fire(button("Connect with Linear"), "press")
 			.expectExact(GetOAuthUrl.make({ orgId, provider: "linear" }))
 			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ authorizationUrl: "https://linear.app/oauth" }))
-			.expectExact(Leave.make({ href: "https://linear.app/oauth" }))
-			.resolve(Leave, Component.noop)
+			.expectExact(OpenProviderPage.make({ href: "https://linear.app/oauth" }))
+			.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Here" }))
+			// The page is leaving: its button waits until it has.
+			.expect(button("Connecting..."))
+			.toExist()
+	})
+
+	test.each([
+		["linear", null, "Connect with Linear", "Disconnect"],
+		[
+			"github",
+			{ ...connected, provider: "github", hasInstallationId: true },
+			"Configure on GitHub",
+			null,
+		],
+	] as const)(
+		"with the consent page in the browser, the page stays and follows: %s",
+		(id, before, press, after) => {
+			const s = Scene.start(IntegrationPageNoDeps, props(id))
+				.subscription(`connection:"${orgId}","${id}"`, M.UpdatedConnection({ connection: before }))
+				.fire(button(press), "press")
+				.resolve(
+					GetOAuthUrl,
+					M.SucceededGetOAuthUrl({ authorizationUrl: "https://provider.test/oauth" }),
+				)
+				.expectExact(OpenProviderPage.make({ href: "https://provider.test/oauth" }))
+				.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Browser" }))
+				.expectExact(
+					showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description),
+				)
+				.resolve(ShowToast, Component.noop)
+				.expectNone()
+			s.expect(button(press)).toExist()
+			s.expect(button("Connecting...")).toBeAbsent()
+			// Connected in the browser: the synced row says so.
+			s.subscription(
+				`connection:"${orgId}","${id}"`,
+				M.UpdatedConnection({
+					connection: {
+						...connected,
+						provider: id,
+						externalAccountName: "Hazel Two",
+						hasInstallationId: id === "github",
+					},
+				}),
+			)
+			expect(Locator.textOf(s.root)).toContain("Hazel Two")
+			if (after !== null) s.expect(button(after)).toExist()
+		},
+	)
+
+	test("a browser that did not open says so, and the button can be pressed again", () => {
+		Scene.start(IntegrationPageNoDeps, props("linear"))
+			.subscription(`connection:"${orgId}","linear"`, M.UpdatedConnection({ connection: null }))
+			.fire(button("Connect with Linear"), "press")
+			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ authorizationUrl: "https://linear.app/oauth" }))
+			.resolve(OpenProviderPage, M.OpenedProviderPage({ opened: "Failed" }))
+			.expectExact(ShowToast.make({ toast: errorToast(BROWSER_NOT_OPENED) }))
+			.resolve(ShowToast, Component.noop)
+			.expect(button("Connect with Linear"))
+			.toExist()
 	})
 
 	test("disconnecting the workspace asks first", () => {
@@ -349,6 +411,19 @@ describe("integration page", () => {
 		expect(s.get(byProp("textField", "label", "Environment address")).props?.["error"]).toBe(
 			"Not a T3 Code environment",
 		)
+	})
+
+	test("T3 Code's sign-in takes the app's place", () => {
+		Scene.start(IntegrationPageNoDeps, props("t3code"))
+			.subscription(`t3CodeLink:"${orgId}","${adaId}"`, M.ChangedT3CodeRow())
+			.resolve(GetT3CodeLink, M.SucceededGetT3CodeLink({ link: { ...link, status: "expired" } }))
+			.fire(button("Reconnect"), "press")
+			.resolve(
+				StartT3CodeConnect,
+				M.SucceededGetOAuthUrl({ authorizationUrl: "https://ada.t3.chat/authorize" }),
+			)
+			.expectExact(Leave.make({ href: "https://ada.t3.chat/authorize" }))
+			.resolve(Leave, Component.noop)
 	})
 
 	test("shares the environment with picked members, keeping the pick while it saves", () => {

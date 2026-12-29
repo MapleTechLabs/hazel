@@ -17,7 +17,7 @@ import {
 } from "@hazel/schema"
 import { Effect, Layer } from "effect"
 import { describe, expect, test } from "vitest"
-import { AppRequests } from "../../app/requests"
+import { ProviderPage } from "../../app/provider-page"
 import { ChatMigrationBackend } from "../../chat/migration/backend"
 import { ChatSyncBackend } from "./backend"
 import { chatSyncLayer } from "./backend-live"
@@ -55,7 +55,7 @@ const run = <A, E>(error: unknown, effect: Effect.Effect<A, E, ChatSyncBackend |
 		Layer.succeed(HazelRpc, rpc),
 		Layer.succeed(HazelApiClient, api),
 		Layer.mock(Clipboard, {}),
-		Layer.mock(AppRequests, {}),
+		Layer.mock(ProviderPage, {}),
 	)
 	return Effect.runPromise(
 		Effect.flip(effect).pipe(Effect.provide(chatSyncLayer.pipe(Layer.provide(hosts)))),

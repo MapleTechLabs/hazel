@@ -8,6 +8,7 @@ import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Context, Effect, Layer, Match, Schema } from "effect"
 import { Overrides } from "../lib/keybindings/keymap"
 import { Navigator } from "./navigator"
+import { type OpenProviderPage, ProviderPage } from "./provider-page"
 
 /** A toast (sonner's options): a later one with the same `id` replaces it in place. */
 export const AppToast = Schema.Struct({
@@ -228,8 +229,23 @@ const sending =
 			return Component.noop
 		})
 
-/** Every request Command, each sent to the host as an `AppRequest`. */
-export const appRequestsLayer = (send: (request: AppRequest) => void) => {
+/** A provider's page in the app's place: the app leaves for it, as for any other (`Leave`). */
+export const leaveForProvider =
+	(send: (request: AppRequest) => void): OpenProviderPage =>
+	(href) =>
+		Effect.sync(() => {
+			send(AppRequest.Leave({ href }))
+			return "Here"
+		})
+
+/**
+ * Every request Command, each sent to the host as an `AppRequest`, and `ProviderPage`: the app
+ * leaves for a provider's page unless the host opens it another way.
+ */
+export const appRequestsLayer = (
+	send: (request: AppRequest) => void,
+	openProviderPage: OpenProviderPage = leaveForProvider(send),
+) => {
 	const to = sending(send)
 	return Layer.mergeAll(
 		Navigate.toLayer(Effect.succeed(to(AppRequest.Navigate))),
@@ -250,6 +266,7 @@ export const appRequestsLayer = (send: (request: AppRequest) => void) => {
 		JoinVoice.toLayer(Effect.succeed(to(AppRequest.JoinVoice))),
 		ShowVoiceCall.toLayer(Effect.succeed(to(AppRequest.ShowVoiceCall))),
 		Layer.succeed(AppRequests, { send: (request) => Effect.sync(() => send(request)) }),
+		Layer.succeed(ProviderPage, { open: openProviderPage }),
 	)
 }
 

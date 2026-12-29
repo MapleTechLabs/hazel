@@ -19,6 +19,12 @@ import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, not } from "@tanstack/db"
 import { DateTime, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
+import {
+	BROWSER_NOT_OPENED,
+	CONTINUE_IN_BROWSER,
+	ProviderPage,
+	ProviderPageOpened,
+} from "../../../../app/provider-page"
 import { Leave, Navigate } from "../../../../app/requests"
 import { Session, type SessionMember } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
@@ -52,7 +58,7 @@ import {
 	T3CodeMember,
 	WEBHOOK_INTEGRATIONS,
 } from "./logic"
-import { showToast } from "../../../../lib/toast"
+import { showPlainToast, showToast } from "../../../../lib/toast"
 
 export const IntegrationProps = Schema.Struct({
 	integrationId: Schema.String,
@@ -145,6 +151,7 @@ export const IntegrationMessage = UiSchema.TaggedEnum({
 	PressedConnect: {},
 	SucceededGetOAuthUrl: { authorizationUrl: Schema.String },
 	FailedGetOAuthUrl: { reason: ProviderFailure },
+	OpenedProviderPage: { opened: ProviderPageOpened },
 	PressedDisconnect: {},
 	PressedConfirmDisconnect: {},
 	SucceededDisconnect: {},
@@ -238,6 +245,21 @@ export class GetOAuthUrl extends Command.Service<GetOAuthUrl>()("hazel/integrati
 					}),
 					catchCommon((reason) => M.FailedGetOAuthUrl({ reason })),
 				),
+		),
+	)
+}
+
+/** Opens the provider's consent page where the host shows it (`ProviderPage`). */
+export class OpenProviderPage extends Command.Service<OpenProviderPage>()(
+	"hazel/integrations/OpenProviderPage",
+	{ args: { href: Schema.String }, success: IntegrationMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(ProviderPage),
+			(page) =>
+				({ href }) =>
+					Effect.map(page.open(href), (opened) => M.OpenedProviderPage({ opened })),
 		),
 	)
 }
@@ -415,6 +437,7 @@ export class DisconnectT3Code extends Command.Service<DisconnectT3Code>()(
 export const integrationPageLayer = Layer.mergeAll(
 	UninstallMaple.layer,
 	GetOAuthUrl.layer,
+	OpenProviderPage.layer,
 	Disconnect.layer,
 	ConnectApiKey.layer,
 	GetT3CodeLink.layer,
@@ -629,8 +652,22 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 				? $.model
 				: $.evolve({ activity: () => "Connecting" as const }).run(GetOAuthUrl.make(request))
 		},
-		// The browser leaves for the provider; the page stays "Connecting" until it does.
-		SucceededGetOAuthUrl: ($, { authorizationUrl }) => $.run(Leave.make({ href: authorizationUrl })),
+		// T3 Code's sign-in is finished where it started (its state is that browser's cookie), so the app
+		// itself leaves for it.
+		SucceededGetOAuthUrl: ($, { authorizationUrl }) =>
+			$.props.integrationId === "t3code"
+				? $.run(Leave.make({ href: authorizationUrl }))
+				: $.run(OpenProviderPage.make({ href: authorizationUrl })),
+		// Leaving, the page stays "Connecting" until it has. With the provider in the browser it goes on
+		// here, and the connection shows once its row syncs.
+		OpenedProviderPage: ($, { opened }) => {
+			if (opened === "Here") return $.model
+			return $.evolve({ activity: () => "Idle" as const }).run(
+				opened === "Failed"
+					? showToast(errorToast(BROWSER_NOT_OPENED))
+					: showPlainToast("info", CONTINUE_IN_BROWSER.title, CONTINUE_IN_BROWSER.description),
+			)
+		},
 		FailedGetOAuthUrl: ($, { reason }) =>
 			$.evolve({ activity: () => "Idle" as const }).run(
 				showToast(

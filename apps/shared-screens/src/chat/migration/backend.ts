@@ -6,6 +6,7 @@
 import type { ChatSyncMigrationChannel } from "@hazel/domain/rpc"
 import type { OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { Context, type Effect } from "effect"
+import type { OpenProviderPage } from "../../app/provider-page"
 import type {
 	ChatSyncHistoryRange,
 	ChatSyncProvider,
@@ -52,8 +53,8 @@ export class ChatMigrationBackend extends Context.Service<
 			provider: ChatSyncProvider,
 			returnTo: string,
 		) => Effect.Effect<string, Problem>
-		/** Leaves for the provider: a full load of `url`. */
-		readonly redirect: (url: string) => Effect.Effect<void>
+		/** Opens the provider's consent page: in the app's place, or in the system's browser. */
+		readonly redirect: OpenProviderPage
 		readonly migrate: (payload: {
 			readonly organizationId: OrganizationId
 			readonly syncConnectionId: SyncConnectionId
