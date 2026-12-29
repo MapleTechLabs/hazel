@@ -70,23 +70,6 @@ export const Membership = Schema.Struct({
 })
 export type Membership = typeof Membership.Type
 
-export const DmMember = Schema.Struct({
-	userId: UserId,
-	firstName: Schema.String,
-	lastName: Schema.String,
-	avatarUrl: Schema.NullOr(Schema.String),
-})
-export type DmMember = typeof DmMember.Type
-
-/** `useChannelWithCurrentUser`: the channel, every member with its user, and the signed-in member. */
-export const DmChannel = Schema.Struct({
-	id: ChannelId,
-	type: Schema.String,
-	members: Schema.Array(DmMember),
-	currentUser: SidebarMember,
-})
-export type DmChannel = typeof DmChannel.Type
-
 export const Presence = Schema.Struct({
 	userId: UserId,
 	status: Schema.NullOr(Schema.String),

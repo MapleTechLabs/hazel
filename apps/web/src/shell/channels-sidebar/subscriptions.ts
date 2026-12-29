@@ -1,5 +1,5 @@
 import { Subscription } from "@effect/ui"
-import { ChannelId, ChannelSectionId, OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
+import { ChannelSectionId, OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { Schema, Stream } from "effect"
 import * as Data from "./data"
 import { Message, type Model } from "./model"
@@ -18,14 +18,6 @@ const scoped = <A>(
 /** Ids a Subscription's deps carry as JSON (a dep is a primitive). */
 const IdList = Schema.fromJsonString(Schema.Array(Schema.String))
 const parseIds = (json: string): ReadonlyArray<string> => Schema.decodeUnknownSync(IdList)(json)
-
-/** DM rows render favorites' DMs too, so both lists need `useChannelWithCurrentUser`. */
-const dmDetailIds = (model: Model): Array<ChannelId> => [
-	...model.dmChannelIds,
-	...model.favorites
-		.filter((entry) => entry.channel.type === "direct" || entry.channel.type === "single")
-		.map((entry) => entry.channel.id),
-]
 
 /**
  * The organization's channel data. `isChat`: the lists only the chat section reads (the channel
@@ -105,18 +97,9 @@ export const subscriptions = (
 				),
 			),
 		),
-		Subscription.make(
-			"sidebarDmChannels",
-			[currentUserId, JSON.stringify(dmDetailIds(model))],
-			([userId, channelIds]) =>
-				userId === null
-					? Stream.empty
-					: People.dmChannelsStream(
-							parseIds(channelIds).map((id) => ChannelId.make(id)),
-							UserId.make(userId),
-							(channelId, channel) => Message.UpdatedDmChannel({ channelId, channel }),
-						),
-		),
+		Subscription.make("sidebarHeldUsers", [], () => People.heldUsers),
+		// Held open for more than this model: sending in a Connect channel reads its mount from the
+		// collection (`client-data/src/actions.ts`, `getMountedConversationId`).
 		Subscription.make("sidebarConnectMounts", [organizationId], ([orgId]) =>
 			orgId === null
 				? Stream.empty

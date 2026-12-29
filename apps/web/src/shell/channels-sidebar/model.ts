@@ -5,7 +5,6 @@ import {
 	ChannelCustomer,
 	ChannelEntry,
 	ConnectMount,
-	DmChannel,
 	Membership,
 	PartnerOrg,
 	SyncedChannel,
@@ -33,7 +32,6 @@ export const Model = Schema.Struct({
 	/** Channels linked to a customer: listed under Customers, not in their section. */
 	channelCustomers: Schema.Array(ChannelCustomer),
 	dmChannelIds: Schema.Array(ChannelId),
-	dmChannels: Schema.Record(Schema.String, Schema.NullOr(DmChannel)),
 	unreadCounts: Schema.Array(UnreadCount),
 	/** Channels with messages the user has not read (not muted for good), sorted. */
 	unreadChannels: Schema.Array(UnreadChannel),
@@ -59,7 +57,6 @@ export const Message = UiSchema.TaggedEnum({
 	UpdatedFavorites: { channels: Schema.Array(ChannelEntry) },
 	UpdatedChannelCustomers: { customers: Schema.Array(ChannelCustomer) },
 	UpdatedDmChannelIds: { channelIds: Schema.Array(ChannelId) },
-	UpdatedDmChannel: { channelId: ChannelId, channel: Schema.NullOr(DmChannel) },
 	UpdatedUnreadCounts: { counts: Schema.Array(UnreadCount) },
 	UpdatedUnreadChannels: { channels: Schema.Array(UnreadChannel) },
 	UpdatedConnectMounts: { mounts: Schema.Array(ConnectMount) },
@@ -75,7 +72,6 @@ export const emptyData = {
 	favorites: [],
 	channelCustomers: [],
 	dmChannelIds: [],
-	dmChannels: {},
 	unreadCounts: [],
 	unreadChannels: [],
 	connectMounts: [],
